@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { NavbarComponent } from '../navbar/navbar.component';
@@ -65,11 +65,16 @@ import { IconComponent } from '../icon/icon.component';
 
         @if (store.datos()?.avisos?.length) {
           <div class="avisos-motor">
-            @for (av of store.datos()!.avisos; track $index) {
+            @for (av of avisosVisibles(); track $index) {
               <div class="aviso-linea">
                 <cap-icon name="info" [size]="15" />
                 <span>{{ av }}</span>
               </div>
+            }
+            @if (store.datos()!.avisos.length > maxAvisos) {
+              <button type="button" class="aviso-toggle" [attr.aria-expanded]="avisosAbiertos()" (click)="avisosAbiertos.set(!avisosAbiertos())">
+                {{ avisosAbiertos() ? 'Mostrar menos' : 'Ver los ' + store.datos()!.avisos.length + ' avisos' }}
+              </button>
             }
           </div>
         }
@@ -89,4 +94,10 @@ import { IconComponent } from '../icon/icon.component';
 })
 export class ShellComponent {
   readonly store = inject(PortfolioStoreService);
+  readonly maxAvisos = 3;
+  readonly avisosAbiertos = signal(false);
+  readonly avisosVisibles = computed(() => {
+    const todos = this.store.datos()?.avisos ?? [];
+    return this.avisosAbiertos() ? todos : todos.slice(0, this.maxAvisos);
+  });
 }

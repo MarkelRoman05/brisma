@@ -40,11 +40,12 @@ def aviso(txt):
 
 
 def configurar_entorno(cache_dir, sin_red=False, solo_faltan=False, limpiar=True):
-    global CACHE, SIN_RED, SOLO_FALTAN
+    global CACHE, SIN_RED, SOLO_FALTAN, _MS_SERIES_CAIDA
     CACHE = cache_dir
     SIN_RED = sin_red
     SOLO_FALTAN = solo_faltan
     if limpiar:
+        _MS_SERIES_CAIDA = False
         AVISOS.clear()
         _COTIZACIONES.clear()
 
@@ -265,12 +266,54 @@ def descargar_serie(simbolo, anos=None):
     return previo
 
 
+def _ms_ultimo_vl(secid, previo):
+    """Ultimo VL via screener de Morningstar (la API de series puede rechazar su clave)."""
+    if not re.fullmatch(r"F[0-9A-Z]{9}", secid or ""):
+        return None
+    q = {
+        "page": 1, "pageSize": 5, "outputType": "json", "version": 1,
+        "languageId": "es-ES", "currencyId": "EUR", "universeIds": "FOESP$$ALL",
+        "securityDataPoints": "SecId|ClosePrice|ClosePriceDate", "term": secid,
+    }
+    url = "https://lt.morningstar.com/api/rest.svc/9vehuxllxs/security/screener?" + urllib.parse.urlencode(q, safe="|$")
+    try:
+        req = urllib.request.Request(url, headers=UA)
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            filas = json.loads(resp.read().decode("utf-8", "replace")).get("rows", [])
+        for r in filas:
+            if r.get("SecId") == secid and r.get("ClosePrice") and r.get("ClosePriceDate"):
+                v, f = float(r["ClosePrice"]), str(r["ClosePriceDate"])[:10]
+                if previo:
+                    ref = previo[max(previo)]
+                    # El screener a veces redondea a entero: descarta saltos sospechosos.
+                    if ref and abs(v / ref - 1) > (0.01 if v == int(v) else 0.15):
+                        return None
+                return f, v
+    except Exception:
+        pass
+    return None
+
+
+_MS_SERIES_CAIDA = False
+
+
+def _ms_solo_ultimo(secid, previo, ruta):
+    ultimo = _ms_ultimo_vl(secid, previo)
+    if ultimo:
+        previo[ultimo[0]] = ultimo[1]
+        guarda_cache(ruta, previo)
+
+
 def descargar_morningstar(secid, universo="]2]0]FOESP$$ALL", anos=30):
     """Serie diaria de valores liquidativos de Morningstar, con caché en disco."""
+    global _MS_SERIES_CAIDA
     os.makedirs(CACHE, exist_ok=True)
     ruta = os.path.join(CACHE, "MS_" + re.sub(r"[^A-Za-z0-9]", "_", secid) + ".json")
     previo = lee_cache(ruta)
     if SIN_RED or (SOLO_FALTAN and previo):
+        return mover_fin_de_semana(previo)
+    if _MS_SERIES_CAIDA:
+        _ms_solo_ultimo(secid, previo, ruta)
         return mover_fin_de_semana(previo)
     hoy_ = dt.date.today()
     q = {
@@ -305,7 +348,15 @@ def descargar_morningstar(secid, universo="]2]0]FOESP$$ALL", anos=30):
         else:
             aviso(f"Morningstar {secid}: sin datos, uso la cache.")
     except Exception as e:
-        if previo:
+        if isinstance(e, json.JSONDecodeError):
+            # Morningstar contesta XML "Authorization failed": la clave de series esta revocada.
+            _MS_SERIES_CAIDA = True
+            aviso(
+                "Morningstar rechaza la API de historicos (clave revocada); "
+                "uso Yahoo para el historico y Morningstar solo para el ultimo VL."
+            )
+            _ms_solo_ultimo(secid, previo, ruta)
+        elif previo:
             aviso(f"Morningstar {secid}: sin conexion ({type(e).__name__}), uso la cache guardada.")
         else:
             aviso(f"Morningstar {secid}: no disponible ({type(e).__name__}); solo Yahoo.")
@@ -477,6 +528,36 @@ def obtener_precios_vivo(productos_cfg):
     return resultado
 
 
+def _yahoo_por_secid(secid):
+    """Ticker de Yahoo (p. ej. 0P0001XF42.F) de un fondo Morningstar, resuelto por ISIN y cacheado."""
+    os.makedirs(CACHE, exist_ok=True)
+    ruta = os.path.join(CACHE, "_isin_yahoo.json")
+    mapa = lee_cache(ruta)
+    if secid in mapa:
+        return mapa[secid]
+    if SIN_RED or not re.fullmatch(r"F[0-9A-Z]{9}", secid or ""):
+        return None
+    try:
+        q = {"page": 1, "pageSize": 5, "outputType": "json", "version": 1, "languageId": "es-ES",
+             "currencyId": "EUR", "universeIds": "FOESP$$ALL", "securityDataPoints": "SecId|isin", "term": secid}
+        url = "https://lt.morningstar.com/api/rest.svc/9vehuxllxs/security/screener?" + urllib.parse.urlencode(q, safe="|$")
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
+            isin = next((x["isin"] for x in json.loads(r.read()).get("rows", []) if x.get("SecId") == secid), None)
+        if not isin:
+            return None
+        url = "https://query2.finance.yahoo.com/v1/finance/search?" + urllib.parse.urlencode(
+            {"q": isin, "quotesCount": 5, "newsCount": 0})
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
+            qs = json.loads(r.read()).get("quotes", [])
+        tk = next((x["symbol"] for x in qs if x.get("quoteType") == "MUTUALFUND"), None)
+        if tk:
+            mapa[secid] = tk
+            guarda_cache(ruta, mapa)
+        return tk
+    except Exception:
+        return None
+
+
 def descarga_series(productos_cfg, series=None):
     """Descarga (o lee de la caché) las series que necesitan esos productos."""
     series = {} if series is None else series
@@ -496,7 +577,8 @@ def descarga_series(productos_cfg, series=None):
             pide_fx(p.get("moneda"))
         elif cod and f == "morningstar" and "MS:" + cod not in series:
             ms = descargar_morningstar(cod)
-            yh = descargar_serie(cod + ".F") if cod.startswith("0P") else {}
+            tk = cod + ".F" if cod.startswith("0P") else _yahoo_por_secid(cod)
+            yh = descargar_serie(tk) if tk else {}
             series["MS:" + cod] = combinar_vl(ms, yh, p.get("corto", cod)) if ms else yh
         elif cod and f == "coingecko":
             pide("CG:" + cod, descargar_coingecko, cod)

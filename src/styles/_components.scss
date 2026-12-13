@@ -934,3 +934,17 @@ html[data-theme='claro'] select.input-select {
     font-size: 16px;
   }
 }
+
+.aviso-toggle {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 32px;
+}
