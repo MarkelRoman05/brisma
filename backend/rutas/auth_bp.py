@@ -240,12 +240,20 @@ def auth_recuperar():
             )
         except urllib.error.HTTPError as e:
             logging.error("Fallo al invocar el webhook de n8n (HTTP %s)", e.code)
+            try:
+                srv.db.revocar_token_recuperacion(info["token"])
+            except Exception:
+                logging.exception("No se pudo revocar token tras fallo de n8n")
             return jsonify(
                 ok=False,
                 errores=["No se pudo contactar con el servicio de correo (n8n). Inténtalo en unos minutos."],
             ), 502
         except Exception as e:
             logging.error("Fallo al invocar el webhook de n8n (%s)", type(e).__name__)
+            try:
+                srv.db.revocar_token_recuperacion(info["token"])
+            except Exception:
+                logging.exception("No se pudo revocar token tras fallo de n8n")
             return jsonify(
                 ok=False,
                 errores=["No se pudo contactar con el servicio de correo (n8n). Inténtalo en unos minutos."],
@@ -258,6 +266,35 @@ def auth_recuperar():
             "un enlace para restablecer tu contraseña."
         ),
     )
+
+
+@auth_bp.post("/api/auth/restablecer/validar")
+def auth_restablecer_validar():
+    from .. import servidor as srv
+
+    if not srv.db.activo():
+        return jsonify(ok=False, errores=["El restablecimiento requiere PostgreSQL activo."]), 400
+
+    ip = request.remote_addr or "local"
+    if not srv._comprobar_rate_limit(f"reset-validate:{ip}"):
+        return jsonify(ok=False, errores=["Demasiados intentos seguidos. Espera un minuto."]), 429
+
+    datos = request.get_json(silent=True) or {}
+    token = datos.get("token")
+    try:
+        valido = srv.db.validar_token_recuperacion(token)
+    except Exception:
+        logging.exception("Error interno al validar token de recuperación")
+        return jsonify(ok=False, errores=["No se pudo validar el enlace en este momento."]), 500
+
+    if not valido:
+        return jsonify(
+            ok=False,
+            codigo="TOKEN_INVALIDO",
+            errores=["El enlace de recuperación no es válido o ha caducado. Solicita uno nuevo."],
+        ), 400
+
+    return jsonify(ok=True)
 
 
 @auth_bp.post("/api/auth/restablecer")
@@ -277,7 +314,7 @@ def auth_restablecer():
     try:
         srv.db.restablecer_clave_con_token(token, clave)
     except srv.db.ErrorUsuario as e:
-        return jsonify(ok=False, errores=e.errores), 400
+        return jsonify(ok=False, codigo=e.codigo, errores=e.errores), 400
     except Exception:
         logging.exception("Error interno al restablecer contraseña")
         return jsonify(ok=False, errores=["No se pudo actualizar la contraseña en este momento."]), 500

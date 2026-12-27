@@ -122,6 +122,7 @@ RUTAS_API_PUBLICAS = {
     "/api/auth/registro",
     "/api/auth/recuperar",
     "/api/auth/restablecer",
+    "/api/auth/restablecer/validar",
     "/api/auth/yo",
     "/api/ping",
     "/api/version",

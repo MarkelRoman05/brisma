@@ -8,7 +8,7 @@
     var(--surface) 0%,
     color-mix(in srgb, var(--surface-2) 65%, var(--surface)) 100%
   );
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--r-lg);
   padding: 1.75rem 2rem;
   margin-bottom: 1.6rem;
@@ -186,7 +186,7 @@
   width: 100%;
   min-width: 0;
   background: color-mix(in srgb, var(--surface-2) 72%, var(--surface));
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--r-md);
   box-shadow: var(--surface-highlight);
   padding: 1rem 1.15rem;

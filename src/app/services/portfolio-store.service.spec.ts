@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter, Router } from '@angular/router';
 import { DatosPanel, ProductoCalculado } from '../models/portfolio.model';
+import { AuthService } from './auth.service';
 import { PortfolioStoreService } from './portfolio-store.service';
 
 function crearProductoBase(overrides: Partial<ProductoCalculado>): ProductoCalculado {
@@ -226,6 +227,117 @@ describe('PortfolioStoreService', () => {
       const m = store.calcularMetricas([inmueble]);
       expect(m.caida).toBeCloseTo(-0.15, 4);
       expect(m.caidaFecha).toBe('2025-01-02');
+    });
+  });
+
+  describe('restablecerContrasena()', () => {
+    it('limpia la sesión local al restablecer contraseña estando autenticado', async () => {
+      const auth = TestBed.inject(AuthService);
+      const httpMock = TestBed.inject(HttpTestingController);
+      const router = TestBed.inject(Router);
+      let navegacion: unknown[] | null = null;
+      const origNavigate = router.navigate.bind(router);
+      router.navigate = (commands: unknown[]) => {
+        navegacion = commands;
+        return Promise.resolve(true);
+      };
+
+      try {
+        auth.establecerSesion({ id: 1, email: 'ana@ejemplo.com', nombre: 'Ana' }, true, 'nube');
+        store.preciosVivo.set({ btc: 90000 });
+        store.ultimaActualizacion.set('2026-12-27T16:00:00Z');
+
+        const promesa = store.restablecerContrasena('tok-valido', 'NuevaClave123');
+        const req = httpMock.expectOne('/api/auth/restablecer');
+        req.flush({ ok: true, mensaje: 'Contraseña actualizada.' });
+
+        const res = await promesa;
+        expect(res.ok).toBe(true);
+        expect(store.autenticado()).toBe(false);
+        expect(store.usuario()).toBeNull();
+        expect(store.preciosVivo()).toEqual({});
+        expect(store.ultimaActualizacion()).toBeNull();
+        expect(store.datos()).toBeNull();
+        expect(store.cartera()).toBeNull();
+        expect(navegacion).toEqual(['/login']);
+      } finally {
+        router.navigate = origNavigate;
+        httpMock.verify();
+      }
+    });
+  });
+
+  describe('inicializarApp()', () => {
+    it('mantiene cargandoInicial en true hasta que termina POST /api/actualizar', async () => {
+      const httpMock = TestBed.inject(HttpTestingController);
+      const router = TestBed.inject(Router);
+      const origNavigate = router.navigate.bind(router);
+      router.navigate = () => Promise.resolve(true);
+      const esperar = () => new Promise<void>((r) => setTimeout(r, 0));
+      const panelInicial = crearPanelBase(['2026-12-23'], [
+        crearProductoBase({ id: 'p1', valor: 1000, serie: [1000] }),
+      ]);
+      const panelActualizado = crearPanelBase(['2026-12-24'], [
+        crearProductoBase({ id: 'p1', valor: 1050, serie: [1050] }),
+      ]);
+
+      try {
+        const initPromise = store.inicializarApp();
+        expect(store.cargandoInicial()).toBe(true);
+
+        const reqYo = httpMock.expectOne('/api/auth/yo');
+        reqYo.flush({
+          ok: true,
+          autenticado: true,
+          modo: 'nube',
+          usuario: { id: 1, email: 'ana@ejemplo.com', nombre: 'Ana' },
+        });
+        await esperar();
+
+        const reqPanel = httpMock.expectOne('/api/panel');
+        const reqCartera1 = httpMock.expectOne('/api/cartera');
+        reqPanel.flush({ ok: true, datos: panelInicial });
+        reqCartera1.flush({
+          ok: true,
+          cartera: { titular: 'Ana', productos: [{ id: 'p1', fuente: 'morningstar' }], movimientos: [], valoraciones: [] },
+          tipos: {},
+          fuentes: [],
+          tiposMovimiento: [],
+        });
+
+        await esperar();
+
+        // Mientras POST /api/actualizar sigue pendiente, la pantalla de carga debe permanecer visible
+        const reqAct = httpMock.expectOne('/api/actualizar');
+        expect(store.cargandoInicial()).toBe(true);
+        expect(store.mensajeCarga()).toBe('Actualizando cotizaciones de mercado…');
+        expect(store.progresoCarga()).toBeGreaterThanOrEqual(50);
+        expect(store.progresoCarga()).toBeLessThanOrEqual(92);
+
+        reqAct.flush({ ok: true, panel: panelActualizado });
+        await esperar();
+
+        const reqCartera2 = httpMock.expectOne('/api/cartera');
+        reqCartera2.flush({
+          ok: true,
+          cartera: { titular: 'Ana', productos: [{ id: 'p1', fuente: 'morningstar' }], movimientos: [], valoraciones: [] },
+          tipos: {},
+          fuentes: [],
+          tiposMovimiento: [],
+        });
+
+        await initPromise;
+        expect(store.cargandoInicial()).toBe(false);
+        expect(store.progresoCarga()).toBe(100);
+        expect(store.datos()?.productos[0].valor).toBe(1050);
+
+        const logoutPromise = store.logout();
+        httpMock.expectOne('/api/auth/logout').flush({ ok: true });
+        await logoutPromise;
+      } finally {
+        router.navigate = origNavigate;
+        httpMock.verify();
+      }
     });
   });
 });

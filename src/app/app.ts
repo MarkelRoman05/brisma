@@ -1,10 +1,11 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { PortfolioStoreService } from './services/portfolio-store.service';
+import { LogoComponent } from './components/logo/logo.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, LogoComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })

@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-from . import carteras_catalogo
+from . import carteras_catalogo, fuentes
 from .motor import UA
 
 ES_ISIN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}\d$")
@@ -195,7 +195,7 @@ GESTORAS_CONOCIDAS = [
     ("myinvestor", "MyInvestor"),
 ]
 
-MS_SERIE = "https://lt.morningstar.com/api/rest.svc/timeseries_price/t92wz0sj7c?"
+MS_SERIE = fuentes.MS_TS_URL_BASE + fuentes.claves_morningstar_ts()[0] + "?"
 MS_BUSCA = "https://lt.morningstar.com/api/rest.svc/9vehuxllxs/security/screener?"
 MS_DATAPOINTS = (
     "SecId|Name|isin|Universe|PriceCurrency|ExchangeId|Ticker|"
@@ -427,29 +427,35 @@ def probar(fuente, codigo):
             }
         if fuente == "morningstar":
             hoy = dt.date.today()
+            inicio = (hoy - dt.timedelta(days=20)).isoformat()
+            fin = hoy.isoformat()
             for univ_ms in ("]2]0]FOESP$$ALL", "]2]0]FOESP$$PEN"):
-                q = {
-                    "currencyId": "EUR",
-                    "idtype": "Morningstar",
-                    "frequency": "daily",
-                    "startDate": (hoy - dt.timedelta(days=20)).isoformat(),
-                    "endDate": hoy.isoformat(),
-                    "outputType": "COMPACTJSON",
-                    "id": codigo + univ_ms,
-                }
-                datos = [
-                    x
-                    for x in _get(MS_SERIE + urllib.parse.urlencode(q, safe="]$"))
-                    if x and x[1]
-                ]
+                estado, payload = fuentes.consultar_morningstar_ts(
+                    codigo, univ_ms, inicio, fin, timeout=15
+                )
+                if estado == "auth_failed":
+                    break
+                if estado != "ok":
+                    continue
+                datos = [x for x in payload if x and len(x) > 1 and x[1]]
                 if datos:
                     ts, v = datos[-1][:2]
                     return {
-                        "precio": round(v, 4),
+                        "precio": round(float(v), 4),
                         "moneda": "EUR",
                         "mercado": "Morningstar Pensiones" if "PEN" in univ_ms else "Morningstar ES",
                         "fecha": dt.datetime.fromtimestamp(ts / 1000, dt.timezone.utc).date().isoformat(),
                     }
+            det = fuentes._ms_ultimo_vl_detalle(codigo)
+            if det:
+                fecha_vl, valor_vl, univ_vl = det[:3]
+                mon_vl = det[3] if len(det) > 3 else "EUR"
+                return {
+                    "precio": round(valor_vl, 4),
+                    "moneda": mon_vl or "EUR",
+                    "mercado": "Morningstar Pensiones" if "PEN" in (univ_vl or "") else "Morningstar ES",
+                    "fecha": fecha_vl,
+                }
             return None
         if fuente == "coingecko":
             url = ("https://api.coingecko.com/api/v3/simple/price?"

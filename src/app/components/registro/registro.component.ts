@@ -10,59 +10,19 @@ import { IconComponent } from '../icon/icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, RouterLink, LogoComponent, IconComponent],
   template: `
-    <div class="auth-screen">
-      <section class="auth-pitch">
-        <div class="auth-pitch-top">
-          <div class="auth-brand-badge">
-            <cap-logo class="brand-logo" [size]="40" variant="dark" />
-            <div class="auth-brand-texts">
-              <span class="auth-brand-name">Capitalia</span>
-              <span class="auth-brand-tag">Private Wealth &amp; Quant Analytics</span>
-            </div>
-          </div>
-
-          <span class="auth-pill-kicker">NUEVA CARTERA PATRIMONIAL</span>
-          <h1 class="auth-pitch-title">Construye y audita tu estrategia de inversión.</h1>
-          <p class="auth-pitch-text">
-            Configura tu cuenta en segundos. Podrás empezar con una cartera limpia, importar tus
-            operaciones históricas desde CSV/Excel o explorar la cartera de demostración con datos
-            reales.
-          </p>
+    <div class="auth-screen auth-screen--centered">
+      <div class="auth-centered-shell">
+        <div class="auth-centered-brand">
+          <cap-logo [size]="34" variant="dark" />
+          <span class="auth-centered-brand-name">Capitalia</span>
         </div>
 
-        <div class="auth-showcase-grid">
-          <div class="auth-showcase-card">
-            <span class="asc-label">Multi-Activo</span>
-            <strong class="asc-val">Fondos · ETFs · Cripto · Inmuebles</strong>
-            <span class="asc-sub">Seguimiento automático por ISIN/ticker y saldos manuales</span>
-          </div>
-        </div>
-
-        <ul class="auth-pitch-list">
-          <li>
-            Compara tu cartera real contra MSCI World, S&amp;P 500 o Nasdaq 100 con las mismas
-            fechas de compra
-          </li>
-          <li>Radiografía completa de comisiones implícitas (TER) y su impacto a 10 años</li>
-          <li>Proyección interactiva de interés compuesto y metas patrimoniales</li>
-        </ul>
-      </section>
-
-      <section class="auth-panel-wrapper">
         <div class="auth-card">
           <div class="auth-card-header">
-            <span class="auth-kicker">ALTA DE INVERSOR</span>
             <h2 class="auth-title">Crear cuenta</h2>
             <p class="auth-sub">
-              Registra tu perfil para inicializar tu base de datos patrimonial.
+              Registrate en Capitalia y empieza a auditar tu patrimonio con métricas profesionales de inversión.
             </p>
-          </div>
-
-          <div class="auth-tabs" role="navigation" aria-label="Cambiar entre acceso y registro">
-            <a routerLink="/login" class="auth-tab-link"> Iniciar sesión </a>
-            <a routerLink="/registro" class="auth-tab-link on" aria-current="page">
-              Crear cuenta
-            </a>
           </div>
 
           @if (store.errorGlobal()) {
@@ -73,13 +33,13 @@ import { IconComponent } from '../icon/icon.component';
 
           <form class="auth-form" (ngSubmit)="enviar()">
             <div class="campo">
-              <label for="reg-nombre">Nombre o alias del titular</label>
+              <label for="reg-nombre">Nombre y apellidos</label>
               <input
                 id="reg-nombre"
                 type="text"
                 name="nombre"
                 [(ngModel)]="nombre"
-                placeholder="Introduce tu nombre"
+                placeholder="Introduce tu nombre y apellidos"
                 autocomplete="name"
                 required
               />
@@ -115,21 +75,20 @@ import { IconComponent } from '../icon/icon.component';
             <button type="submit" class="btn-primario auth-submit" [disabled]="enviando()">
               @if (enviando()) {
                 <cap-icon name="spinner" [size]="15" [spin]="true" />
-                <span>Creando cartera…</span>
+                <span>Creando tu cuenta…</span>
               } @else {
-                <span>Crear mi cuenta en Capitalia</span>
-                <cap-icon name="arrow-right" [size]="15" />
+                <span>Crear cuenta en Capitalia</span>
               }
             </button>
           </form>
 
           <div class="auth-switch-prompt">
-            <span>¿Ya tienes una cuenta creada?</span>
+            <span>¿Ya tienes una cuenta?</span>
             <a routerLink="/login" class="btn-link">Iniciar sesión</a>
           </div>
 
         </div>
-      </section>
+      </div>
     </div>
   `,
 })

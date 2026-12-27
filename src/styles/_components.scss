@@ -136,6 +136,7 @@
 
 .kpi-card:hover {
   border-color: var(--border-strong);
+  transform: translateY(-1px);
 }
 
 .kpi-label {

@@ -7,9 +7,11 @@ Binance) y caché en disco del motor de cálculo financiero puro (`calculos.py`)
 """
 
 import datetime as dt
+import html as html_lib
 import json
 import os
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -30,6 +32,29 @@ FUENTES = {
     "manual": "Valor anotado a mano",
 }
 
+MS_TS_URL_BASE = "https://lt.morningstar.com/api/rest.svc/timeseries_price/"
+MS_TS_CLAVES_DEFECTO = ("fav18yujpm",)
+_MS_CLAVE_ACTIVA = None
+_MS_SERIES_CAIDA = False
+_ES_ISIN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}\d$")
+_CLAVE_MS_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
+_SECID_SAFE_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_SECID_MS_RE = re.compile(r"^(?:F|0P)[0-9A-Z]{8,9}$")
+_MESES_EN = {
+    "january": 1, "jan": 1,
+    "february": 2, "feb": 2,
+    "march": 3, "mar": 3,
+    "april": 4, "apr": 4,
+    "may": 5,
+    "june": 6, "jun": 6,
+    "july": 7, "jul": 7,
+    "august": 8, "aug": 8,
+    "september": 9, "sep": 9,
+    "october": 10, "oct": 10,
+    "november": 11, "nov": 11,
+    "december": 12, "dec": 12,
+}
+
 AVISOS = []
 _COTIZACIONES = {}
 
@@ -40,12 +65,13 @@ def aviso(txt):
 
 
 def configurar_entorno(cache_dir, sin_red=False, solo_faltan=False, limpiar=True):
-    global CACHE, SIN_RED, SOLO_FALTAN, _MS_SERIES_CAIDA
+    global CACHE, SIN_RED, SOLO_FALTAN, _MS_SERIES_CAIDA, _MS_CLAVE_ACTIVA
     CACHE = cache_dir
     SIN_RED = sin_red
     SOLO_FALTAN = solo_faltan
     if limpiar:
         _MS_SERIES_CAIDA = False
+        _MS_CLAVE_ACTIVA = None
         AVISOS.clear()
         _COTIZACIONES.clear()
 
@@ -86,25 +112,26 @@ def mover_fin_de_semana(serie):
     return out
 
 
-def combinar_vl(ms, yahoo, nombre=""):
-    """Une Morningstar y Yahoo resolviendo huecos y discrepancias a favor de Morningstar."""
+def combinar_vl(ms, yahoo, nombre="", fuente_prim="Morningstar", fuente_sec="Yahoo"):
+    """Une dos series de VL resolviendo huecos y discrepancias a favor de la fuente primaria."""
     out, discrepan, cubiertos = {}, 0, 0
     for f in set(ms) | set(yahoo):
         m, y = ms.get(f), yahoo.get(f)
         if m and y:
-            if abs(m - y) <= 0.0006:
+            if abs(m - y) <= 0.0006 and fuente_sec != "FT":
                 out[f] = y
             else:
                 out[f] = m
-                discrepan += 1
+                if abs(m - y) > 0.0006:
+                    discrepan += 1
         elif m:
             out[f] = m
             cubiertos += 1
         else:
             out[f] = y
     print(
-        f"  ..  {nombre}: {len(out)} VL, {cubiertos} huecos de Yahoo cubiertos por Morningstar"
-        + (f", {discrepan} discrepancias resueltas a favor de Morningstar" if discrepan else "")
+        f"  ..  {nombre}: {len(out)} VL, {cubiertos} huecos de {fuente_sec} cubiertos por {fuente_prim}"
+        + (f", {discrepan} discrepancias resueltas a favor de {fuente_prim}" if discrepan else "")
     )
     return out
 
@@ -234,15 +261,41 @@ def descargar_serie(simbolo, anos=None):
     if SIN_RED or (SOLO_FALTAN and previo):
         return previo
 
+    def _fetch_chart(chart_url):
+        req = urllib.request.Request(chart_url, headers=UA)
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            bruto = json.loads(resp.read().decode("utf-8", "replace"))
+        return bruto["chart"]["result"][0]
+
     url = (
         "https://query1.finance.yahoo.com/v8/finance/chart/"
         f"{urllib.parse.quote(simbolo)}?range={f'{anos}y' if anos else 'max'}&interval=1d"
     )
     try:
-        req = urllib.request.Request(url, headers=UA)
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            bruto = json.loads(resp.read().decode("utf-8", "replace"))
-        res = bruto["chart"]["result"][0]
+        res = _fetch_chart(url)
+        gran = ((res.get("meta") or {}).get("dataGranularity") or "").lower()
+        if anos is None and gran and gran != "1d":
+            ahora_dt = dt.datetime.now(dt.timezone.utc)
+            ahora_ts = int(ahora_dt.timestamp())
+            inicio_ts = int((ahora_dt - dt.timedelta(days=365 * 20)).timestamp())
+            url_diaria = (
+                "https://query1.finance.yahoo.com/v8/finance/chart/"
+                f"{urllib.parse.quote(simbolo)}?period1={inicio_ts}&period2={ahora_ts}&interval=1d"
+            )
+            try:
+                res_d = _fetch_chart(url_diaria)
+                cierres_d = res_d["indicators"]["quote"][0].get("close", [])
+                if res_d.get("timestamp") and any(c is not None for c in cierres_d):
+                    res = res_d
+            except Exception:
+                pass
+        moneda_meta = (res.get("meta") or {}).get("currency")
+        if isinstance(moneda_meta, str) and moneda_meta.strip():
+            meta_ruta = os.path.join(CACHE, "_yahoo_meta.json")
+            meta_mapa = lee_cache(meta_ruta)
+            if meta_mapa.get(simbolo) != moneda_meta.strip():
+                meta_mapa[simbolo] = moneda_meta.strip()
+                guarda_cache(meta_ruta, meta_mapa)
         cierres = res["indicators"]["quote"][0].get("close", [])
         nuevo = {}
         for ts, c in zip(res.get("timestamp", []), cierres):
@@ -266,14 +319,80 @@ def descargar_serie(simbolo, anos=None):
     return previo
 
 
-def _ms_ultimo_vl(secid, previo):
-    """Ultimo VL via screener de Morningstar (la API de series puede rechazar su clave)."""
-    if not re.fullmatch(r"F[0-9A-Z]{9}", secid or ""):
+def _moneda_yahoo(simbolo, fallback=None):
+    """Lee la divisa real cacheada por Yahoo para un símbolo."""
+    if not simbolo:
+        return fallback
+    meta = lee_cache(os.path.join(CACHE, "_yahoo_meta.json"))
+    val = meta.get(simbolo)
+    return val if isinstance(val, str) and val.strip() else fallback
+
+
+def claves_morningstar_ts():
+    """Devuelve las claves de timeseries_price priorizando MORNINGSTAR_TS_KEY."""
+    env_raw = os.environ.get("MORNINGSTAR_TS_KEY", "")
+    candidatas = []
+    for k in env_raw.split(","):
+        k = k.strip()
+        if _CLAVE_MS_RE.fullmatch(k) and k not in candidatas:
+            candidatas.append(k)
+    for k in MS_TS_CLAVES_DEFECTO:
+        if _CLAVE_MS_RE.fullmatch(k) and k not in candidatas:
+            candidatas.append(k)
+    return tuple(candidatas)
+
+
+def consultar_morningstar_ts(secid, universo, fecha_inicio, fecha_fin, timeout=30):
+    """Consulta timeseries_price rotando claves activas. Devuelve (estado, payload)."""
+    global _MS_CLAVE_ACTIVA
+    if not _SECID_SAFE_RE.fullmatch(secid or ""):
+        return "ok", []
+    claves = []
+    if _MS_CLAVE_ACTIVA and _CLAVE_MS_RE.fullmatch(_MS_CLAVE_ACTIVA):
+        claves.append(_MS_CLAVE_ACTIVA)
+    for k in claves_morningstar_ts():
+        if k not in claves:
+            claves.append(k)
+    q = {
+        "currencyId": "EUR",
+        "idtype": "Morningstar",
+        "frequency": "daily",
+        "startDate": fecha_inicio,
+        "endDate": fecha_fin,
+        "outputType": "COMPACTJSON",
+        "id": secid + universo,
+    }
+    qs = urllib.parse.urlencode(q, safe="]$")
+    ultimo_err = None
+    for clave in claves:
+        url = f"{MS_TS_URL_BASE}{clave}?{qs}"
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                datos = json.loads(resp.read().decode("utf-8", "replace"))
+            if isinstance(datos, list):
+                _MS_CLAVE_ACTIVA = clave
+                return "ok", datos
+            ultimo_err = ValueError("Respuesta inesperada de Morningstar")
+            if _MS_CLAVE_ACTIVA == clave:
+                _MS_CLAVE_ACTIVA = None
+        except json.JSONDecodeError as e:
+            ultimo_err = e
+            if _MS_CLAVE_ACTIVA == clave:
+                _MS_CLAVE_ACTIVA = None
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError) as e:
+            return "net_error", e
+    return "auth_failed", ultimo_err
+
+
+def _ms_ultimo_vl_detalle(secid, previo=None):
+    """Último VL vía screener de Morningstar. Devuelve (fecha, valor, universo, moneda) o None."""
+    if not _SECID_MS_RE.fullmatch(secid or ""):
         return None
     q = {
         "page": 1, "pageSize": 5, "outputType": "json", "version": 1,
-        "languageId": "es-ES", "currencyId": "EUR", "universeIds": "FOESP$$ALL",
-        "securityDataPoints": "SecId|ClosePrice|ClosePriceDate", "term": secid,
+        "languageId": "es-ES", "currencyId": "EUR", "universeIds": "FOESP$$ALL|FOESP$$PEN",
+        "securityDataPoints": "SecId|ClosePrice|ClosePriceDate|Universe|PriceCurrency", "term": secid,
     }
     url = "https://lt.morningstar.com/api/rest.svc/9vehuxllxs/security/screener?" + urllib.parse.urlencode(q, safe="|$")
     try:
@@ -283,18 +402,67 @@ def _ms_ultimo_vl(secid, previo):
         for r in filas:
             if r.get("SecId") == secid and r.get("ClosePrice") and r.get("ClosePriceDate"):
                 v, f = float(r["ClosePrice"]), str(r["ClosePriceDate"])[:10]
-                if previo:
+                mon = (r.get("PriceCurrency") or "EUR").strip()
+                if previo and mon.upper() == "EUR":
                     ref = previo[max(previo)]
                     # El screener a veces redondea a entero: descarta saltos sospechosos.
                     if ref and abs(v / ref - 1) > (0.01 if v == int(v) else 0.15):
                         return None
-                return f, v
+                return f, v, r.get("Universe") or "", mon
     except Exception:
         pass
     return None
 
 
-_MS_SERIES_CAIDA = False
+def _ms_ultimo_vl(secid, previo):
+    """Último VL en EUR vía screener de Morningstar (ignora divisas distintas de EUR)."""
+    det = _ms_ultimo_vl_detalle(secid, previo)
+    if not det:
+        return None
+    mon = det[3] if len(det) > 3 else "EUR"
+    if (mon or "EUR").upper() != "EUR":
+        return None
+    return det[0], det[1]
+
+
+def _ms_info_secid(secid, isin_hint=None):
+    """Obtiene {isin, moneda} de un SecId de Morningstar, cacheado en _ms_meta.json."""
+    ruta = os.path.join(CACHE, "_ms_meta.json")
+    mapa = lee_cache(ruta)
+    info = dict(mapa.get(secid) or {})
+    if isin_hint and _ES_ISIN.fullmatch(isin_hint) and not info.get("isin"):
+        info["isin"] = isin_hint
+    if SIN_RED or (info.get("isin") and info.get("moneda")):
+        return info
+    if not _SECID_MS_RE.fullmatch(secid or ""):
+        return info
+    try:
+        q = {
+            "page": 1, "pageSize": 5, "outputType": "json", "version": 1,
+            "languageId": "es-ES", "currencyId": "EUR", "universeIds": "FOESP$$ALL|FOESP$$PEN",
+            "securityDataPoints": "SecId|isin|PriceCurrency", "term": secid,
+        }
+        url = "https://lt.morningstar.com/api/rest.svc/9vehuxllxs/security/screener?" + urllib.parse.urlencode(q, safe="|$")
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
+            filas = json.loads(r.read().decode("utf-8", "replace")).get("rows", [])
+        row = next((x for x in filas if x.get("SecId") == secid), None)
+        if row:
+            cambio = False
+            isin_r = (row.get("isin") or "").strip().upper()
+            if _ES_ISIN.fullmatch(isin_r) and info.get("isin") != isin_r:
+                info["isin"] = isin_r
+                cambio = True
+            mon_r = (row.get("PriceCurrency") or "").strip()
+            if mon_r and info.get("moneda") != mon_r:
+                info["moneda"] = mon_r
+                cambio = True
+            if cambio:
+                os.makedirs(CACHE, exist_ok=True)
+                mapa[secid] = info
+                guarda_cache(ruta, mapa)
+    except Exception:
+        pass
+    return info
 
 
 def _ms_solo_ultimo(secid, previo, ruta):
@@ -304,7 +472,7 @@ def _ms_solo_ultimo(secid, previo, ruta):
         guarda_cache(ruta, previo)
 
 
-def descargar_morningstar(secid, universo="]2]0]FOESP$$ALL", anos=30):
+def descargar_morningstar(secid, universo="]2]0]FOESP$$ALL", anos=30, avisar_caida=True):
     """Serie diaria de valores liquidativos de Morningstar, con caché en disco."""
     global _MS_SERIES_CAIDA
     os.makedirs(CACHE, exist_ok=True)
@@ -316,25 +484,15 @@ def descargar_morningstar(secid, universo="]2]0]FOESP$$ALL", anos=30):
         _ms_solo_ultimo(secid, previo, ruta)
         return mover_fin_de_semana(previo)
     hoy_ = dt.date.today()
-    q = {
-        "currencyId": "EUR",
-        "idtype": "Morningstar",
-        "frequency": "daily",
-        "startDate": (hoy_ - dt.timedelta(days=365 * anos)).isoformat(),
-        "endDate": hoy_.isoformat(),
-        "outputType": "COMPACTJSON",
-        "id": secid + universo,
-    }
-    url = "https://lt.morningstar.com/api/rest.svc/timeseries_price/t92wz0sj7c?" + urllib.parse.urlencode(
-        q, safe="]$"
-    )
-    try:
-        req = urllib.request.Request(url, headers=UA)
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            datos = json.loads(resp.read().decode("utf-8", "replace"))
+    inicio = (hoy_ - dt.timedelta(days=365 * anos)).isoformat()
+    fin = hoy_.isoformat()
+    estado, payload = consultar_morningstar_ts(secid, universo, inicio, fin, timeout=30)
+    if estado == "ok" and not payload and universo == "]2]0]FOESP$$ALL":
+        estado, payload = consultar_morningstar_ts(secid, "]2]0]FOESP$$PEN", inicio, fin, timeout=30)
+    if estado == "ok":
         nuevo = {
             dt.datetime.fromtimestamp(x[0] / 1000, dt.timezone.utc).date().isoformat(): float(x[1])
-            for x in datos
+            for x in payload
             if x and len(x) > 1 and x[1] is not None
         }
         if nuevo:
@@ -347,20 +505,141 @@ def descargar_morningstar(secid, universo="]2]0]FOESP$$ALL", anos=30):
             )
         else:
             aviso(f"Morningstar {secid}: sin datos, uso la cache.")
-    except Exception as e:
-        if isinstance(e, json.JSONDecodeError):
-            # Morningstar contesta XML "Authorization failed": la clave de series esta revocada.
-            _MS_SERIES_CAIDA = True
+    elif estado == "auth_failed":
+        _MS_SERIES_CAIDA = True
+        if avisar_caida:
             aviso(
                 "Morningstar rechaza la API de historicos (clave revocada); "
                 "uso Yahoo para el historico y Morningstar solo para el ultimo VL."
             )
-            _ms_solo_ultimo(secid, previo, ruta)
-        elif previo:
+        _ms_solo_ultimo(secid, previo, ruta)
+    else:
+        e = payload
+        if previo:
             aviso(f"Morningstar {secid}: sin conexion ({type(e).__name__}), uso la cache guardada.")
         else:
-            aviso(f"Morningstar {secid}: no disponible ({type(e).__name__}); solo Yahoo.")
+            aviso(f"Morningstar {secid}: no disponible ({type(e).__name__}); solo respaldo.")
     return mover_fin_de_semana(previo)
+
+
+def _parsear_tabla_ft(html_str):
+    """Extrae {fecha_iso: cierre} del HTML de tabla histórica de Financial Times."""
+    out = {}
+    if not html_str:
+        return out
+    for fila in re.findall(r"<tr[^>]*>(.*?)</tr>", html_str, re.S | re.I):
+        celdas = re.findall(r"<td[^>]*>(.*?)</td>", fila, re.S | re.I)
+        if len(celdas) < 5:
+            continue
+        celda_fecha = html_lib.unescape(re.sub(r"<[^>]+>", " ", celdas[0]))
+        m = re.search(r"([A-Za-z]+)\s+(\d{1,2}),\s+(\d{4})", celda_fecha)
+        if not m:
+            continue
+        mes = _MESES_EN.get(m.group(1).lower())
+        if not mes:
+            continue
+        try:
+            fecha_iso = dt.date(int(m.group(3)), mes, int(m.group(2))).isoformat()
+        except ValueError:
+            continue
+        cierre_txt = html_lib.unescape(re.sub(r"<[^>]+>", "", celdas[4])).strip().replace(",", "")
+        try:
+            val = float(cierre_txt)
+        except ValueError:
+            continue
+        if val > 0:
+            out[fecha_iso] = val
+    return out
+
+
+def _ft_xid_por_isin(isin, moneda_preferida=None):
+    """Resuelve (xid, moneda_ft) en markets.ft.com para un ISIN y lo cachea."""
+    isin = (isin or "").strip().upper()
+    if not _ES_ISIN.fullmatch(isin):
+        return None, None
+    os.makedirs(CACHE, exist_ok=True)
+    ruta = os.path.join(CACHE, "_isin_ft.json")
+    mapa = lee_cache(ruta)
+    cached = mapa.get(isin)
+    if isinstance(cached, dict) and re.fullmatch(r"\d+", str(cached.get("xid") or "")):
+        return str(cached["xid"]), cached.get("moneda") or "EUR"
+    if SIN_RED:
+        return None, None
+    candidatas = []
+    if moneda_preferida and isinstance(moneda_preferida, str):
+        candidatas.append(moneda_preferida.strip().upper())
+    for m in ("EUR", "USD", "GBP"):
+        if m not in candidatas:
+            candidatas.append(m)
+    for mon in candidatas:
+        url = f"https://markets.ft.com/data/funds/tearsheet/historical?s={urllib.parse.quote(isin)}:{urllib.parse.quote(mon)}"
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=15) as r:
+                page = r.read().decode("utf-8", "replace")
+            m_cfg = re.search(r'data-mod-config="([^"]+)"', page)
+            if not m_cfg:
+                continue
+            cfg = json.loads(html_lib.unescape(m_cfg.group(1)))
+            xid = str(cfg.get("xid") or "")
+            if not re.fullmatch(r"\d+", xid):
+                continue
+            sym = str(cfg.get("symbol") or "")
+            mon_ft = sym.split(":", 1)[1].strip().upper() if ":" in sym else mon
+            mapa[isin] = {"xid": xid, "moneda": mon_ft}
+            guarda_cache(ruta, mapa)
+            return xid, mon_ft
+        except Exception:
+            continue
+    return None, None
+
+
+def descargar_ft(isin, moneda_preferida=None, anos=10):
+    """Serie diaria histórica desde Financial Times (markets.ft.com). Devuelve (precios, moneda)."""
+    isin = (isin or "").strip().upper()
+    if not _ES_ISIN.fullmatch(isin):
+        return {}, None
+    os.makedirs(CACHE, exist_ok=True)
+    ruta = os.path.join(CACHE, "FT_" + re.sub(r"[^A-Za-z0-9]", "_", isin) + ".json")
+    raw_cache = lee_cache(ruta)
+    if isinstance(raw_cache, dict) and "precios" in raw_cache:
+        precios = dict(raw_cache.get("precios") or {})
+        mon_cache = raw_cache.get("moneda")
+    elif isinstance(raw_cache, dict):
+        precios = {k: v for k, v in raw_cache.items() if isinstance(v, (int, float))}
+        mon_cache = None
+    else:
+        precios, mon_cache = {}, None
+    if SIN_RED or (SOLO_FALTAN and precios):
+        return precios, mon_cache
+    xid, moneda_ft = _ft_xid_por_isin(isin, moneda_preferida=moneda_preferida)
+    if not xid:
+        return precios, mon_cache
+    hoy_ = dt.date.today()
+    if len(precios) >= 30:
+        inicio = dt.date.fromisoformat(max(precios)) - dt.timedelta(days=14)
+    else:
+        inicio = hoy_ - dt.timedelta(days=365 * anos)
+    q = {
+        "startDate": inicio.strftime("%Y/%m/%d"),
+        "endDate": hoy_.strftime("%Y/%m/%d"),
+        "symbol": xid,
+    }
+    url = "https://markets.ft.com/data/equities/ajax/get-historical-prices?" + urllib.parse.urlencode(q)
+    try:
+        req = urllib.request.Request(url, headers=UA)
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            datos = json.loads(resp.read().decode("utf-8", "replace"))
+        nuevo = _parsear_tabla_ft(datos.get("html") or "")
+        if nuevo:
+            precios.update(nuevo)
+            guarda_cache(ruta, {"moneda": moneda_ft, "precios": precios})
+            print(
+                f"  OK  FT {isin:14s} {len(nuevo):5d} sesiones  "
+                f"ultimo {max(nuevo)} = {nuevo[max(nuevo)]:.4f} {moneda_ft or ''}".rstrip()
+            )
+    except Exception:
+        pass
+    return precios, moneda_ft or mon_cache
 
 
 def descargar_coingecko(coin, dias=365):
@@ -528,31 +807,40 @@ def obtener_precios_vivo(productos_cfg):
     return resultado
 
 
-def _yahoo_por_secid(secid):
+def _yahoo_por_secid(secid, isin_hint=None):
     """Ticker de Yahoo (p. ej. 0P0001XF42.F) de un fondo Morningstar, resuelto por ISIN y cacheado."""
     os.makedirs(CACHE, exist_ok=True)
     ruta = os.path.join(CACHE, "_isin_yahoo.json")
     mapa = lee_cache(ruta)
     if secid in mapa:
         return mapa[secid]
-    if SIN_RED or not re.fullmatch(r"F[0-9A-Z]{9}", secid or ""):
+    if SIN_RED:
+        return None
+    isin = _ms_info_secid(secid, isin_hint=isin_hint).get("isin")
+    if not isin:
         return None
     try:
-        q = {"page": 1, "pageSize": 5, "outputType": "json", "version": 1, "languageId": "es-ES",
-             "currencyId": "EUR", "universeIds": "FOESP$$ALL", "securityDataPoints": "SecId|isin", "term": secid}
-        url = "https://lt.morningstar.com/api/rest.svc/9vehuxllxs/security/screener?" + urllib.parse.urlencode(q, safe="|$")
-        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
-            isin = next((x["isin"] for x in json.loads(r.read()).get("rows", []) if x.get("SecId") == secid), None)
-        if not isin:
-            return None
         url = "https://query2.finance.yahoo.com/v1/finance/search?" + urllib.parse.urlencode(
-            {"q": isin, "quotesCount": 5, "newsCount": 0})
+            {"q": isin, "quotesCount": 10, "newsCount": 0}
+        )
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
-            qs = json.loads(r.read()).get("quotes", [])
-        tk = next((x["symbol"] for x in qs if x.get("quoteType") == "MUTUALFUND"), None)
-        if tk:
-            mapa[secid] = tk
-            guarda_cache(ruta, mapa)
+            qs = json.loads(r.read().decode("utf-8", "replace")).get("quotes", [])
+        fondos = [x for x in qs if x.get("quoteType") == "MUTUALFUND" and x.get("symbol")]
+        if not fondos:
+            return None
+
+        def _prioridad_fondo(x):
+            sym = x.get("symbol") or ""
+            exch = (x.get("exchange") or "").upper()
+            if sym.endswith(".F"):
+                return 0
+            if exch in {"FRA", "GER", "AMS", "PAR", "MCE"}:
+                return 1
+            return 2
+
+        tk = sorted(fondos, key=_prioridad_fondo)[0]["symbol"]
+        mapa[secid] = tk
+        guarda_cache(ruta, mapa)
         return tk
     except Exception:
         return None
@@ -576,10 +864,56 @@ def descarga_series(productos_cfg, series=None):
             pide(cod, descargar_serie, cod)
             pide_fx(p.get("moneda"))
         elif cod and f == "morningstar" and "MS:" + cod not in series:
-            ms = descargar_morningstar(cod)
-            tk = cod + ".F" if cod.startswith("0P") else _yahoo_por_secid(cod)
-            yh = descargar_serie(tk) if tk else {}
-            series["MS:" + cod] = combinar_vl(ms, yh, p.get("corto", cod)) if ms else yh
+            universo = "]2]0]FOESP$$PEN" if p.get("tipo") == "pension" else "]2]0]FOESP$$ALL"
+            ms = descargar_morningstar(cod, universo=universo, avisar_caida=False)
+            ident = (p.get("identificador") or "").strip().upper()
+            isin_hint = ident if _ES_ISIN.fullmatch(ident) else None
+            info_ms = {}
+            ft_eur = {}
+            if _MS_SERIES_CAIDA or not ms:
+                info_ms = _ms_info_secid(cod, isin_hint=isin_hint)
+                isin = info_ms.get("isin") or isin_hint
+                mon_pref = info_ms.get("moneda") or p.get("moneda")
+                if isin:
+                    ft_raw, ft_mon = descargar_ft(isin, moneda_preferida=mon_pref)
+                    if ft_raw:
+                        if ft_mon and ft_mon.upper() != "EUR":
+                            pide_fx(ft_mon)
+                            ft_eur = en_euros(ft_raw, ft_mon, series)
+                        else:
+                            ft_eur = ft_raw
+            tk = cod + ".F" if cod.startswith("0P") else _yahoo_por_secid(cod, isin_hint=isin_hint)
+            yh_eur = {}
+            if tk:
+                yh_raw = descargar_serie(tk)
+                if yh_raw:
+                    mon_yh = _moneda_yahoo(tk)
+                    if not mon_yh and not tk.endswith(".F"):
+                        mon_yh = info_ms.get("moneda") or p.get("moneda")
+                    if mon_yh and mon_yh.upper() != "EUR":
+                        pide_fx(mon_yh)
+                        yh_eur = en_euros(yh_raw, mon_yh, series)
+                    else:
+                        yh_eur = yh_raw
+            nombre_corto = p.get("corto", cod)
+            respaldo = (
+                combinar_vl(yh_eur, ft_eur, nombre_corto, fuente_prim="Yahoo", fuente_sec="FT")
+                if (ft_eur and yh_eur)
+                else (yh_eur or ft_eur)
+            )
+            series["MS:" + cod] = (
+                combinar_vl(ms, respaldo, nombre_corto, fuente_prim="Morningstar", fuente_sec="respaldo")
+                if (ms and respaldo)
+                else (ms or respaldo)
+            )
+            if _MS_SERIES_CAIDA:
+                if not ft_eur and not yh_eur:
+                    aviso(
+                        f"{nombre_corto}: Morningstar rechaza la API de históricos y no hay respaldo "
+                        "en Financial Times ni Yahoo; solo se actualiza el último VL."
+                    )
+                else:
+                    print(f"  ..  {nombre_corto}: Morningstar sin históricos; cubierto con respaldo externo.")
         elif cod and f == "coingecko":
             pide("CG:" + cod, descargar_coingecko, cod)
         if p.get("respaldo"):

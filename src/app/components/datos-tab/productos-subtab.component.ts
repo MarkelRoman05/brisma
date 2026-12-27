@@ -170,10 +170,10 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
             <article
               class="datos-prod-row"
               [class.datos-group-child]="enGrupo"
-              [style.--prod-color]="colorProducto(p.id)"
             >
               <div class="datos-prod-main">
                 <div class="datos-prod-title-line">
+                  <span class="dot" [style.background]="colorProducto(p.id)"></span>
                   <strong class="datos-prod-name">{{ p.nombre }}</strong>
                   <span [class]="'pm-type-badge pm-type-' + (p.tipo || 'otro')">
                     {{ etiquetaTipo(p.tipo) }}
@@ -207,16 +207,18 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
                       <span>{{ p.entidad }}</span>
                     </span>
                   }
-                  @if (p.identificador || p.codigo) {
-                    <span class="tag mono">{{ p.identificador || p.codigo }}</span>
-                  }
-                  <span class="tag">{{ p.fuente }}</span>
-                  @if (p.clase) {
-                    <span class="tag">{{ p.clase }}</span>
-                  }
-                  @if (p.ter !== null && p.ter !== undefined && p.ter > 0) {
-                    <span class="tag">TER {{ fmt.pct(p.ter, 2) }}</span>
-                  }
+                  <span class="datos-meta-inline">
+                    @if (p.identificador || p.codigo) {
+                      <span class="datos-meta-item mono">{{ p.identificador || p.codigo }}</span>
+                    }
+                    <span class="datos-meta-item">{{ p.fuente }}</span>
+                    @if (p.clase) {
+                      <span class="datos-meta-item">{{ p.clase }}</span>
+                    }
+                    @if (p.ter !== null && p.ter !== undefined && p.ter > 0) {
+                      <span class="datos-meta-item">TER {{ fmt.pct(p.ter, 2) }}</span>
+                    }
+                  </span>
                 </div>
               </div>
 
@@ -334,7 +336,7 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
             track el.tipo === 'grupo' ? 'grp-' + el.grupoId : el.producto.id
           ) {
             @if (el.tipo === 'grupo') {
-              <article class="datos-group-card" [style.--prod-color]="el.color">
+              <article class="datos-group-card">
                 <div class="datos-group-head">
                   <button
                     type="button"
@@ -348,6 +350,7 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
                     />
                     <div class="datos-prod-main">
                       <div class="datos-prod-title-line">
+                        <span class="dot" [style.background]="el.color"></span>
                         <strong class="datos-prod-name">{{ el.grupoNombre }}</strong>
                         <span class="pm-type-badge pm-type-cartera">
                           Cartera · {{ el.productos.length }} productos
@@ -368,7 +371,9 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
                             <span>{{ el.entidad }}</span>
                           </span>
                         }
-                        <span class="tag">{{ el.numMovsTotal }} operac.</span>
+                        <span class="datos-meta-inline">
+                          <span class="datos-meta-item">{{ el.numMovsTotal }} operac.</span>
+                        </span>
                       </div>
                     </div>
                   </button>

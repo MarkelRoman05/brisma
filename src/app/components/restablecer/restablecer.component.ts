@@ -10,27 +10,13 @@ import { IconComponent } from '../icon/icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, RouterLink, LogoComponent, IconComponent],
   template: `
-    <div class="auth-screen">
-      <section class="auth-pitch">
-        <div class="auth-pitch-top">
-          <div class="auth-brand-badge">
-            <cap-logo class="brand-logo" [size]="40" variant="dark" />
-            <div class="auth-brand-texts">
-              <span class="auth-brand-name">Capitalia</span>
-              <span class="auth-brand-tag">Private Wealth &amp; Quant Analytics</span>
-            </div>
-          </div>
-
-          <span class="auth-pill-kicker">NUEVA CONTRASEÑA</span>
-          <h1 class="auth-pitch-title">Elige una nueva contraseña segura.</h1>
-          <p class="auth-pitch-text">
-            Usa al menos 8 caracteres. Una vez guardada, este enlace quedará invalidado
-            automáticamente.
-          </p>
+    <div class="auth-screen auth-screen--centered">
+      <div class="auth-centered-shell">
+        <div class="auth-centered-brand">
+          <cap-logo [size]="34" variant="dark" />
+          <span class="auth-centered-brand-name">Capitalia</span>
         </div>
-      </section>
 
-      <section class="auth-panel-wrapper">
         <div class="auth-card">
           <div class="auth-card-header">
             <span class="auth-kicker">SEGURIDAD</span>
@@ -38,21 +24,29 @@ import { IconComponent } from '../icon/icon.component';
             <p class="auth-sub">Introduce y confirma tu nueva clave de acceso a Capitalia.</p>
           </div>
 
-          @if (store.errorGlobal()) {
-            <div class="auth-alert" role="alert">
-              <span>{{ store.errorGlobal() }}</span>
+          @if (estado() === 'validando') {
+            <div
+              role="status"
+              style="display:flex;align-items:center;justify-content:center;gap:0.6rem;padding:1.25rem 0;color:var(--muted);font-size:0.9rem;"
+            >
+              <cap-icon name="spinner" [size]="16" [spin]="true" />
+              <span>Comprobando enlace de recuperación…</span>
             </div>
-          }
-
-          @if (!token()) {
+          } @else if (estado() === 'invalido') {
             <div class="auth-alert" role="alert">
-              <span>Falta el token de recuperación o el enlace está incompleto.</span>
+              <span>{{ motivoInvalido() }}</span>
             </div>
             <div class="auth-success-actions">
               <a routerLink="/recuperar" class="btn-primario auth-submit">Solicitar nuevo enlace</a>
               <a routerLink="/login" class="btn-link">Volver a iniciar sesión</a>
             </div>
           } @else {
+            @if (store.errorGlobal()) {
+              <div class="auth-alert" role="alert">
+                <span>{{ store.errorGlobal() }}</span>
+              </div>
+            }
+
             <form class="auth-form" (ngSubmit)="enviar()">
               <div class="campo">
                 <label for="rst-clave">Nueva contraseña (mínimo 8 caracteres)</label>
@@ -101,7 +95,7 @@ import { IconComponent } from '../icon/icon.component';
             </div>
           }
         </div>
-      </section>
+      </div>
     </div>
   `,
 })
@@ -109,6 +103,8 @@ export class RestablecerComponent {
   readonly store = inject(PortfolioStoreService);
   readonly enviando = signal<boolean>(false);
   readonly token = signal<string>('');
+  readonly estado = signal<'validando' | 'valido' | 'invalido'>('validando');
+  readonly motivoInvalido = signal<string>('');
 
   clave = '';
   claveConfirm = '';
@@ -119,7 +115,11 @@ export class RestablecerComponent {
   }
 
   private extraerToken(): void {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+      this.estado.set('invalido');
+      this.motivoInvalido.set('Falta el token de recuperación o el enlace está incompleto.');
+      return;
+    }
     let tok = '';
     const hash = window.location.hash || '';
     if (hash.startsWith('#')) {
@@ -128,16 +128,37 @@ export class RestablecerComponent {
     if (!tok && window.location.search) {
       tok = new URLSearchParams(window.location.search).get('token') || '';
     }
-    if (tok) {
-      this.token.set(tok.trim());
-      window.history.replaceState(null, '', '/restablecer');
+    const limpio = tok.trim();
+    if (!limpio) {
+      this.estado.set('invalido');
+      this.motivoInvalido.set('Falta el token de recuperación o el enlace está incompleto.');
+      return;
     }
+    this.token.set(limpio);
+    window.history.replaceState(null, '', '/restablecer');
+    void this.validarToken(limpio);
+  }
+
+  private async validarToken(tok: string): Promise<void> {
+    const res = await this.store.validarTokenRecuperacion(tok);
+    if (res.valido) {
+      this.estado.set('valido');
+      return;
+    }
+    this.estado.set('invalido');
+    this.motivoInvalido.set(
+      res.error || 'El enlace de recuperación no es válido o ha caducado. Solicita uno nuevo.',
+    );
   }
 
   async enviar(): Promise<void> {
-    if (this.enviando() || !this.token()) return;
+    if (this.enviando() || !this.token() || this.estado() !== 'valido') return;
     if (this.clave.length < 8) {
       this.store.notificarError('La contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+    if (this.clave.length > 128) {
+      this.store.notificarError('La contraseña no puede superar los 128 caracteres.');
       return;
     }
     if (this.clave !== this.claveConfirm) {
@@ -146,7 +167,14 @@ export class RestablecerComponent {
     }
     this.enviando.set(true);
     try {
-      await this.store.restablecerContrasena(this.token(), this.clave);
+      const res = await this.store.restablecerContrasena(this.token(), this.clave);
+      if (!res.ok && res.codigo === 'TOKEN_INVALIDO') {
+        this.store.errorGlobal.set(null);
+        this.estado.set('invalido');
+        this.motivoInvalido.set(
+          res.error || 'El enlace de recuperación no es válido o ha caducado. Solicita uno nuevo.',
+        );
+      }
     } finally {
       this.enviando.set(false);
     }

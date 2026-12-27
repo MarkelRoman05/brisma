@@ -5,9 +5,9 @@
 - Derecha: indicador de última sincronización (`.actualizacion-meta`) + widget de objetivo patrimonial (`.objetivo-box`) con barra de progreso lineal y estimación temporal.
 
 ## Anatomía de Tarjeta de Producto (`.prod-card`)
-- Borde izquierdo de 4px en el color asignado al activo (`--prod-color`).
-- Cabecera: identificador visual + nombre + etiquetas concisas (vehículo, entidad con mini-logo si existe, TER, SRRI, Largo plazo) + valor actual y peso a la derecha.
-- Cuerpo: sparkline SVG ligero de 48px de alto alineado al rango temporal activo.
+- Borde perimetral hairline uniforme (`1px solid var(--border)`, `var(--border-strong)` en hover) + indicador circular de color del activo (`--prod-color`) junto al nombre, sin bordes laterales gruesos.
+- Cabecera: indicador visual + nombre + entidad con mini-logo si existe + metadatos inline discretos (`·`) y badge solo para estado relevante (`Largo plazo`, `Cartera · N productos`) + valor actual y peso a la derecha.
+- Cuerpo: sparkline SVG ligero de 44px con relleno degradado sutil y recorte de `null` iniciales para aprovechar todo el ancho.
 - Pie (grid 4 columnas): `Invertido` | `Ganancia` | `Rentab.` | `TIR` + indicador sutil de detalle (`Ver ficha →`).
 
 ## Flujo de Entrada de Datos (`Mis datos`)

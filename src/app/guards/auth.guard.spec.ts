@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, UrlTree } from '@angular/router';
 import { authGuard, guestGuard } from './auth.guard';
+import { routes } from '../app.routes';
 import { PortfolioStoreService } from '../services/portfolio-store.service';
 
 describe('auth guards', () => {
@@ -37,5 +38,11 @@ describe('auth guards', () => {
 
   it('guestGuard permite login y registro sin sesión', async () => {
     await expect(ejecutar(guestGuard)).resolves.toBe(true);
+  });
+
+  it('la ruta restablecer no usa guestGuard para permitir abrir el enlace con sesión activa', () => {
+    const rutaRestablecer = routes.find((r) => r.path === 'restablecer');
+    expect(rutaRestablecer).toBeDefined();
+    expect(rutaRestablecer?.canActivate ?? []).not.toContain(guestGuard);
   });
 });

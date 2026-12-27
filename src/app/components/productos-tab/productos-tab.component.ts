@@ -159,7 +159,7 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
 
         @if (!productoActivo() && grupoActivo(); as grp) {
           <!-- VISTA CONSOLIDADA DE CARTERA AGRUPADA -->
-          <section class="panel-card bloque-seccion ficha-producto" [style.--prod-color]="grp.color">
+          <section class="panel-card bloque-seccion ficha-producto">
             <div class="ficha-cab">
               <div>
                 <div class="prod-tags">
@@ -169,7 +169,10 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                     <span class="tag">{{ grp.entidad }}</span>
                   }
                 </div>
-                <h2 class="ficha-titulo">{{ grp.nombre }}</h2>
+                <div class="ficha-titulo-row">
+                  <span class="dot" [style.background]="grp.color"></span>
+                  <h2 class="ficha-titulo">{{ grp.nombre }}</h2>
+                </div>
               </div>
 
               <div class="ficha-valor-der">
@@ -331,7 +334,7 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
 
         @if (productoActivo(); as p) {
           <!-- FICHA TÉCNICA Y MÉTRICAS DEL PRODUCTO -->
-          <section class="panel-card bloque-seccion ficha-producto" [style.--prod-color]="colorPrimario(p)">
+          <section class="panel-card bloque-seccion ficha-producto">
             <div class="ficha-cab">
               <div>
                 <div class="prod-tags">
@@ -355,7 +358,10 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                     <span class="tag">Riesgo {{ p.riesgo }}/7</span>
                   }
                 </div>
-                <h2 class="ficha-titulo">{{ p.nombre }}</h2>
+                <div class="ficha-titulo-row">
+                  <span class="dot" [style.background]="colorPrimario(p)"></span>
+                  <h2 class="ficha-titulo">{{ p.nombre }}</h2>
+                </div>
                 @if (p.papel || p.indiceDetalle) {
                   <p class="ficha-desc">{{ p.papel || p.indiceDetalle }}</p>
                 }

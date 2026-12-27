@@ -10,63 +10,19 @@ import { IconComponent } from '../icon/icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, RouterLink, LogoComponent, IconComponent],
   template: `
-    <div class="auth-screen">
-      <section class="auth-pitch">
-        <div class="auth-pitch-top">
-          <div class="auth-brand-badge">
-            <cap-logo class="brand-logo" [size]="40" variant="dark" />
-            <div class="auth-brand-texts">
-              <span class="auth-brand-name">Capitalia</span>
-              <span class="auth-brand-tag">Private Wealth &amp; Quant Analytics</span>
-            </div>
-          </div>
-
-          <span class="auth-pill-kicker">Plataforma Cuantitativa de Patrimonio</span>
-          <h1 class="auth-pitch-title">Tu patrimonio, medido con precisión institucional.</h1>
-          <p class="auth-pitch-text">
-            Unifica fondos indexados, ETFs, acciones, criptoactivos, cuentas remuneradas, inmuebles
-            y pasivos en un libro mayor privado. Rentabilidad ponderada por dinero (TIR) y por
-            tiempo (TWR), plusvalías FIFO y comparativa directa contra índices globales.
-          </p>
+    <div class="auth-screen auth-screen--centered">
+      <div class="auth-centered-shell">
+        <div class="auth-centered-brand">
+          <cap-logo [size]="34" variant="dark" />
+          <span class="auth-centered-brand-name">Capitalia</span>
         </div>
 
-        <div class="auth-showcase-grid">
-          <div class="auth-showcase-card">
-            <span class="asc-label">Motor Financiero</span>
-            <strong class="asc-val">XIRR + TWR + FIFO</strong>
-            <span class="asc-sub"
-              >Cálculo fiscal español y métricas de riesgo Sharpe y Max Drawdown</span
-            >
-          </div>
-          <div class="auth-showcase-card">
-            <span class="asc-label">Fuentes de Mercado</span>
-            <strong class="asc-val">Morningstar · Yahoo · CoinGecko</strong>
-            <span class="asc-sub"
-              >Series históricas diarias en EUR y cotización cripto en tiempo real</span
-            >
-          </div>
-        </div>
-
-        <ul class="auth-pitch-list">
-          <li>
-            Importación directa desde MyInvestor, plantillas Excel/CSV o extractos bancarios con IA
-          </li>
-        </ul>
-      </section>
-
-      <section class="auth-panel-wrapper">
         <div class="auth-card">
           <div class="auth-card-header">
-            <span class="auth-kicker">ACCESO PRIVADO</span>
             <h2 class="auth-title">Iniciar sesión</h2>
             <p class="auth-sub">
-              Accede a tu terminal patrimonial o cambia a creación de cuenta nueva.
+              Accede a tu área privada de Capitalia para gestionar tu patrimonio y analizar tus inversiones.
             </p>
-          </div>
-
-          <div class="auth-tabs" role="navigation" aria-label="Cambiar entre acceso y registro">
-            <a routerLink="/login" class="auth-tab-link on" aria-current="page"> Iniciar sesión </a>
-            <a routerLink="/registro" class="auth-tab-link"> Crear cuenta </a>
           </div>
 
           @if (store.mensajeExito()) {
@@ -90,7 +46,7 @@ import { IconComponent } from '../icon/icon.component';
                 type="email"
                 name="email"
                 [(ngModel)]="email"
-                placeholder="nombre@dominio.com"
+                placeholder="mail@ejemplo.com"
                 autocomplete="email"
                 required
               />
@@ -117,18 +73,17 @@ import { IconComponent } from '../icon/icon.component';
                 <cap-icon name="spinner" [size]="15" [spin]="true" />
                 <span>Verificando credenciales…</span>
               } @else {
-                <span>Entrar a mi cartera</span>
-                <cap-icon name="arrow-right" [size]="15" />
+                <span>Iniciar sesión</span>
               }
             </button>
           </form>
 
           <div class="auth-switch-prompt">
             <span>¿Todavía no tienes cuenta en Capitalia?</span>
-            <a routerLink="/registro" class="btn-link">Crear una cuenta gratis</a>
+            <a routerLink="/registro" class="btn-link">Crea una cuenta gratis</a>
           </div>
         </div>
-      </section>
+      </div>
     </div>
   `,
 })

@@ -1,7 +1,36 @@
 @if (store.cargandoInicial()) {
-  <div class="splash-screen">
-    <div class="splash-spinner"></div>
-    <p>Conectando con Capitalia...</p>
+  <div class="splash-screen" role="status" aria-live="polite" aria-busy="true">
+    <div class="splash-card">
+      <div class="splash-brand">
+        <cap-logo [size]="38" variant="dark" />
+        <span class="splash-brand-name">Capitalia</span>
+      </div>
+
+      <div class="splash-progress-block">
+        <div class="splash-progress-head">
+          <p class="splash-title">{{ store.mensajeCarga() }}</p>
+          <span class="splash-pct num">{{ store.progresoCarga() }} %</span>
+        </div>
+
+        <div
+          class="splash-progress-track"
+          role="progressbar"
+          aria-label="Progreso de carga de Capitalia"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="store.progresoCarga()"
+        >
+          <div
+            class="splash-progress-fill"
+            [style.transform]="'scaleX(' + store.progresoCarga() / 100 + ')'"
+          ></div>
+        </div>
+      </div>
+
+      @if (store.autenticado()) {
+        <p class="splash-sub">Sincronizando precios de mercado y series históricas</p>
+      }
+    </div>
   </div>
 } @else {
   <router-outlet />

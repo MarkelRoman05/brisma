@@ -25,7 +25,6 @@ export const routes: Routes = [
   {
     path: 'restablecer',
     title: 'Restablecer contraseña · Capitalia',
-    canActivate: [guestGuard],
     loadComponent: () =>
       import('./components/restablecer/restablecer.component').then((m) => m.RestablecerComponent),
   },

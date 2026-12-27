@@ -44,6 +44,8 @@ export class PortfolioStoreService {
 
   // Auth state (delegated to AuthService)
   readonly cargandoInicial = this.auth.cargandoInicial;
+  readonly mensajeCarga = signal<string>('Conectando con Capitalia…');
+  readonly progresoCarga = signal<number>(0);
   readonly autenticado = this.auth.autenticado;
   readonly modoAuth = this.auth.modoAuth;
   readonly usuario = this.auth.usuario;
@@ -87,6 +89,7 @@ export class PortfolioStoreService {
   private temporizadorMensaje: ReturnType<typeof setTimeout> | null = null;
   private intervaloVivo: ReturnType<typeof setInterval> | null = null;
   private intervaloFondos: ReturnType<typeof setInterval> | null = null;
+  private promesaVivo: Promise<void> | null = null;
   private ultimaSyncFondosMs = 0;
   private listenerVisibilidadRegistrado = false;
   private readonly onVisibilityChange = (): void => {
@@ -436,15 +439,30 @@ export class PortfolioStoreService {
     return this.initPromise;
   }
 
+  private fijarProgresoCarga(valor: number): void {
+    const acotado = Math.max(0, Math.min(100, Math.round(valor)));
+    this.progresoCarga.set(acotado);
+  }
+
+  private avanzarProgresoCarga(minimo: number): void {
+    const acotado = Math.max(0, Math.min(100, Math.round(minimo)));
+    if (acotado > this.progresoCarga()) {
+      this.progresoCarga.set(acotado);
+    }
+  }
+
   private async _ejecutarInicializarApp(): Promise<void> {
     this.cargandoInicial.set(true);
+    this.fijarProgresoCarga(10);
+    this.mensajeCarga.set('Conectando con Capitalia…');
     try {
       const resp = await this.auth.consultarSesion();
       this.auth.establecerSesion(resp.usuario, resp.autenticado, resp.modo);
 
       if (resp.autenticado) {
-        await Promise.all([this.cargarPanel(), this.cargarCarteraConfig()]);
-        this.autoActualizarAlEntrar();
+        await this.cargarYActualizarAlEntrar();
+      } else {
+        this.fijarProgresoCarga(100);
       }
     } catch {
       this.auth.limpiarEstado();
@@ -458,10 +476,15 @@ export class PortfolioStoreService {
       const resp = await this.auth.login(email, clave);
       if (resp.ok) {
         this.auth.establecerSesion(resp.usuario, true);
-        await Promise.all([this.cargarPanel(), this.cargarCarteraConfig()]);
-        this.autoActualizarAlEntrar();
-        this.notificarExito(`Bienvenido de nuevo, ${resp.usuario.nombre || resp.usuario.email}`);
-        void this.router.navigate(['/patrimonio']);
+        this.fijarProgresoCarga(15);
+        this.cargandoInicial.set(true);
+        try {
+          await this.cargarYActualizarAlEntrar();
+          await this.router.navigate(['/patrimonio']);
+          this.notificarExito(`Bienvenido de nuevo, ${resp.usuario.nombre || resp.usuario.email}`);
+        } finally {
+          this.cargandoInicial.set(false);
+        }
         return true;
       }
       return false;
@@ -481,10 +504,15 @@ export class PortfolioStoreService {
       const resp = await this.auth.registro(nombre, email, clave);
       if (resp.ok) {
         this.auth.establecerSesion(resp.usuario, true);
-        await Promise.all([this.cargarPanel(), this.cargarCarteraConfig()]);
-        this.autoActualizarAlEntrar();
-        this.notificarExito('Cuenta creada correctamente en Capitalia.');
-        void this.router.navigate(['/patrimonio']);
+        this.fijarProgresoCarga(15);
+        this.cargandoInicial.set(true);
+        try {
+          await this.cargarYActualizarAlEntrar();
+          await this.router.navigate(['/patrimonio']);
+          this.notificarExito('Cuenta creada correctamente en Capitalia.');
+        } finally {
+          this.cargandoInicial.set(false);
+        }
         return true;
       }
       return false;
@@ -531,22 +559,62 @@ export class PortfolioStoreService {
     }
   }
 
-  async restablecerContrasena(token: string, clave: string): Promise<boolean> {
+  async validarTokenRecuperacion(
+    token: string
+  ): Promise<{ valido: boolean; error?: string }> {
+    const porDefecto =
+      'El enlace de recuperación no es válido o ha caducado. Solicita uno nuevo.';
+    try {
+      const resp = await this.auth.validarTokenRecuperacion(token);
+      if (resp.ok) {
+        return { valido: true };
+      }
+      return {
+        valido: false,
+        error: resp.error || resp.errores?.[0] || porDefecto,
+      };
+    } catch (err: unknown) {
+      return {
+        valido: false,
+        error: this.extraerMensajeError(err, porDefecto),
+      };
+    }
+  }
+
+  async restablecerContrasena(
+    token: string,
+    clave: string
+  ): Promise<{ ok: boolean; codigo?: string; error?: string }> {
     try {
       const resp = await this.auth.restablecerContrasena(token, clave);
       if (resp.ok) {
+        this.auth.limpiarEstado();
+        this.detenerPollingVivo();
+        this.preciosVivo.set({});
+        this.ultimaActualizacion.set(null);
+        this.datos.set(null);
+        this.cartera.set(null);
         this.notificarExito(
           resp.mensaje || 'Contraseña actualizada correctamente. Ya puedes iniciar sesión.'
         );
         void this.router.navigate(['/login']);
-        return true;
+        return { ok: true };
       }
-      return false;
+      const msg = resp.error || resp.errores?.[0] || 'No se pudo actualizar la contraseña.';
+      if (resp.codigo !== 'TOKEN_INVALIDO') {
+        this.notificarError(msg);
+      }
+      return { ok: false, codigo: resp.codigo, error: msg };
     } catch (err: unknown) {
-      this.notificarError(
-        this.extraerMensajeError(err, 'No se pudo actualizar la contraseña.')
-      );
-      return false;
+      const msg = this.extraerMensajeError(err, 'No se pudo actualizar la contraseña.');
+      const codigo =
+        err && typeof err === 'object' && 'error' in err
+          ? (err as { error?: { codigo?: string } }).error?.codigo
+          : undefined;
+      if (codigo !== 'TOKEN_INVALIDO') {
+        this.notificarError(msg);
+      }
+      return { ok: false, codigo, error: msg };
     }
   }
 
@@ -707,9 +775,36 @@ export class PortfolioStoreService {
     return nuevo > actual;
   }
 
-  private autoActualizarAlEntrar(): void {
-    if (!this.autenticado() || this.carteraVacia()) return;
-    void this.actualizarPrecios({ silencioso: true });
+  private async cargarYActualizarAlEntrar(): Promise<void> {
+    this.avanzarProgresoCarga(25);
+    this.mensajeCarga.set('Cargando tu cartera…');
+    await Promise.all([
+      this.cargarPanel().then(() => this.avanzarProgresoCarga(40)),
+      this.cargarCarteraConfig().then(() => this.avanzarProgresoCarga(50)),
+    ]);
+    if (this.autenticado() && !this.carteraVacia()) {
+      this.avanzarProgresoCarga(55);
+      this.mensajeCarga.set('Actualizando cotizaciones de mercado…');
+      const timer = setInterval(() => {
+        const actual = this.progresoCarga();
+        if (actual < 92) {
+          this.progresoCarga.set(Math.min(92, actual + Math.max(1, Math.round((92 - actual) * 0.12))));
+        }
+      }, 220);
+      try {
+        await Promise.all([
+          this.actualizarPrecios({ silencioso: true }),
+          this.hayActivosEnVivo()
+            ? this.actualizarPrecioVivo().then(() => this.avanzarProgresoCarga(65))
+            : Promise.resolve(),
+        ]);
+      } finally {
+        clearInterval(timer);
+      }
+    }
+    this.fijarProgresoCarga(100);
+    this.mensajeCarga.set('Cartera lista');
+    await new Promise<void>((r) => setTimeout(r, 160));
   }
 
   private iniciarPollingVivo(): void {
@@ -750,7 +845,17 @@ export class PortfolioStoreService {
     }
   }
 
-  async actualizarPrecioVivo(): Promise<void> {
+  actualizarPrecioVivo(): Promise<void> {
+    if (this.promesaVivo) {
+      return this.promesaVivo;
+    }
+    this.promesaVivo = this._ejecutarActualizarPrecioVivo().finally(() => {
+      this.promesaVivo = null;
+    });
+    return this.promesaVivo;
+  }
+
+  private async _ejecutarActualizarPrecioVivo(): Promise<void> {
     const d = this.datos();
     if (!d || !this.hayActivosEnVivo()) return;
     try {

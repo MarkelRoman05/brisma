@@ -314,7 +314,6 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
                 <article
                   class="prod-card prod-card-group"
                   [class.prod-oculto]="item.oculto"
-                  [style.--prod-color]="item.color"
                   (click)="store.irAGrupo(item.grupoId)"
                 >
                   <div class="prod-card-top">
@@ -322,7 +321,7 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
                       <span class="prod-dot" [style.background]="item.color"></span>
                       <div>
                         <h3 class="prod-nombre">{{ item.nombre }}</h3>
-                        <div class="prod-tags">
+                        <div class="prod-meta-row">
                           <span class="pm-type-badge pm-type-cartera">
                             Cartera · {{ item.miembros.length }} productos
                           </span>
@@ -446,7 +445,6 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
                 <article
                   class="prod-card"
                   [class.prod-oculto]="store.ocultos().has(c.id)"
-                  [style.--prod-color]="colorPrimario(c)"
                   (click)="onClickTarjetaProducto(c)"
                 >
                   <div class="prod-card-top">
@@ -454,8 +452,7 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
                       <span class="prod-dot" [style.background]="colorPrimario(c)"></span>
                       <div>
                         <h3 class="prod-nombre">{{ c.nombre }}</h3>
-                        <div class="prod-tags">
-                          <span class="tag">{{ c.tipo }}</span>
+                        <div class="prod-meta-row">
                           @if (c.entidad) {
                             <span class="tag prod-bank-tag">
                               @if (logoEntidad(c.entidad); as logoUrl) {
@@ -468,12 +465,15 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
                               {{ c.entidad }}
                             </span>
                           }
-                          @if (c.ter) {
-                            <span class="tag">TER {{ fmt.pct(c.ter, 2) }}</span>
-                          }
-                          @if (c.riesgo) {
-                            <span class="tag">SRRI {{ c.riesgo }}/7</span>
-                          }
+                          <span class="prod-meta-inline">
+                            <span class="prod-meta-item">{{ c.tipo }}</span>
+                            @if (c.ter) {
+                              <span class="prod-meta-item">TER {{ fmt.pct(c.ter, 2) }}</span>
+                            }
+                            @if (c.riesgo) {
+                              <span class="prod-meta-item">SRRI {{ c.riesgo }}/7</span>
+                            }
+                          </span>
                           @if (c.largoPlazo) {
                             <span class="tag tag-lp">Largo plazo</span>
                           }
@@ -1044,7 +1044,7 @@ export class PatrimonioTabComponent {
     const desde = this.store.desdeIdx();
     const valores = (serie || []).slice(desde);
     return (el: HTMLElement) => {
-      this.chart.sparkline(el, valores, color);
+      this.chart.sparkline(el, valores, color, 44);
     };
   }
 

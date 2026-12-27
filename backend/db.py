@@ -55,11 +55,12 @@ MINUTOS_TOKEN_RESET = 30
 class ErrorUsuario(Exception):
     """Error de validación con una lista de mensajes en castellano."""
 
-    def __init__(self, errores):
+    def __init__(self, errores, codigo=None):
         if isinstance(errores, str):
             errores = [errores]
         super().__init__("; ".join(errores))
         self.errores = errores
+        self.codigo = codigo
 
 
 def _lee_env_archivo(ruta):
@@ -492,11 +493,10 @@ def crear_token_recuperacion(email):
         )
         token = secrets.token_urlsafe(32)
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        expira = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=MINUTOS_TOKEN_RESET)
         cur.execute(
             "INSERT INTO tokens_recuperacion (usuario_id, token_hash, expira) "
-            "VALUES (%s, %s, %s)",
-            (fila["id"], token_hash, expira),
+            "VALUES (%s, %s, now() + make_interval(mins => %s))",
+            (fila["id"], token_hash, MINUTOS_TOKEN_RESET),
         )
         con.commit()
         return {
@@ -507,15 +507,54 @@ def crear_token_recuperacion(email):
         }
 
 
+def validar_token_recuperacion(token):
+    """Comprueba si un token de recuperación existe, no ha sido usado y no ha caducado."""
+    token = (token or "").strip()
+    if not token or len(token) > 256:
+        return False
+
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            """
+            SELECT 1 FROM tokens_recuperacion
+            WHERE token_hash = %s AND usado IS NULL AND expira > now()
+            """,
+            (token_hash,),
+        )
+        return bool(cur.fetchone())
+
+
+def revocar_token_recuperacion(token):
+    """Elimina un token de recuperación aún no usado (por ejemplo, si falló el envío de correo)."""
+    token = (token or "").strip()
+    if not token or len(token) > 256:
+        return
+
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            "DELETE FROM tokens_recuperacion WHERE token_hash = %s AND usado IS NULL",
+            (token_hash,),
+        )
+        con.commit()
+
+
 def restablecer_clave_con_token(token, password_nueva):
     """Valida token de un solo uso, actualiza la contraseña con hash salado y lo consume."""
     token = (token or "").strip()
     if not token or len(token) > 256:
-        raise ErrorUsuario(["El enlace de recuperación no es válido o ha caducado. Solicita uno nuevo."])
+        raise ErrorUsuario(
+            ["El enlace de recuperación no es válido o ha caducado. Solicita uno nuevo."],
+            codigo="TOKEN_INVALIDO",
+        )
 
     nueva_clave = password_nueva or ""
     if len(nueva_clave) < MIN_CLAVE or len(nueva_clave) > MAX_CLAVE:
-        raise ErrorUsuario([f"La contraseña debe tener entre {MIN_CLAVE} y {MAX_CLAVE} caracteres."])
+        raise ErrorUsuario(
+            [f"La contraseña debe tener entre {MIN_CLAVE} y {MAX_CLAVE} caracteres."],
+            codigo="CLAVE_INVALIDA",
+        )
 
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     # TODO(security): Añadir invalidación de sesiones activas en otros dispositivos (p. ej. columna session_version) y detección de contraseñas filtradas (HIBP).
@@ -532,7 +571,10 @@ def restablecer_clave_con_token(token, password_nueva):
         fila = cur.fetchone()
         if not fila:
             con.rollback()
-            raise ErrorUsuario(["El enlace de recuperación no es válido o ha caducado. Solicita uno nuevo."])
+            raise ErrorUsuario(
+                ["El enlace de recuperación no es válido o ha caducado. Solicita uno nuevo."],
+                codigo="TOKEN_INVALIDO",
+            )
 
         cur.execute(
             "UPDATE usuarios SET password_hash = %s WHERE id = %s",

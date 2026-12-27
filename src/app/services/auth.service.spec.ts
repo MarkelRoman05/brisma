@@ -65,4 +65,24 @@ describe('AuthService', () => {
     const res = await p;
     expect(res.ok).toBe(true);
   });
+
+  it('valida token de recuperación en /api/auth/restablecer/validar', async () => {
+    const p = service.validarTokenRecuperacion('tok-abc');
+    const req = httpMock.expectOne('/api/auth/restablecer/validar');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ token: 'tok-abc' });
+    req.flush({ ok: true });
+    const res = await p;
+    expect(res.ok).toBe(true);
+  });
+
+  it('restablece contraseña en /api/auth/restablecer', async () => {
+    const p = service.restablecerContrasena('tok-abc', 'NuevaClave123');
+    const req = httpMock.expectOne('/api/auth/restablecer');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ token: 'tok-abc', clave: 'NuevaClave123' });
+    req.flush({ ok: true, mensaje: 'Contraseña actualizada' });
+    const res = await p;
+    expect(res.ok).toBe(true);
+  });
 });

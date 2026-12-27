@@ -13,6 +13,9 @@ export interface RespuestaAuthAccion {
 export interface RespuestaMensajeAuth {
   ok: boolean;
   mensaje?: string;
+  codigo?: string;
+  error?: string;
+  errores?: string[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -52,6 +55,12 @@ export class AuthService {
   solicitarRecuperacion(email: string): Promise<RespuestaMensajeAuth> {
     return firstValueFrom(
       this.http.post<RespuestaMensajeAuth>('/api/auth/recuperar', { email })
+    );
+  }
+
+  validarTokenRecuperacion(token: string): Promise<RespuestaMensajeAuth> {
+    return firstValueFrom(
+      this.http.post<RespuestaMensajeAuth>('/api/auth/restablecer/validar', { token })
     );
   }
 

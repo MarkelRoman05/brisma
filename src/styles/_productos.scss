@@ -12,11 +12,12 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  height: 100%;
+  gap: 0.65rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--prod-color, var(--primary));
   border-radius: var(--r-md);
-  padding: 1.1rem 1.2rem;
+  padding: 1.15rem 1.25rem;
   cursor: pointer;
   box-shadow: var(--surface-highlight), var(--shadow);
   transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
@@ -25,7 +26,6 @@
 .prod-card:hover {
   transform: translateY(-2px);
   border-color: var(--border-strong);
-  border-left-color: var(--prod-color, var(--primary));
   box-shadow: var(--surface-highlight), 0 12px 28px rgba(0, 0, 0, 0.14);
 }
 
@@ -44,21 +44,32 @@
   display: flex;
   align-items: flex-start;
   gap: 0.55rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.prod-ident > div {
+  min-width: 0;
 }
 
 .prod-dot {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  margin-top: 0.35rem;
+  margin-top: 0.42rem;
   flex-shrink: 0;
 }
 
 .prod-nombre {
-  margin: 0 0 0.3rem;
+  margin: 0 0 0.25rem;
   font-family: var(--font-display);
   font-size: 1.02rem;
   font-weight: 700;
+  line-height: 1.28;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .prod-tags {
@@ -67,10 +78,40 @@
   gap: 0.3rem;
 }
 
+.prod-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.45rem;
+  margin-top: 0.35rem;
+}
+
+.prod-meta-inline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.prod-meta-item + .prod-meta-item::before {
+  content: '·';
+  margin-right: 0.25rem;
+  opacity: 0.55;
+}
+
 .prod-bank-tag {
   display: inline-flex;
   align-items: center;
   gap: 0.32rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.12rem 0.48rem 0.12rem 0.28rem;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--txt-2);
 }
 
 .prod-bank-tag img {
@@ -99,7 +140,8 @@
 }
 
 .prod-spark {
-  margin: 0.65rem 0;
+  margin: auto 0 0;
+  padding: 0.2rem 0;
   height: 48px;
 }
 
@@ -107,7 +149,7 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 0.5rem;
-  padding-top: 0.65rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--border);
   font-size: 0.76rem;
 }
@@ -115,12 +157,16 @@
 .pm-etq {
   display: block;
   color: var(--muted);
-  font-size: 0.69rem;
+  font-size: 0.67rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.15rem;
 }
 
 .pm-val {
   font-family: var(--font-num);
-  font-size: 0.8rem;
+  font-size: 0.84rem;
+  font-weight: 600;
 }
 
 .prod-card-hint {
@@ -128,7 +174,9 @@
   align-items: center;
   justify-content: flex-end;
   gap: 0.3rem;
-  margin-top: 0.65rem;
+  padding-top: 0.6rem;
+  margin-top: 0.1rem;
+  border-top: 1px solid var(--border);
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--muted);
@@ -478,9 +526,14 @@
   margin: 0.25rem 0;
 }
 
-.ficha-producto {
-  border-top: 1px solid var(--border-strong);
-  border-left: 0;
+.ficha-titulo-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.ficha-titulo-row .dot {
+  flex-shrink: 0;
 }
 
 .ficha-cab {

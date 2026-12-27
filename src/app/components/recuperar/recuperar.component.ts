@@ -10,32 +10,13 @@ import { IconComponent } from '../icon/icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, RouterLink, LogoComponent, IconComponent],
   template: `
-    <div class="auth-screen">
-      <section class="auth-pitch">
-        <div class="auth-pitch-top">
-          <div class="auth-brand-badge">
-            <cap-logo class="brand-logo" [size]="40" variant="dark" />
-            <div class="auth-brand-texts">
-              <span class="auth-brand-name">Capitalia</span>
-              <span class="auth-brand-tag">Private Wealth &amp; Quant Analytics</span>
-            </div>
-          </div>
-
-          <span class="auth-pill-kicker">RECUPERACIÓN DE ACCESO</span>
-          <h1 class="auth-pitch-title">Vuelve a entrar a tu cartera de forma segura.</h1>
-          <p class="auth-pitch-text">
-            Generaremos un enlace temporal de un solo uso y lo enviaremos a tu correo electrónico
-            para que puedas establecer una contraseña nueva.
-          </p>
+    <div class="auth-screen auth-screen--centered">
+      <div class="auth-centered-shell">
+        <div class="auth-centered-brand">
+          <cap-logo [size]="34" variant="dark" />
+          <span class="auth-centered-brand-name">Capitalia</span>
         </div>
 
-        <ul class="auth-pitch-list">
-          <li>Enlace cifrado con validez de 30 minutos y consumo único</li>
-          <li>Tus datos patrimoniales e historial en PostgreSQL permanecen intactos</li>
-        </ul>
-      </section>
-
-      <section class="auth-panel-wrapper">
         <div class="auth-card">
           <div class="auth-card-header">
             <span class="auth-kicker">RECUPERAR CLAVE</span>
@@ -97,7 +78,7 @@ import { IconComponent } from '../icon/icon.component';
             </div>
           }
         </div>
-      </section>
+      </div>
     </div>
   `,
 })
