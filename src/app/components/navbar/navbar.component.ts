@@ -60,6 +60,10 @@ export interface NavItem {
                     <rect x="4" y="5" width="16" height="15" rx="2" />
                     <path d="M4 10h16M9 3v4m6-4v4" />
                   }
+                  @case ('gastos') {
+                    <path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Z" />
+                    <path d="M9 8h6M9 12h6M9 16h3" />
+                  }
                   @case ('fondos') {
                     <circle cx="12" cy="12" r="8" />
                     <path d="M12 4v8l5.5 3.5" />
@@ -83,6 +87,33 @@ export interface NavItem {
         </nav>
 
         <div class="topbar-actions">
+          <a
+            routerLink="/datos"
+            routerLinkActive="on"
+            #rlaDatos="routerLinkActive"
+            class="btn-secundario btn-sm topbar-btn topbar-datos-link"
+            [attr.aria-current]="rlaDatos.isActive ? 'page' : null"
+            aria-label="Mis datos"
+            capTooltip="Mis datos: productos, movimientos, saldos y copias"
+            capTooltipPlacement="bottom"
+            (click)="store.tabActiva.set('datos')"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm4 5h6m-6 4h6m-6 4h3"
+              />
+            </svg>
+            <span class="topbar-label">Datos</span>
+          </a>
+
           <button
             type="button"
             class="btn-secundario btn-sm topbar-btn"
@@ -189,6 +220,28 @@ export interface NavItem {
                       <small>{{ u.email }}</small>
                     </span>
                   </div>
+
+                  <a
+                    routerLink="/datos"
+                    class="user-menu-item"
+                    role="menuitem"
+                    (click)="cerrarMenu(); store.tabActiva.set('datos')"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.85"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm4 5h6m-6 4h6m-6 4h3"
+                      />
+                    </svg>
+                    Mis datos
+                  </a>
 
                   <a
                     routerLink="/ajustes"
@@ -329,10 +382,10 @@ export class NavbarComponent {
   readonly pestanas: NavItem[] = [
     { id: 'patrimonio', ruta: '/patrimonio', etiqueta: 'Patrimonio' },
     { id: 'mes', ruta: '/mes', etiqueta: 'Este mes' },
+    { id: 'gastos', ruta: '/gastos', etiqueta: 'Gastos' },
     { id: 'fondos', ruta: '/productos', etiqueta: 'Productos' },
     { id: 'rendimiento', ruta: '/rendimiento', etiqueta: 'Rendimiento' },
     { id: 'fiscalidad', ruta: '/fiscalidad', etiqueta: 'Fiscalidad' },
-    { id: 'datos', ruta: '/datos', etiqueta: 'Mis datos' },
   ];
 
   alternarMenu(): void {

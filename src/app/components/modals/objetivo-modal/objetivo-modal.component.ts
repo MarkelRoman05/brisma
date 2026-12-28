@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { FormatService } from '../../../services/format.service';
+import { GastosStoreService } from '../../../services/gastos-store.service';
 import { PortfolioStoreService } from '../../../services/portfolio-store.service';
 import { IconComponent } from '../../icon/icon.component';
 
@@ -77,6 +79,24 @@ import { IconComponent } from '../../icon/icon.component';
                 name="gastoMensual"
                 placeholder="Ej. 1800 (para calcular meses de colchón)"
               />
+              @if (gastosStore.mediaReal3m(); as mr) {
+                @if (mr.media && mr.media > 0) {
+                  <div class="gastos-colchon-hint">
+                    <span>
+                      Media real en Mis gastos ({{ mr.mesesUsados }}
+                      {{ mr.mesesUsados === 1 ? 'mes' : 'meses' }}):
+                      <strong class="mono valor-privado">{{ fmt.eur(mr.media, 0) }}/mes</strong>
+                    </span>
+                    <button
+                      type="button"
+                      class="btn-link"
+                      (click)="usarMediaReal(mr.media)"
+                    >
+                      Usar esta media
+                    </button>
+                  </div>
+                }
+              }
             </div>
 
             <label class="check-row" style="margin-bottom: 0.75rem">
@@ -103,6 +123,8 @@ import { IconComponent } from '../../icon/icon.component';
 })
 export class ObjetivoModalComponent {
   readonly store = inject(PortfolioStoreService);
+  readonly gastosStore = inject(GastosStoreService);
+  readonly fmt = inject(FormatService);
   readonly guardando = signal(false);
 
   objTitular = '';
@@ -124,8 +146,13 @@ export class ObjetivoModalComponent {
         const gasto = c?.gastoMensual ?? d?.salud?.gastoMensual ?? null;
         this.objGastoMensual = gasto !== null && gasto > 0 ? gasto : null;
         this.objActivo = obj ? obj.activo : true;
+        void this.gastosStore.cargarMediaColchon();
       }
     });
+  }
+
+  usarMediaReal(media: number): void {
+    this.objGastoMensual = Math.round(media);
   }
 
   cerrar(): void {

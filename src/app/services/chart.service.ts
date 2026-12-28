@@ -406,6 +406,7 @@ export class ChartService {
       centroValor?: string;
       centroSub?: string;
       alto?: number;
+      onSelect?: (d: DatoDonut) => void;
     }
   ): void {
     const datos: DatoDonut[] =
@@ -422,6 +423,7 @@ export class ChartService {
         tituloCentro: opts.centroSub || 'Total',
         valorCentro: opts.centroValor,
         alto: opts.alto || 236,
+        onSelect: opts.onSelect,
       },
       this.fmt
     );

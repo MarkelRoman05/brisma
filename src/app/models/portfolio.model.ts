@@ -51,7 +51,10 @@ export interface PlanAccesoPanel {
   limites?: {
     maxProductos: number;
     maxMesesCierre: number;
+    maxMesesGastos?: number;
+    maxCategoriasGastos?: number;
     maxCopiasRestaurables: number;
+    gastosPro?: boolean;
   } | null;
 }
 

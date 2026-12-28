@@ -30,6 +30,7 @@ import { LogoComponent } from '../logo/logo.component';
       <div class="footer-right">
         <div class="footer-links">
           <a routerLink="/patrimonio">Patrimonio</a>
+          <a routerLink="/gastos">Gastos</a>
           <a routerLink="/rendimiento">Rendimiento</a>
           <a routerLink="/datos">Mis datos</a>
           <a routerLink="/ayuda">Ayuda</a>

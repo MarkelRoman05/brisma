@@ -22,7 +22,14 @@ import { FormatService } from './format.service';
 import { PortfolioApiService } from './portfolio-api.service';
 import { calcularMetricasCartera, calcularXirr } from './portfolio-metrics.util';
 
-export type TabId = 'patrimonio' | 'mes' | 'fondos' | 'rendimiento' | 'fiscalidad' | 'datos';
+export type TabId =
+  | 'patrimonio'
+  | 'mes'
+  | 'gastos'
+  | 'fondos'
+  | 'rendimiento'
+  | 'fiscalidad'
+  | 'datos';
 export type RangoId = '1m' | '3m' | '6m' | 'ytd' | '1a' | 'todo';
 export type VistaEvolucionId = 'apilado' | 'total' | 'dinero' | 'reparto';
 export type AgrupacionDistId = 'clase' | 'producto' | 'entidad' | 'tipo';

@@ -48,6 +48,12 @@ export const routes: Routes = [
           import('./components/mes-tab/mes-tab.component').then((m) => m.MesTabComponent),
       },
       {
+        path: 'gastos',
+        title: 'Mis gastos · Capitalia',
+        loadComponent: () =>
+          import('./components/gastos-tab/gastos-tab.component').then((m) => m.GastosTabComponent),
+      },
+      {
         path: 'productos',
         title: 'Productos · Capitalia',
         loadComponent: () =>

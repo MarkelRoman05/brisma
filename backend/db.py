@@ -333,6 +333,34 @@ def _crea_tablas():
                 payload                 JSONB       NOT NULL DEFAULT '{}'::jsonb,
                 procesado_en            TIMESTAMPTZ NOT NULL DEFAULT now()
             );
+
+            CREATE TABLE IF NOT EXISTS gastos_categorias (
+                id                  SERIAL PRIMARY KEY,
+                usuario_id          INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+                nombre              TEXT NOT NULL,
+                slot                INTEGER NOT NULL DEFAULT 1,
+                icono               TEXT NOT NULL DEFAULT 'tag',
+                presupuesto_mensual DOUBLE PRECISION,
+                orden               INTEGER NOT NULL DEFAULT 0,
+                archivada           BOOLEAN NOT NULL DEFAULT FALSE,
+                creado              TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+
+            CREATE TABLE IF NOT EXISTS gastos (
+                id                    SERIAL PRIMARY KEY,
+                usuario_id            INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+                categoria_id          INTEGER NOT NULL REFERENCES gastos_categorias(id) ON DELETE RESTRICT,
+                fecha                 TEXT NOT NULL,
+                importe               DOUBLE PRECISION NOT NULL,
+                nota                  TEXT NOT NULL DEFAULT '',
+                es_recurrente         BOOLEAN NOT NULL DEFAULT FALSE,
+                origen_recurrente_id  INTEGER,
+                creado                TIMESTAMPTZ NOT NULL DEFAULT now(),
+                actualizado           TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_gastos_usuario_fecha
+                ON gastos (usuario_id, fecha DESC);
         """)
         _seed_entidades(cur)
         con.commit()
@@ -1524,3 +1552,392 @@ def sincronizar_logos_entidades(solo_faltantes=True):
             )
         con.commit()
     return len(filas)
+
+
+# ---------------------------------------------------------------- gastos
+
+
+def _categoria_gasto_publica(fila):
+    return {
+        "id": int(fila["id"]),
+        "nombre": fila["nombre"],
+        "slot": int(fila["slot"]),
+        "icono": fila["icono"],
+        "presupuestoMensual": (
+            round(float(fila["presupuesto_mensual"]), 2)
+            if fila.get("presupuesto_mensual") is not None
+            else None
+        ),
+        "orden": int(fila["orden"]),
+        "archivada": bool(fila["archivada"]),
+        "numGastos": int(fila.get("num_gastos", 0) or 0),
+    }
+
+
+def _gasto_publico(fila):
+    return {
+        "id": int(fila["id"]),
+        "categoriaId": int(fila["categoria_id"]),
+        "fecha": fila["fecha"],
+        "importe": round(float(fila["importe"]), 2),
+        "nota": fila["nota"] or "",
+        "esRecurrente": bool(fila["es_recurrente"]),
+        "origenRecurrenteId": (
+            int(fila["origen_recurrente_id"])
+            if fila.get("origen_recurrente_id") is not None
+            else None
+        ),
+    }
+
+
+def _listar_categorias_gasto_cur(cur, uid):
+    cur.execute(
+        """
+        SELECT
+            c.id, c.nombre, c.slot, c.icono, c.presupuesto_mensual,
+            c.orden, c.archivada,
+            COUNT(g.id)::int AS num_gastos
+        FROM gastos_categorias c
+        LEFT JOIN gastos g
+            ON g.categoria_id = c.id AND g.usuario_id = c.usuario_id
+        WHERE c.usuario_id = %s
+        GROUP BY c.id
+        ORDER BY c.archivada ASC, c.orden ASC, c.id ASC
+        """,
+        (uid,),
+    )
+    return [_categoria_gasto_publica(f) for f in cur.fetchall()]
+
+
+def asegurar_categorias_gasto_usuario(uid, defaults):
+    """Inserta las categorías base si el usuario aún no tiene ninguna y devuelve todas."""
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            "SELECT COUNT(*)::int AS n FROM gastos_categorias WHERE usuario_id = %s",
+            (uid,),
+        )
+        n = int(cur.fetchone()["n"])
+        if n == 0:
+            for idx, item in enumerate(defaults):
+                cur.execute(
+                    """
+                    INSERT INTO gastos_categorias
+                        (usuario_id, nombre, slot, icono, presupuesto_mensual, orden, archivada)
+                    VALUES (%s, %s, %s, %s, NULL, %s, FALSE)
+                    """,
+                    (uid, item["nombre"], int(item["slot"]), item["icono"], idx),
+                )
+        cats = _listar_categorias_gasto_cur(cur, uid)
+        con.commit()
+    return cats
+
+
+def listar_categorias_gasto(uid):
+    with _conectar() as con, con.cursor() as cur:
+        return _listar_categorias_gasto_cur(cur, uid)
+
+
+def contar_categorias_gasto_activas(uid):
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            """
+            SELECT COUNT(*)::int AS n
+            FROM gastos_categorias
+            WHERE usuario_id = %s AND archivada = FALSE
+            """,
+            (uid,),
+        )
+        return int(cur.fetchone()["n"])
+
+
+def obtener_categoria_gasto(uid, cat_id):
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                c.id, c.nombre, c.slot, c.icono, c.presupuesto_mensual,
+                c.orden, c.archivada,
+                COUNT(g.id)::int AS num_gastos
+            FROM gastos_categorias c
+            LEFT JOIN gastos g
+                ON g.categoria_id = c.id AND g.usuario_id = c.usuario_id
+            WHERE c.usuario_id = %s AND c.id = %s
+            GROUP BY c.id
+            """,
+            (uid, cat_id),
+        )
+        fila = cur.fetchone()
+        return _categoria_gasto_publica(fila) if fila else None
+
+
+def crear_categoria_gasto(uid, nombre, slot, icono, presupuesto_mensual=None):
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            """
+            SELECT 1 FROM gastos_categorias
+            WHERE usuario_id = %s AND archivada = FALSE AND LOWER(nombre) = LOWER(%s)
+            LIMIT 1
+            """,
+            (uid, nombre),
+        )
+        if cur.fetchone():
+            raise ErrorUsuario([f"Ya tienes una categoría activa llamada «{nombre}»."])
+
+        cur.execute(
+            "SELECT COALESCE(MAX(orden), -1)::int + 1 AS sig FROM gastos_categorias WHERE usuario_id = %s",
+            (uid,),
+        )
+        orden = int(cur.fetchone()["sig"])
+
+        cur.execute(
+            """
+            INSERT INTO gastos_categorias
+                (usuario_id, nombre, slot, icono, presupuesto_mensual, orden, archivada)
+            VALUES (%s, %s, %s, %s, %s, %s, FALSE)
+            RETURNING id, nombre, slot, icono, presupuesto_mensual, orden, archivada
+            """,
+            (uid, nombre, int(slot), icono, presupuesto_mensual, orden),
+        )
+        fila = cur.fetchone()
+        fila["num_gastos"] = 0
+        cats = _listar_categorias_gasto_cur(cur, uid)
+        con.commit()
+    return _categoria_gasto_publica(fila), cats
+
+
+def actualizar_categoria_gasto(uid, cat_id, campos):
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, nombre, slot, icono, presupuesto_mensual, orden, archivada
+            FROM gastos_categorias
+            WHERE usuario_id = %s AND id = %s
+            LIMIT 1
+            """,
+            (uid, cat_id),
+        )
+        actual = cur.fetchone()
+        if not actual:
+            return None, None
+
+        nuevo_nombre = campos.get("nombre", actual["nombre"])
+        nuevo_slot = int(campos.get("slot", actual["slot"]))
+        nuevo_icono = campos.get("icono", actual["icono"])
+        nuevo_presup = (
+            campos["presupuestoMensual"]
+            if "presupuestoMensual" in campos
+            else actual["presupuesto_mensual"]
+        )
+        nuevo_orden = int(campos.get("orden", actual["orden"]))
+        nueva_arch = bool(campos.get("archivada", actual["archivada"]))
+
+        if not nueva_arch:
+            cur.execute(
+                """
+                SELECT 1 FROM gastos_categorias
+                WHERE usuario_id = %s AND id <> %s AND archivada = FALSE
+                  AND LOWER(nombre) = LOWER(%s)
+                LIMIT 1
+                """,
+                (uid, cat_id, nuevo_nombre),
+            )
+            if cur.fetchone():
+                raise ErrorUsuario([f"Ya tienes otra categoría activa llamada «{nuevo_nombre}»."])
+
+        cur.execute(
+            """
+            UPDATE gastos_categorias
+            SET nombre = %s, slot = %s, icono = %s, presupuesto_mensual = %s,
+                orden = %s, archivada = %s
+            WHERE usuario_id = %s AND id = %s
+            """,
+            (nuevo_nombre, nuevo_slot, nuevo_icono, nuevo_presup, nuevo_orden, nueva_arch, uid, cat_id),
+        )
+        cats = _listar_categorias_gasto_cur(cur, uid)
+        con.commit()
+    cat = next((c for c in cats if c["id"] == int(cat_id)), None)
+    return cat, cats
+
+
+def eliminar_categoria_gasto(uid, cat_id, reasignar_a=None):
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            "SELECT id, nombre FROM gastos_categorias WHERE usuario_id = %s AND id = %s LIMIT 1",
+            (uid, cat_id),
+        )
+        cat = cur.fetchone()
+        if not cat:
+            return False, None
+
+        cur.execute(
+            "SELECT COUNT(*)::int AS n FROM gastos WHERE usuario_id = %s AND categoria_id = %s",
+            (uid, cat_id),
+        )
+        num_gastos = int(cur.fetchone()["n"])
+
+        if num_gastos > 0:
+            if reasignar_a is None:
+                raise ErrorUsuario(
+                    [f"La categoría «{cat['nombre']}» tiene {num_gastos} gasto(s). Elige otra categoría para reasignarlos o archívala."]
+                )
+            if int(reasignar_a) == int(cat_id):
+                raise ErrorUsuario(["Elige una categoría diferente para reasignar los gastos."])
+            cur.execute(
+                """
+                SELECT id, archivada FROM gastos_categorias
+                WHERE usuario_id = %s AND id = %s
+                LIMIT 1
+                """,
+                (uid, int(reasignar_a)),
+            )
+            destino = cur.fetchone()
+            if not destino:
+                raise ErrorUsuario(["La categoría de destino no existe."], codigo="NO_ENCONTRADO")
+            if destino["archivada"]:
+                raise ErrorUsuario(["La categoría de destino está archivada."])
+            cur.execute(
+                """
+                UPDATE gastos
+                SET categoria_id = %s, actualizado = now()
+                WHERE usuario_id = %s AND categoria_id = %s
+                """,
+                (int(reasignar_a), uid, cat_id),
+            )
+
+        cur.execute(
+            "DELETE FROM gastos_categorias WHERE usuario_id = %s AND id = %s",
+            (uid, cat_id),
+        )
+        cats = _listar_categorias_gasto_cur(cur, uid)
+        con.commit()
+    return True, cats
+
+
+def listar_gastos_usuario(uid):
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, categoria_id, fecha, importe, nota, es_recurrente, origen_recurrente_id
+            FROM gastos
+            WHERE usuario_id = %s
+            ORDER BY fecha DESC, id DESC
+            """,
+            (uid,),
+        )
+        return [_gasto_publico(f) for f in cur.fetchall()]
+
+
+def crear_gasto(uid, categoria_id, fecha, importe, nota, es_recurrente, origen_recurrente_id=None):
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            "SELECT id, archivada FROM gastos_categorias WHERE usuario_id = %s AND id = %s LIMIT 1",
+            (uid, int(categoria_id)),
+        )
+        cat = cur.fetchone()
+        if not cat:
+            raise ErrorUsuario(["La categoría seleccionada no existe."], codigo="NO_ENCONTRADO")
+        if cat["archivada"]:
+            raise ErrorUsuario(["No puedes añadir gastos a una categoría archivada."])
+
+        cur.execute(
+            """
+            INSERT INTO gastos
+                (usuario_id, categoria_id, fecha, importe, nota, es_recurrente, origen_recurrente_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING id, categoria_id, fecha, importe, nota, es_recurrente, origen_recurrente_id
+            """,
+            (uid, int(categoria_id), fecha, float(importe), nota, bool(es_recurrente), origen_recurrente_id),
+        )
+        fila = cur.fetchone()
+        con.commit()
+    return _gasto_publico(fila)
+
+
+def actualizar_gasto(uid, gasto_id, categoria_id, fecha, importe, nota, es_recurrente):
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            "SELECT id, categoria_id FROM gastos WHERE usuario_id = %s AND id = %s LIMIT 1",
+            (uid, int(gasto_id)),
+        )
+        actual = cur.fetchone()
+        if not actual:
+            return None
+
+        cur.execute(
+            "SELECT id, archivada FROM gastos_categorias WHERE usuario_id = %s AND id = %s LIMIT 1",
+            (uid, int(categoria_id)),
+        )
+        cat = cur.fetchone()
+        if not cat:
+            raise ErrorUsuario(["La categoría seleccionada no existe."], codigo="NO_ENCONTRADO")
+        if cat["archivada"] and int(cat["id"]) != int(actual["categoria_id"]):
+            raise ErrorUsuario(["No puedes mover un gasto a una categoría archivada."])
+
+        cur.execute(
+            """
+            UPDATE gastos
+            SET categoria_id = %s, fecha = %s, importe = %s, nota = %s,
+                es_recurrente = %s, actualizado = now()
+            WHERE usuario_id = %s AND id = %s
+            RETURNING id, categoria_id, fecha, importe, nota, es_recurrente, origen_recurrente_id
+            """,
+            (int(categoria_id), fecha, float(importe), nota, bool(es_recurrente), uid, int(gasto_id)),
+        )
+        fila = cur.fetchone()
+        con.commit()
+    return _gasto_publico(fila) if fila else None
+
+
+def eliminar_gasto(uid, gasto_id):
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            "DELETE FROM gastos WHERE usuario_id = %s AND id = %s RETURNING id",
+            (uid, int(gasto_id)),
+        )
+        fila = cur.fetchone()
+        con.commit()
+    return fila is not None
+
+
+def copiar_gastos_recurrentes(uid, mes_origen, mes_destino, resolver_fecha_fn):
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, categoria_id, fecha, importe, nota
+            FROM gastos
+            WHERE usuario_id = %s AND es_recurrente = TRUE AND fecha LIKE %s
+            ORDER BY fecha ASC, id ASC
+            """,
+            (uid, f"{mes_origen}-%"),
+        )
+        origenes = cur.fetchall()
+
+        cur.execute(
+            """
+            SELECT origen_recurrente_id
+            FROM gastos
+            WHERE usuario_id = %s AND fecha LIKE %s AND origen_recurrente_id IS NOT NULL
+            """,
+            (uid, f"{mes_destino}-%"),
+        )
+        ya_clonados = {int(r["origen_recurrente_id"]) for r in cur.fetchall()}
+
+        creados = 0
+        omitidos = 0
+        for orig in origenes:
+            orig_id = int(orig["id"])
+            if orig_id in ya_clonados:
+                omitidos += 1
+                continue
+            nueva_fecha = resolver_fecha_fn(orig["fecha"], mes_destino)
+            cur.execute(
+                """
+                INSERT INTO gastos
+                    (usuario_id, categoria_id, fecha, importe, nota, es_recurrente, origen_recurrente_id)
+                VALUES (%s, %s, %s, %s, %s, TRUE, %s)
+                """,
+                (uid, int(orig["categoria_id"]), nueva_fecha, float(orig["importe"]), orig["nota"] or "", orig_id),
+            )
+            creados += 1
+        con.commit()
+    return creados, omitidos

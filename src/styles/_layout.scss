@@ -162,6 +162,10 @@
   padding: 0.4rem 0.65rem;
   border-radius: var(--r-sm);
   white-space: nowrap;
+  text-decoration: none;
+}
+.topbar-btn:hover {
+  text-decoration: none;
 }
 .topbar-btn svg {
   width: 15px;

@@ -62,12 +62,18 @@ describe('NavbarComponent', () => {
     expect(botonActualizar).toBeUndefined();
   });
 
-  it('mantiene la navegación principal y el botón de modo discreto operativos', async () => {
+  it('mantiene 6 pestañas principales incluyendo Gastos, acceso a Mis datos en topbar y modo discreto', async () => {
     const fixture = TestBed.createComponent(NavbarComponent);
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
-    const enlacesNav = el.querySelectorAll('.main-nav a.nav-tab');
+    const enlacesNav = Array.from(el.querySelectorAll('.main-nav a.nav-tab')) as HTMLAnchorElement[];
     expect(enlacesNav.length).toBe(6);
+    expect(enlacesNav.some((a) => a.getAttribute('href') === '/gastos')).toBe(true);
+    expect(enlacesNav.some((a) => a.getAttribute('href') === '/datos')).toBe(false);
+
+    const enlaceDatos = el.querySelector('.topbar-actions a[href="/datos"]') as HTMLAnchorElement;
+    expect(enlaceDatos).toBeTruthy();
+    expect(enlaceDatos.getAttribute('aria-label')).toBe('Mis datos');
 
     const btnPrivado = el.querySelector('.topbar-actions button.topbar-btn') as HTMLButtonElement;
     expect(btnPrivado).toBeTruthy();

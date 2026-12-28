@@ -15,6 +15,8 @@ from flask import jsonify
 LIMITES_FREE = {
     "maxProductos": 8,
     "maxMesesCierre": 3,
+    "maxMesesGastos": 3,
+    "maxCategoriasGastos": 20,
     "maxCopiasRestaurables": 2,
     "preciosVivo": False,
     "exportarWebHtml": False,
@@ -25,6 +27,7 @@ LIMITES_FREE = {
     "fiscalidadPro": False,
     "dividendosPro": False,
     "especializadosPro": False,
+    "gastosPro": False,
 }
 
 DIAS_GRACIA_PAST_DUE = 7
@@ -42,7 +45,8 @@ CATALOGO_PLANES = [
         "descripcion": "Para empezar a ordenar tu patrimonio y medir tu rentabilidad anual.",
         "prestaciones": [
             "Hasta 8 productos activos",
-            "Cierre mensual de los últimos 3 meses",
+            "Cierre mensual y Mis gastos de los últimos 3 meses",
+            "Hasta 20 categorías personalizadas de gasto y clonado de fijos",
             "Rentabilidad año a año (TWR)",
             "Régimen fiscal detectado y vista previa de oportunidades",
             "Importación por plantilla Excel / CSV y prompt IA manual",
@@ -63,6 +67,7 @@ CATALOGO_PLANES = [
         "prestaciones": [
             "Productos y carteras indexadas ilimitadas",
             "Precios en tiempo real y cierre mensual histórico completo",
+            "Mis gastos Pro: histórico completo, evolución 12m, presupuestos y CSV",
             "Fiscalidad IRPF completa (Territorio Común + Foral País Vasco y Navarra)",
             "Exención 1.500 € acciones PV, arrastre 4 años y Tax-Loss Harvesting",
             "Dividendos, ingresos pasivos y calendario de próximos 12 meses",
@@ -413,4 +418,58 @@ def aplicar_gating_panel(datos, sub_eval):
             "bloqueadoPro": True,
         }
 
+    return out
+
+
+def aplicar_gating_gastos(payload, sub_eval):
+    """
+    Recorta en servidor las funciones Pro de Mis gastos para el plan Gratis:
+      - `mesesDisponibles`: últimos 3 meses (`maxMesesGastos`)
+      - Oculta `presupuestoMensual`, `progresoPresupuesto` y `superado`
+      - Vacía `evolucionMensual` y devuelve `evolucionTeaser`
+    Nunca muta el diccionario de entrada.
+    """
+    if payload is None:
+        return None
+    es_pro = bool((sub_eval or {}).get("esPro", False))
+    out = copy.deepcopy(payload)
+    out["planAcceso"] = {
+        "esPro": es_pro,
+        "plan": (sub_eval or {}).get("plan", "free"),
+        "estado": (sub_eval or {}).get("estado", "expired"),
+        "enTrial": bool((sub_eval or {}).get("enTrial", False)),
+        "diasTrialRestantes": int((sub_eval or {}).get("diasTrialRestantes", 0) or 0),
+        "esFundador": bool((sub_eval or {}).get("esFundador", False)),
+        "limites": None if es_pro else dict(LIMITES_FREE),
+    }
+
+    if es_pro:
+        out["mesesOcultos"] = 0
+        out["bloqueadoPro"] = False
+        out["evolucionTeaser"] = None
+        return out
+
+    meses = list(out.get("mesesDisponibles") or [])
+    max_meses = LIMITES_FREE["maxMesesGastos"]
+    if len(meses) > max_meses:
+        out["mesesOcultos"] = len(meses) - max_meses
+        out["mesesDisponibles"] = meses[-max_meses:]
+    else:
+        out["mesesOcultos"] = 0
+
+    for cat in out.get("categorias") or []:
+        cat["presupuestoMensual"] = None
+
+    resumen = out.get("resumen")
+    if isinstance(resumen, dict):
+        for item in resumen.get("porCategoria") or []:
+            item["presupuestoMensual"] = None
+            item["progresoPresupuesto"] = None
+            item["superado"] = False
+
+    evo = out.get("evolucionMensual") or []
+    meses_con_datos = sum(1 for p in evo if (p.get("total") or 0) > 0)
+    out["evolucionMensual"] = []
+    out["evolucionTeaser"] = {"mesesConDatos": meses_con_datos}
+    out["bloqueadoPro"] = True
     return out

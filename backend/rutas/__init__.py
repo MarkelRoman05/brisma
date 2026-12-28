@@ -4,6 +4,7 @@
 from .auth_bp import auth_bp
 from .billing_bp import billing_bp
 from .cartera_bp import cartera_bp
+from .gastos_bp import gastos_bp
 from .importar_bp import importar_bp
 from .panel_bp import panel_bp
 
@@ -15,3 +16,4 @@ def registrar_blueprints(app):
     app.register_blueprint(panel_bp)
     app.register_blueprint(importar_bp)
     app.register_blueprint(cartera_bp)
+    app.register_blueprint(gastos_bp)

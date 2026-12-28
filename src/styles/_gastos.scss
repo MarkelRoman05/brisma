@@ -1,0 +1,722 @@
+/* ==========================================================================
+   MIS GASTOS: ALTA RÁPIDA, KPIS, DISTRIBUCIÓN, FILTROS Y MODALES
+   ========================================================================== */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.gastos-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.gastos-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.gastos-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.gastos-csv-link {
+  text-decoration: none;
+}
+
+.gastos-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 0.35rem;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Alta rápida ---------- */
+.gastos-quick-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  padding: 0.9rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.gastos-quick-row {
+  display: grid;
+  grid-template-columns: 150px minmax(180px, 1fr) 152px auto auto;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.gastos-quick-row input[type='text'],
+.gastos-quick-row input[type='date'] {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 0.72rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--txt);
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.gastos-quick-row input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.gastos-quick-imp input {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.gastos-fijo-toggle {
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+.gastos-fijo-toggle.on {
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 48%, transparent);
+  color: var(--primary);
+}
+
+.gastos-add-btn {
+  min-height: 38px;
+  padding-inline: 1rem;
+  white-space: nowrap;
+}
+
+.gastos-cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.gastos-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0.34rem 0.68rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--txt-2);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.gastos-cat-pill:hover {
+  color: var(--txt);
+  border-color: var(--p-border-strong, var(--border-strong));
+}
+
+.gastos-cat-pill.on {
+  background: var(--p-badge-bg, var(--surface-2));
+  border-color: var(--p-accent, var(--primary));
+  color: var(--txt);
+}
+
+.gastos-error-inline {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--neg);
+  font-weight: 600;
+}
+
+/* ---------- KPIs ---------- */
+.gastos-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.gastos-kpi-grid > * {
+  min-width: 0;
+}
+
+/* ---------- Donut + desglose ---------- */
+.gastos-donut-layout {
+  display: grid;
+  grid-template-columns: minmax(190px, 230px) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: center;
+}
+
+.gastos-donut-wrap {
+  min-width: 0;
+}
+
+.gastos-cat-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.gastos-br-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--txt);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.gastos-br-row:hover {
+  border-color: var(--p-border-strong, var(--border-strong));
+  background: var(--surface-2);
+}
+
+.gastos-br-row.on {
+  border-color: var(--p-accent, var(--primary));
+  background: var(--p-badge-bg, var(--surface-2));
+}
+
+.gastos-br-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.gastos-br-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-width: 0;
+  color: var(--txt);
+}
+
+.gastos-br-vals {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  flex: none;
+}
+
+.gastos-br-vals small {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.gastos-br-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-inset);
+  overflow: hidden;
+}
+
+.gastos-br-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--p-accent, var(--primary));
+  transition: width 0.2s ease;
+}
+
+.gastos-br-fill.superado {
+  background: var(--neg);
+}
+
+.gastos-br-budget {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.gastos-empty-chart,
+.gastos-empty-table {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.88rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.gastos-pro-preview-bars {
+  height: 220px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 0.75rem;
+  padding: 1.5rem;
+}
+
+.gastos-pro-preview-bars span {
+  flex: 1;
+  max-width: 42px;
+  border-radius: 4px 4px 0 0;
+  background: var(--border-strong);
+}
+
+/* ---------- Filtros y tabla ---------- */
+.gastos-filtros-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.gastos-filtros-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.gastos-filtro-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.62rem;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--txt-2);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gastos-filtro-pill:hover {
+  color: var(--txt);
+  border-color: var(--border-strong);
+}
+
+.gastos-filtro-pill.on {
+  background: var(--p-badge-bg, var(--surface-2));
+  border-color: var(--p-accent, var(--border-strong));
+  color: var(--txt);
+}
+
+.gastos-filtros-extra {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.gastos-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 210px;
+}
+
+.gastos-search-ico {
+  position: absolute;
+  left: 0.65rem;
+  color: var(--muted);
+  pointer-events: none;
+  display: inline-flex;
+}
+
+.gastos-search-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 0.7rem 0 2rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--txt);
+  font-family: inherit;
+  font-size: 0.84rem;
+}
+
+.gastos-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.52rem;
+  border-radius: var(--r-xs);
+  background: var(--p-badge-bg, var(--surface-2));
+  border: 1px solid var(--p-badge-border, var(--border));
+  color: var(--txt);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.gastos-nota-celda {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.gastos-fijo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.12rem 0.4rem;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
+  color: var(--primary);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.gastos-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+/* ---------- Modal categorías y gasto ---------- */
+.gastos-modal-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.gcat-form-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  padding: 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.gcat-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.gcat-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
+  gap: 0.75rem;
+}
+
+.gcat-field-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--txt-2);
+  margin-bottom: 0.35rem;
+}
+
+.gcat-pro-inline {
+  margin-left: 0.35rem;
+}
+
+.gcat-pro-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 38px;
+  padding: 0 0.75rem;
+  border-radius: var(--r-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
+.gcat-pro-link:hover {
+  color: var(--txt);
+  border-color: var(--primary);
+}
+
+.gcat-slots-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.gcat-slot-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.gcat-slot-btn.on {
+  border-color: var(--p-accent, var(--primary));
+  background: var(--p-badge-bg, var(--surface-2));
+  box-shadow: 0 0 0 1px var(--p-accent, var(--primary));
+}
+
+.gcat-slot-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.gcat-iconos-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.gcat-ico-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--txt-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.gcat-ico-btn.on {
+  border-color: var(--p-accent, var(--primary));
+  background: var(--p-badge-bg, var(--surface-2));
+  color: var(--txt);
+}
+
+.gcat-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.gcat-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--r-sm);
+  background: var(--p-badge-bg, var(--surface));
+  border: 1px solid var(--p-border-strong, var(--border));
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.gcat-list-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.gcat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.gcat-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.72rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.gcat-item--arch {
+  opacity: 0.75;
+}
+
+.gcat-item-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-xs);
+  background: var(--p-badge-bg, var(--surface-2));
+  border: 1px solid var(--p-badge-border, var(--border));
+  color: var(--p-accent, var(--txt));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.gcat-item-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.gcat-item-info strong {
+  font-size: 0.88rem;
+}
+
+.gcat-item-info small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.gcat-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: none;
+}
+
+.gcat-btn-del:hover {
+  color: var(--neg);
+}
+
+.gcat-del-panel {
+  background: var(--neg-bg);
+  border: 1px solid color-mix(in srgb, var(--neg) 35%, transparent);
+  border-radius: var(--r-sm);
+  padding: 0.65rem 0.75rem;
+  font-size: 0.82rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.gcat-del-panel p {
+  margin: 0;
+}
+
+.gcat-del-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.gcat-del-row select {
+  height: 34px;
+  padding: 0 0.5rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--txt);
+  font-family: inherit;
+}
+
+.gcat-arch-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: none;
+  border: 0;
+  padding: 0.25rem 0;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gastos-colchon-hint {
+  margin-top: 0.4rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+  color: var(--txt-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1100px) {
+  .gastos-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gastos-quick-row {
+    grid-template-columns: 140px minmax(0, 1fr) 150px;
+  }
+}
+
+@media (max-width: 720px) {
+  .gastos-quick-row,
+  .gastos-donut-layout,
+  .gcat-form-grid,
+  .gastos-modal-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gastos-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .gastos-quick-row input[type='text'],
+  .gastos-quick-row input[type='date'],
+  .gastos-search-input,
+  .gcat-del-row select {
+    font-size: 16px;
+    min-height: 42px;
+  }
+  .gastos-add-btn,
+  .gastos-fijo-toggle {
+    min-height: 42px;
+    justify-content: center;
+  }
+  .gastos-search-wrap {
+    width: 100%;
+    min-width: 0;
+  }
+  .gastos-filtros-extra {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .gastos-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

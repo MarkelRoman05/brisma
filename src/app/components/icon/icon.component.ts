@@ -17,7 +17,20 @@ export type IconName =
   | 'star'
   | 'lock'
   | 'crown'
-  | 'shield';
+  | 'shield'
+  | 'home'
+  | 'cart'
+  | 'utensils'
+  | 'car'
+  | 'heart'
+  | 'tv'
+  | 'receipt'
+  | 'tag'
+  | 'repeat'
+  | 'edit'
+  | 'trash'
+  | 'download'
+  | 'search';
 
 @Component({
   selector: 'cap-icon',
@@ -104,6 +117,66 @@ export type IconName =
         }
         @case ('shield') {
           <path d="M12 3 4 6v6c0 5 3.5 8.5 8 9.5 4.5-1 8-4.5 8-9.5V6l-8-3Z" />
+        }
+        @case ('home') {
+          <path d="m3 10.5 9-7.5 9 7.5" />
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+        }
+        @case ('cart') {
+          <circle cx="9" cy="20" r="1.5" />
+          <circle cx="18" cy="20" r="1.5" />
+          <path d="M2 3h3l2.6 11.5a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6" />
+        }
+        @case ('utensils') {
+          <path d="M4 3v7a3 3 0 0 0 6 0V3" />
+          <path d="M7 3v18" />
+          <path d="M18 21V3a4 4 0 0 0-4 4v5a2 2 0 0 0 2 2h2" />
+        }
+        @case ('car') {
+          <path d="M5 17h14v-5l-2-5H7l-2 5v5Z" />
+          <path d="M5 17v2m14-2v2M8 14h.01M16 14h.01" />
+        }
+        @case ('heart') {
+          <path
+            d="M12 20s-7.5-4.6-9.2-9C1.5 7.5 4 4 7.5 4c2 0 3.5 1.1 4.5 2.5C13 5.1 14.5 4 16.5 4 20 4 22.5 7.5 21.2 11c-1.7 4.4-9.2 9-9.2 9Z"
+          />
+        }
+        @case ('tv') {
+          <rect x="3" y="7" width="18" height="12" rx="2" />
+          <path d="m8 3 4 4 4-4" />
+        }
+        @case ('receipt') {
+          <path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Z" />
+          <path d="M9 8h6M9 12h6M9 16h3" />
+        }
+        @case ('tag') {
+          <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" />
+          <circle cx="8" cy="8" r="1.2" fill="currentColor" />
+        }
+        @case ('repeat') {
+          <path d="m17 2 4 4-4 4" />
+          <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+          <path d="m7 22-4-4 4-4" />
+          <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+        }
+        @case ('edit') {
+          <path d="M12 20h9" />
+          <path d="m16.5 3.5 4 4L8 20l-4 1 1-4L16.5 3.5Z" />
+        }
+        @case ('trash') {
+          <path d="M3 6h18" />
+          <path d="M8 6V4h8v2" />
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+          <path d="M10 11v6M14 11v6" />
+        }
+        @case ('download') {
+          <path d="M12 3v12" />
+          <path d="m7 10 5 5 5-5" />
+          <path d="M5 21h14" />
+        }
+        @case ('search') {
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
         }
       }
     </svg>

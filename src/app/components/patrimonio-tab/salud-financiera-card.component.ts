@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormatService } from '../../services/format.service';
 import { SaludFinanciera } from '../../models/portfolio.model';
 
 @Component({
   selector: 'cap-salud-financiera-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink],
   template: `
     @if (salud(); as sal) {
       <section class="panel-card bloque-seccion salud-barra" aria-label="Salud financiera">
@@ -35,11 +37,16 @@ import { SaludFinanciera } from '../../models/portfolio.model';
                 <button type="button" class="btn-link" (click)="configurarGasto.emit()">
                   Editar
                 </button>
+                ·
+                <a routerLink="/gastos" class="btn-link">Mis gastos</a>
               </span>
             } @else {
               <button type="button" class="btn-secundario btn-sm" (click)="configurarGasto.emit()">
                 Configurar gasto mensual
               </button>
+              <span class="salud-sub">
+                O regístralos en <a routerLink="/gastos" class="btn-link">Mis gastos</a>
+              </span>
             }
           </div>
 
