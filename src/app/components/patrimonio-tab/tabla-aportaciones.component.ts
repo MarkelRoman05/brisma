@@ -65,7 +65,12 @@ interface FilaAportacionTabla {
           </div>
         </div>
 
-        <div class="tabla-scroll">
+        <div
+          class="tabla-scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Registro histórico de compras y aportaciones"
+        >
           <table class="tabla-datos">
             <thead>
               <tr>
@@ -112,9 +117,7 @@ interface FilaAportacionTabla {
               class="btn-secundario btn-sm"
               (click)="limiteFilas.set(limiteFilas() + 50)"
             >
-              Mostrar más operaciones ({{
-                filasAportacionesFiltradas().length - limiteFilas()
-              }}
+              Mostrar más operaciones ({{ filasAportacionesFiltradas().length - limiteFilas() }}
               restantes)
             </button>
           </div>

@@ -195,7 +195,6 @@ export function inferirLargoPlazoProducto(tipo: string, clase?: string): boolean
             </svg>
             <input
               id="busq-input"
-              autofocus
               type="text"
               [(ngModel)]="consultaBusqueda"
               (ngModelChange)="alEscribirBusqueda($event)"
@@ -274,8 +273,10 @@ export function inferirLargoPlazoProducto(tipo: string, clase?: string): boolean
         @if (busquedaRealizada() && !buscando() && !resultadosFiltrados().length) {
           <div class="pm-search-empty">
             @if (errorBusqueda()) {
-              No se pudo conectar con las fuentes de mercado. Revisa tu conexión o rellena los
-              datos manualmente abajo.
+              No se pudo conectar con las fuentes de mercado. Revisa tu conexión o
+              <button type="button" class="btn-link" (click)="usarSaldoManual.emit()">
+                añádelo como saldo manual</button
+              >.
             } @else if (resultadosBusqueda().length && soloEurBusq()) {
               Hay {{ resultadosBusqueda().length }} resultados en otras divisas.
               <button type="button" class="btn-link" (click)="soloEurBusq.set(false)">
@@ -283,10 +284,15 @@ export function inferirLargoPlazoProducto(tipo: string, clase?: string): boolean
               </button>
             } @else if (!ultimaConsulta()) {
               No hay resultados disponibles en esta categoría en este momento. Prueba otro filtro o
-              rellena los datos abajo.
+              <button type="button" class="btn-link" (click)="usarSaldoManual.emit()">
+                añádelo como saldo manual</button
+              >.
             } @else {
               No encontramos resultados con cotización para «{{ ultimaConsulta() }}». Prueba con el
-              ISIN exacto, otro filtro de tipo o rellénalo abajo.
+              ISIN exacto, otro filtro de tipo o
+              <button type="button" class="btn-link" (click)="usarSaldoManual.emit()">
+                añádelo como saldo manual</button
+              >.
             }
           </div>
         }
@@ -722,6 +728,7 @@ export class ProductoBuscadorComponent implements OnDestroy {
 
   readonly resultadoSeleccionado = output<ResultadoBusqueda>();
   readonly carteraImportada = output<{ grupoId: string; grupoNombre: string }>();
+  readonly usarSaldoManual = output<void>();
 
   readonly buscando = signal<boolean>(false);
   readonly busquedaRealizada = signal<boolean>(false);

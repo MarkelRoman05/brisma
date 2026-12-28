@@ -642,8 +642,8 @@ export function simularAmortizacionHipoteca(
 export function colorFondoHeatmap(val: number | null | undefined, oscuro: boolean): string {
   if (val === null || val === undefined || !Number.isFinite(val)) return 'transparent';
   const abs = Math.min(Math.abs(val), 0.1);
-  const alpha = (0.08 + (abs / 0.1) * (oscuro ? 0.34 : 0.26)).toFixed(2);
-  if (val > 0.0005) return `rgba(16, 185, 129, ${alpha})`;
-  if (val < -0.0005) return `rgba(239, 68, 68, ${alpha})`;
-  return oscuro ? 'rgba(148, 163, 184, 0.08)' : 'rgba(148, 163, 184, 0.12)';
+  const alpha = (0.09 + (abs / 0.1) * (oscuro ? 0.3 : 0.24)).toFixed(2);
+  if (val > 0.0005) return oscuro ? `rgba(79, 201, 138, ${alpha})` : `rgba(20, 122, 75, ${alpha})`;
+  if (val < -0.0005) return oscuro ? `rgba(230, 106, 106, ${alpha})` : `rgba(196, 50, 50, ${alpha})`;
+  return oscuro ? 'rgba(135, 134, 129, 0.1)' : 'rgba(101, 100, 94, 0.1)';
 }

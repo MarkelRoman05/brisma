@@ -1,3 +1,9 @@
+import {
+  LoadErrorCardComponent,
+  SectionSkeletonComponent,
+  SkeletonComponent,
+  TabSkeletonComponent,
+} from '../skeleton/skeleton.component';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -14,6 +20,7 @@ import { ObjetivoModalComponent } from '../modals/objetivo-modal/objetivo-modal.
 import { IconComponent } from '../icon/icon.component';
 import { CapTooltipDirective } from '../../directives/tooltip.directive';
 import { GrupoAgrupado, ProductoCalculado } from '../../models/portfolio.model';
+import { ProductThemeService } from '../../services/product-theme.service';
 import { SaludFinancieraCardComponent } from './salud-financiera-card.component';
 import { ProyeccionCardComponent } from './proyeccion-card.component';
 import { HeroPatrimonioComponent } from './hero-patrimonio.component';
@@ -48,6 +55,10 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
   selector: 'cap-patrimonio-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    TabSkeletonComponent,
+    SectionSkeletonComponent,
+    SkeletonComponent,
+    LoadErrorCardComponent,
     FormsModule,
     SvgChartComponent,
     ObjetivoModalComponent,
@@ -60,13 +71,21 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
     TablaAportacionesComponent,
   ],
   template: `
+    @if (!store.datos()) {
+      @if (store.errorCargaInicial(); as err) {
+        <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
+      } @else {
+        <cap-tab-skeleton variant="patrimonio" />
+      }
+    }
     @if (store.datos(); as d) {
       @if (d.modo === 'demo') {
         <div class="aviso-demo">
           <div class="aviso-demo-txt">
             <span class="badge-demo">Demo</span>
             <span>
-              Estás explorando una cartera de ejemplo con datos reales de mercado. Cuando quieras, puedes inicializar tu propia cartera en PostgreSQL.
+              Estás explorando una cartera de ejemplo con datos reales de mercado. Cuando quieras,
+              puedes inicializar tu propia cartera en nuestra base de datos.
             </span>
           </div>
           <button type="button" class="btn-primario" (click)="store.empezarConMiCartera()">
@@ -80,7 +99,9 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
           <div class="bienvenida-icono"><cap-icon name="sparkle" [size]="28" /></div>
           <h2>Tu cartera en Capitalia está lista para empezar</h2>
           <p>
-            Añade tus fondos indexados, ETFs, acciones, criptomonedas, cuentas remuneradas, inmuebles o préstamos. Capitalia descargará automáticamente las cotizaciones históricas y calculará tu rentabilidad TIR y FIFO.
+            Añade tus fondos indexados, ETFs, acciones, criptomonedas, cuentas remuneradas,
+            inmuebles o préstamos. Capitalia descargará automáticamente las cotizaciones históricas
+            y calculará tu rentabilidad TIR y FIFO.
           </p>
           <div class="bienvenida-acciones">
             <button type="button" class="btn-primario" (click)="irANuevoProducto()">
@@ -130,11 +151,15 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
             </button>
           }
 
-          @for (item of itemsPatrimonio(); track item.esGrupo ? 'grp-' + item.grupoId : item.comp.id) {
+          @for (
+            item of itemsPatrimonio();
+            track item.esGrupo ? 'grp-' + item.grupoId : item.comp.id
+          ) {
             @if (item.esGrupo) {
               <button
                 type="button"
-                class="pill"
+                class="pill themed-product"
+                [style.--p-accent]="item.color"
                 [class.on]="!item.oculto"
                 [class.off]="item.oculto"
                 (click)="onClickPillGrupo($event, item.ids)"
@@ -149,7 +174,8 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
               @let comp = item.comp;
               <button
                 type="button"
-                class="pill"
+                class="pill themed-product"
+                [style.--p-accent]="colorPrimario(comp)"
                 [class.on]="!store.ocultos().has(comp.id)"
                 [class.off]="store.ocultos().has(comp.id)"
                 (click)="onClickPill($event, comp.id)"
@@ -158,7 +184,7 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
               >
                 <span class="dot" [style.background]="colorPrimario(comp)"></span>
                 <span>{{ comp.corto || comp.nombre }}</span>
-                <span class="pill-val valor-privado">{{ fmt.eurCompacto(comp.valor) }}</span>
+                <span class="pill-val valor-privado">{{ fmt.eurCompacto(valorComponenteVivo(comp)) }}</span>
               </button>
             }
           }
@@ -172,7 +198,11 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
               {{ metricasActivas().aportado > 0 ? fmt.eur(metricasActivas().aportado, 0) : '—' }}
             </div>
             <span class="kpi-sub">
-              {{ metricasActivas().aportado > 0 ? 'Capital neto aportado' : 'Activo de saldo o efectivo' }}
+              {{
+                metricasActivas().aportado > 0
+                  ? 'Capital neto aportado'
+                  : 'Activo de saldo o efectivo'
+              }}
             </span>
           </article>
 
@@ -225,7 +255,8 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
             </div>
             <span class="kpi-sub">
               @if (metricasActivas().racha > 1) {
-                {{ metricasActivas().racha }} meses seguidos · {{ metricasActivas().numAportaciones }} compras
+                {{ metricasActivas().racha }} meses seguidos ·
+                {{ metricasActivas().numAportaciones }} compras
               } @else {
                 {{ metricasActivas().numAportaciones }} aportaciones registradas
               }
@@ -240,7 +271,9 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
             <span class="kpi-sub">
               {{
                 metricasActivas().caidaFecha
-                  ? 'Mínimo el ' + fmt.fechaCorta(metricasActivas().caidaFecha!) + ' · Sobre rentabilidad real (TWR)'
+                  ? 'Mínimo el ' +
+                    fmt.fechaCorta(metricasActivas().caidaFecha!) +
+                    ' · Sobre rentabilidad real (TWR)'
                   : 'Sin caídas registradas'
               }}
             </span>
@@ -249,10 +282,7 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
 
         <!-- SALUD FINANCIERA -->
         @if (d.salud; as sal) {
-          <cap-salud-financiera-card
-            [salud]="sal"
-            (configurarGasto)="abrirModalObjetivo()"
-          />
+          <cap-salud-financiera-card [salud]="sal" (configurarGasto)="abrirModalObjetivo()" />
         }
 
         <!-- GRÁFICO PRINCIPAL DE EVOLUCIÓN -->
@@ -299,7 +329,8 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
             <div>
               <h2 class="seccion-titulo">Tus productos y activos</h2>
               <p class="seccion-sub">
-                Haz clic en cualquier fondo, ETF o acción para inspeccionar su ficha técnica, compras y exposición.
+                Haz clic en cualquier fondo, ETF o acción para inspeccionar su ficha técnica,
+                compras y exposición.
               </p>
             </div>
             <button type="button" class="btn-secundario btn-sm" (click)="irAGestionDatos()">
@@ -309,10 +340,14 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
           </div>
 
           <div class="productos-grid">
-            @for (item of itemsPatrimonio(); track item.esGrupo ? 'grp-' + item.grupoId : item.comp.id) {
+            @for (
+              item of itemsPatrimonio();
+              track item.esGrupo ? 'grp-' + item.grupoId : item.comp.id
+            ) {
               @if (item.esGrupo) {
                 <article
-                  class="prod-card prod-card-group"
+                  class="prod-card prod-card-group themed-product"
+                  [style.--p-accent]="item.color"
                   [class.prod-oculto]="item.oculto"
                   (click)="store.irAGrupo(item.grupoId)"
                 >
@@ -322,17 +357,13 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
                       <div>
                         <h3 class="prod-nombre">{{ item.nombre }}</h3>
                         <div class="prod-meta-row">
-                          <span class="pm-type-badge pm-type-cartera">
+                          <span class="pm-type-badge prod-type-pill">
                             Cartera · {{ item.miembros.length }} productos
                           </span>
                           @if (item.entidad) {
                             <span class="tag prod-bank-tag">
                               @if (logoEntidad(item.entidad); as logoUrl) {
-                                <img
-                                  [src]="logoUrl"
-                                  alt=""
-                                  (error)="marcarLogoFallido(logoUrl)"
-                                />
+                                <img [src]="logoUrl" alt="" (error)="marcarLogoFallido(logoUrl)" />
                               }
                               {{ item.entidad }}
                             </span>
@@ -352,10 +383,16 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
                   </div>
 
                   <div class="prod-spark">
-                    <cap-svg-chart
-                      [renderFn]="crearSparklineSerieFn(item.serie, item.color)"
-                      [minHeight]="48"
-                    />
+                    @defer (on viewport) {
+                      <cap-svg-chart
+                        [renderFn]="crearSparklineSerieFn(item.serie, item.color)"
+                        [minHeight]="48"
+                      />
+                    } @placeholder {
+                      <div class="prod-spark-placeholder">
+                        <cap-skeleton width="100%" height="44px" radius="4px" />
+                      </div>
+                    }
                   </div>
 
                   <div class="prod-metricas">
@@ -422,7 +459,8 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
                         @let valM = valorComponenteVivo(m);
                         <button
                           type="button"
-                          class="prod-group-member-btn"
+                          class="prod-group-member-btn themed-product"
+                          [style.--p-accent]="colorPrimario(m)"
                           (click)="store.irAProducto(m.id)"
                         >
                           <span class="prod-group-member-name">
@@ -443,7 +481,8 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
               } @else {
                 @let c = item.comp;
                 <article
-                  class="prod-card"
+                  class="prod-card themed-product"
+                  [style.--p-accent]="colorPrimario(c)"
                   [class.prod-oculto]="store.ocultos().has(c.id)"
                   (click)="onClickTarjetaProducto(c)"
                 >
@@ -456,17 +495,13 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
                           @if (c.entidad) {
                             <span class="tag prod-bank-tag">
                               @if (logoEntidad(c.entidad); as logoUrl) {
-                                <img
-                                  [src]="logoUrl"
-                                  alt=""
-                                  (error)="marcarLogoFallido(logoUrl)"
-                                />
+                                <img [src]="logoUrl" alt="" (error)="marcarLogoFallido(logoUrl)" />
                               }
                               {{ c.entidad }}
                             </span>
                           }
+                          <span class="pm-type-badge prod-type-pill">{{ c.tipo }}</span>
                           <span class="prod-meta-inline">
-                            <span class="prod-meta-item">{{ c.tipo }}</span>
                             @if (c.ter) {
                               <span class="prod-meta-item">TER {{ fmt.pct(c.ter, 2) }}</span>
                             }
@@ -492,34 +527,54 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
                   </div>
 
                   <div class="prod-spark">
-                    <cap-svg-chart [renderFn]="crearSparklineFn(c)" [minHeight]="48" />
+                    @defer (on viewport) {
+                      <cap-svg-chart [renderFn]="crearSparklineFn(c)" [minHeight]="48" />
+                    } @placeholder {
+                      <div class="prod-spark-placeholder">
+                        <cap-skeleton width="100%" height="44px" radius="4px" />
+                      </div>
+                    }
                   </div>
 
                   <div class="prod-metricas">
                     <div>
                       <span class="pm-etq">Invertido</span>
                       <strong class="pm-val valor-privado">
-                        {{ c.aportado !== null && c.aportado !== undefined ? fmt.eur(c.aportado, 0) : 'Saldo manual' }}
+                        {{
+                          c.aportado !== null && c.aportado !== undefined
+                            ? fmt.eur(c.aportado, 0)
+                            : 'Saldo manual'
+                        }}
                       </strong>
                     </div>
+                    @let plusViva = store.plusvaliaProductoConVivo(c);
+                    @let rentViva = store.rentabilidadProductoConVivo(c);
                     <div>
                       <span class="pm-etq">Ganancia</span>
                       <strong
                         class="pm-val valor-privado"
-                        [class.pos]="fmt.claseSigno(c.plusvalia) === 'pos'"
-                        [class.neg]="fmt.claseSigno(c.plusvalia) === 'neg'"
+                        [class.pos]="fmt.claseSigno(plusViva) === 'pos'"
+                        [class.neg]="fmt.claseSigno(plusViva) === 'neg'"
                       >
-                        {{ c.plusvalia !== null && c.plusvalia !== undefined ? fmt.eurSigno(c.plusvalia, 0) : '—' }}
+                        {{
+                          plusViva !== null && plusViva !== undefined
+                            ? fmt.eurSigno(plusViva, 0)
+                            : '—'
+                        }}
                       </strong>
                     </div>
                     <div>
                       <span class="pm-etq">Rentab.</span>
                       <strong
                         class="pm-val"
-                        [class.pos]="fmt.claseSigno(c.rentabilidad) === 'pos'"
-                        [class.neg]="fmt.claseSigno(c.rentabilidad) === 'neg'"
+                        [class.pos]="fmt.claseSigno(rentViva) === 'pos'"
+                        [class.neg]="fmt.claseSigno(rentViva) === 'neg'"
                       >
-                        {{ c.rentabilidad !== null && c.rentabilidad !== undefined ? fmt.pctSigno(c.rentabilidad, 1) : '—' }}
+                        {{
+                          rentViva !== null && rentViva !== undefined
+                            ? fmt.pctSigno(rentViva, 1)
+                            : '—'
+                        }}
                       </strong>
                     </div>
                     <div>
@@ -547,97 +602,135 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
         </section>
 
         <!-- DISTRIBUCIÓN Y APORTACIONES MENSUALES -->
-        <div class="dos-columnas bloque-seccion">
-          <section class="panel-card">
-            <div class="card-header">
-              <div>
-                <h2 class="card-title">Distribución de activos</h2>
-                <p class="card-sub">Reparto de los activos positivos seleccionados</p>
+        @defer (on viewport; prefetch on idle) {
+          <div class="dos-columnas bloque-seccion">
+            <section class="panel-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Distribución de activos</h2>
+                  <p class="card-sub">Reparto de los activos positivos seleccionados</p>
+                </div>
+                <div class="seg-group" role="group" aria-label="Agrupar distribución">
+                  @for (ag of agrupacionesDist; track ag.id) {
+                    <button
+                      type="button"
+                      class="seg-btn"
+                      [class.on]="store.agrupacionDist() === ag.id"
+                      (click)="store.agrupacionDist.set(ag.id)"
+                    >
+                      {{ ag.etiqueta }}
+                    </button>
+                  }
+                </div>
               </div>
-              <div class="seg-group" role="group" aria-label="Agrupar distribución">
-                @for (ag of agrupacionesDist; track ag.id) {
-                  <button
-                    type="button"
-                    class="seg-btn"
-                    [class.on]="store.agrupacionDist() === ag.id"
-                    (click)="store.agrupacionDist.set(ag.id)"
-                  >
-                    {{ ag.etiqueta }}
-                  </button>
-                }
-              </div>
-            </div>
 
-            <div class="dist-layout">
-              <div class="dist-donut">
-                <cap-svg-chart [renderFn]="renderDonutFn()" [minHeight]="230" />
-              </div>
-              <div class="dist-tabla-wrap">
-                <table class="tabla-compacta">
-                  <thead>
-                    <tr>
-                      <th>Grupo</th>
-                      <th class="num">Peso</th>
-                      <th class="num">Valor</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (g of gruposDistribucion(); track g.nombre) {
+              <div class="dist-layout">
+                <div class="dist-donut">
+                  <cap-svg-chart [renderFn]="renderDonutFn()" [minHeight]="230" />
+                </div>
+                <div
+                  class="dist-tabla-wrap"
+                  tabindex="0"
+                  role="region"
+                  aria-label="Distribución de la cartera"
+                >
+                  <table class="tabla-compacta">
+                    <thead>
                       <tr>
-                        <td>
-                          <span class="dot" [style.background]="colorGrupo(g)"></span>
-                          {{ g.nombre }}
-                        </td>
-                        <td class="num mono">{{ fmt.pct(g.peso, 1) }}</td>
-                        <td class="num mono valor-privado">{{ fmt.eur(g.valor, 0) }}</td>
+                        <th>Grupo</th>
+                        <th class="num">Peso</th>
+                        <th class="num">Valor</th>
                       </tr>
-                    }
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      @for (g of gruposDistribucion(); track g.nombre) {
+                        <tr>
+                          <td>
+                            <span class="dot" [style.background]="colorGrupo(g)"></span>
+                            {{ g.nombre }}
+                          </td>
+                          <td class="num mono">{{ fmt.pct(g.peso, 1) }}</td>
+                          <td class="num mono valor-privado">{{ fmt.eur(g.valor, 0) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
 
-          <section class="panel-card">
-            <div class="card-header">
-              <div>
-                <h2 class="card-title">Aportaciones por mes</h2>
-                <p class="card-sub">{{ resumenAportacionesMesTexto() }}</p>
+            <section class="panel-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Aportaciones por mes</h2>
+                  <p class="card-sub">{{ resumenAportacionesMesTexto() }}</p>
+                </div>
               </div>
-            </div>
-            <cap-svg-chart [renderFn]="renderAportacionesMesFn()" [minHeight]="300" />
-          </section>
-        </div>
+              <cap-svg-chart [renderFn]="renderAportacionesMesFn()" [minHeight]="300" />
+            </section>
+          </div>
+        } @placeholder {
+          <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="340" />
+        } @loading (after 100ms; minimum 200ms) {
+          <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="340" />
+        } @error {
+          <div class="defer-error-card bloque-seccion" role="alert">
+            <span>No se pudo cargar la distribución y aportaciones mensuales.</span>
+          </div>
+        }
 
         <!-- HITOS Y SIMULADOR DE PROYECCIÓN FUTURA -->
-        <div class="dos-columnas bloque-seccion">
-          <cap-hitos-patrimonio
-            [hitos]="d.total.hitos || []"
-            [patrimonioActual]="patrimonioMostrado()"
-            [patrimonioBase]="d.total.patrimonio"
-          />
+        @defer (on viewport; prefetch on idle) {
+          <div class="dos-columnas bloque-seccion">
+            <cap-hitos-patrimonio
+              [hitos]="d.total.hitos || []"
+              [patrimonioActual]="patrimonioMostrado()"
+              [patrimonioBase]="d.total.patrimonio"
+            />
 
-          <cap-proyeccion-card
-            [patrimonioActual]="patrimonioMostrado()"
-            [objetivo]="d.objetivo || null"
-            [ritmoMensualSugerido]="d.total?.ritmoMensual || 300"
-            [carteraVacia]="store.carteraVacia()"
-            [(proyRent)]="proyRent"
-          />
-        </div>
+            <cap-proyeccion-card
+              [patrimonioActual]="patrimonioMostrado()"
+              [objetivo]="d.objetivo || null"
+              [ritmoMensualSugerido]="d.total?.ritmoMensual || 300"
+              [carteraVacia]="store.carteraVacia()"
+              [(proyRent)]="proyRent"
+            />
+          </div>
+        } @placeholder {
+          <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="380" />
+        } @loading (after 100ms; minimum 200ms) {
+          <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="380" />
+        } @error {
+          <div class="defer-error-card bloque-seccion" role="alert">
+            <span>No se pudieron cargar los hitos y la proyección patrimonial.</span>
+          </div>
+        }
 
         <!-- TABLA HISTÓRICA DE APORTACIONES -->
-        <cap-tabla-aportaciones />
+        @defer (on viewport; prefetch on idle) {
+          <cap-tabla-aportaciones />
+        } @placeholder {
+          <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
+        } @loading (after 100ms; minimum 200ms) {
+          <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
+        } @error {
+          <div class="defer-error-card bloque-seccion" role="alert">
+            <span>No se pudo cargar el registro histórico de compras y aportaciones.</span>
+          </div>
+        }
       }
 
       <!-- MODAL EDITAR OBJETIVO (COMPONENTE SEPARADO) -->
-      <cap-objetivo-modal />
+      @defer (when store.modalObjetivoAbierto()) {
+        <cap-objetivo-modal />
+      }
     }
   `,
 })
 export class PatrimonioTabComponent {
   readonly store = inject(PortfolioStoreService);
   readonly fmt = inject(FormatService);
+  private readonly prodTheme = inject(ProductThemeService);
   private readonly chart = inject(ChartService);
   private readonly router = inject(Router);
 
@@ -674,7 +767,8 @@ export class PatrimonioTabComponent {
     const todos = this.store.todosComponentes();
     const ocultos = this.store.ocultos();
     const grupos = new Map<string, ProductoCalculado[]>();
-    const orden: ({ esGrupo: true; gid: string } | { esGrupo: false; comp: ProductoCalculado })[] = [];
+    const orden: ({ esGrupo: true; gid: string } | { esGrupo: false; comp: ProductoCalculado })[] =
+      [];
 
     for (const c of todos) {
       const gid = (c.grupoId || '').trim().toLowerCase();
@@ -697,15 +791,10 @@ export class PatrimonioTabComponent {
       const primero = miembros[0];
       const valor = miembros.reduce((s, m) => s + this.valorComponenteVivo(m), 0);
       const conAport = miembros.filter((m) => m.aportado !== null && m.aportado !== undefined);
-      const aportado = conAport.length
-        ? conAport.reduce((s, m) => s + (m.aportado || 0), 0)
-        : null;
+      const aportado = conAport.length ? conAport.reduce((s, m) => s + (m.aportado || 0), 0) : null;
       const conPlus = miembros.filter((m) => m.plusvalia !== null && m.plusvalia !== undefined);
       const plusvalia = conPlus.length
-        ? conPlus.reduce(
-            (s, m) => s + (m.plusvalia || 0) + this.store.ajusteVivoProducto(m),
-            0,
-          )
+        ? conPlus.reduce((s, m) => s + (m.plusvalia || 0) + this.store.ajusteVivoProducto(m), 0)
         : null;
       const rentabilidad =
         aportado && aportado > 0 && plusvalia !== null ? plusvalia / aportado : null;
@@ -723,16 +812,21 @@ export class PatrimonioTabComponent {
         }
         serie[i] = hay ? Math.round(sum * 100) / 100 : null;
       }
-      const colorPar = (primero.color ||
-        primero.slotColor ||
-        this.fmt.colorDeSlot(primero.slot || 0)) as [string, string];
+      const oscuro = this.store.tema() === 'oscuro';
+      const colorGrupo = primero.slot
+        ? this.prodTheme.colorDeSlot(primero.slot, oscuro)
+        : this.prodTheme.colorDeTipo('cartera', oscuro);
+      const colorPar = [
+        this.prodTheme.colorDeSlot(primero.slot ?? 11, true),
+        this.prodTheme.colorDeSlot(primero.slot ?? 11, false),
+      ] as [string, string];
       const ids = miembros.map((m) => m.id);
       return {
         esGrupo: true,
         grupoId: entry.gid,
         nombre: primero.grupoNombre || entry.gid,
         entidad: primero.entidad,
-        color: Array.isArray(colorPar) ? colorPar[0] : '#10b981',
+        color: colorGrupo,
         colorPar,
         miembros,
         ids,
@@ -783,15 +877,11 @@ export class PatrimonioTabComponent {
   }
 
   readonly metricasActivas = computed(() => {
-    return this.store.filtrando()
-      ? this.store.metricasVisibles()
-      : this.store.metricasTodo();
+    return this.store.filtrando() ? this.store.metricasVisibles() : this.store.metricasTodo();
   });
 
   readonly ajusteVivoEur = computed<number>(() => {
-    return this.store
-      .visibles()
-      .reduce((acc, c) => acc + this.store.ajusteVivoProducto(c), 0);
+    return this.store.visibles().reduce((acc, c) => acc + this.store.ajusteVivoProducto(c), 0);
   });
 
   readonly patrimonioMostrado = computed<number>(() => {
@@ -818,9 +908,7 @@ export class PatrimonioTabComponent {
   });
 
   colorPrimario(c: ProductoCalculado): string {
-    if (Array.isArray(c.color)) return c.color[0];
-    if (Array.isArray(c.slotColor)) return c.slotColor[0];
-    return '#10b981';
+    return this.prodTheme.colorDeProducto(c, this.store.tema() === 'oscuro');
   }
 
   valorComponenteVivo(c: ProductoCalculado): number {
@@ -865,9 +953,7 @@ export class PatrimonioTabComponent {
   }
 
   onClickTarjetaProducto(c: ProductoCalculado): void {
-    const esProductoInversion = this.store
-      .datos()
-      ?.productos.some((p) => p.id === c.id);
+    const esProductoInversion = this.store.datos()?.productos.some((p) => p.id === c.id);
     if (esProductoInversion) {
       this.store.irAProducto(c.id);
     } else {
@@ -883,7 +969,8 @@ export class PatrimonioTabComponent {
     valorTotal: number;
   }[] {
     const map = new Map<string, ProductoCalculado[]>();
-    const orden: ({ esGrupo: true; gid: string } | { esGrupo: false; comp: ProductoCalculado })[] = [];
+    const orden: ({ esGrupo: true; gid: string } | { esGrupo: false; comp: ProductoCalculado })[] =
+      [];
 
     for (const c of comps) {
       const gid = (c.grupoId || '').trim().toLowerCase();
@@ -904,7 +991,10 @@ export class PatrimonioTabComponent {
         return {
           id: c.id,
           nombre: c.corto || c.nombre,
-          colorPar: (c.color || c.slotColor || this.fmt.colorDeSlot(c.slot || 0)) as [string, string],
+          colorPar: [
+            this.prodTheme.colorDeProducto(c, true),
+            this.prodTheme.colorDeProducto(c, false),
+          ] as [string, string],
           miembros: [c],
           valorTotal: this.valorComponenteVivo(c),
         };
@@ -914,10 +1004,10 @@ export class PatrimonioTabComponent {
       return {
         id: `grp-${entry.gid}`,
         nombre: primero.grupoNombre || entry.gid,
-        colorPar: (primero.color || primero.slotColor || this.fmt.colorDeSlot(primero.slot || 0)) as [
-          string,
-          string,
-        ],
+        colorPar: [
+          this.prodTheme.colorDeSlot(primero.slot ?? 11, true),
+          this.prodTheme.colorDeSlot(primero.slot ?? 11, false),
+        ] as [string, string],
         miembros,
         valorTotal: miembros.reduce((s, m) => s + this.valorComponenteVivo(m), 0),
       };
@@ -955,8 +1045,7 @@ export class PatrimonioTabComponent {
 
     return (el: HTMLElement) => {
       if (!d || !fechas.length || !comps.length) return;
-      const cortar = (arr: (number | null)[] | undefined) =>
-        arr ? arr.slice(desde) : [];
+      const cortar = (arr: (number | null)[] | undefined) => (arr ? arr.slice(desde) : []);
 
       if (vista === 'apilado' || vista === 'reparto') {
         const agrupados = this.agruparVisiblesPorGrupo(comps);
@@ -1005,14 +1094,12 @@ export class PatrimonioTabComponent {
           secundaria: m.aportado > 0 ? cortar(m.serieAportado) : undefined,
           etiquetaPri: 'Patrimonio',
           etiquetaSec: 'Dinero invertido',
-          color: ['#10b981', '#059669'],
+          color: ['#4fc98a', '#147a4b'],
           eventos,
           altura: 350,
         });
       } else if (vista === 'dinero') {
-        const inv = comps.filter(
-          (c) => c.aportado !== null && c.aportado !== undefined
-        );
+        const inv = comps.filter((c) => c.aportado !== null && c.aportado !== undefined);
         const ganancia = fechas.map((_, idx) => {
           const i = idx + desde;
           let val = 0;
@@ -1028,8 +1115,7 @@ export class PatrimonioTabComponent {
           fechas,
           valores: ganancia,
           etiquetaPri: 'Ganancia acumulada',
-          color:
-            ultimo >= 0 ? ['#10b981', '#059669'] : ['#f43f5e', '#e11d48'],
+          color: ultimo >= 0 ? ['#4fc98a', '#147a4b'] : ['#e66a6a', '#c43232'],
           altura: 350,
         });
       }
@@ -1050,8 +1136,8 @@ export class PatrimonioTabComponent {
 
   readonly gruposDistribucion = computed<GrupoAgrupado[]>(() => {
     const agr = this.store.agrupacionDist();
-    const comps = this.store.visibles().filter((c) => c.valor > 0);
-    const totalPos = comps.reduce((s, c) => s + c.valor, 0);
+    const comps = this.store.visibles().filter((c) => this.valorComponenteVivo(c) > 0);
+    const totalPos = comps.reduce((s, c) => s + this.valorComponenteVivo(c), 0);
     if (!comps.length || totalPos <= 0) return [];
 
     if (agr === 'producto') {
@@ -1072,7 +1158,7 @@ export class PatrimonioTabComponent {
       if (agr === 'clase') clave = c.clase || c.tipo || 'Otros';
       else if (agr === 'entidad') clave = c.entidad || 'Sin entidad';
       else if (agr === 'tipo') clave = c.tipo || 'Otros';
-      mapa.set(clave, (mapa.get(clave) || 0) + c.valor);
+      mapa.set(clave, (mapa.get(clave) || 0) + this.valorComponenteVivo(c));
     }
 
     return Array.from(mapa.entries())

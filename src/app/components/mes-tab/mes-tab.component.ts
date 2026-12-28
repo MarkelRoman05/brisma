@@ -1,11 +1,18 @@
+import {
+  LoadErrorCardComponent,
+  SectionSkeletonComponent,
+  TabSkeletonComponent,
+} from '../skeleton/skeleton.component';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { FormatService } from '../../services/format.service';
 import { ChartRenderFn, ChartService } from '../../services/chart.service';
 import { SvgChartComponent } from '../svg-chart/svg-chart.component';
 import { IconComponent } from '../icon/icon.component';
 import { ResumenMensual } from '../../models/portfolio.model';
+import { ProductThemeService } from '../../services/product-theme.service';
 
 interface FilaDetalleMes {
   id: string;
@@ -21,15 +28,57 @@ interface FilaDetalleMes {
 @Component({
   selector: 'cap-mes-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, SvgChartComponent, IconComponent],
+  imports: [
+    TabSkeletonComponent,
+    SectionSkeletonComponent,
+    LoadErrorCardComponent,
+    FormsModule,
+    RouterLink,
+    SvgChartComponent,
+    IconComponent,
+  ],
   template: `
+    @if (!store.datos()) {
+      @if (store.errorCargaInicial(); as err) {
+        <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
+      } @else {
+        <cap-tab-skeleton />
+      }
+    }
     @if (store.datos(); as d) {
       @if (!d.resumenMensual || !d.resumenMensual.length) {
         <section class="panel-card vacio-bloque">
           <h2>Aún no hay cierres mensuales disponibles</h2>
-          <p>Añade movimientos o saldos para analizar qué parte del crecimiento viene de tu ahorro y cuál del mercado.</p>
+          <p>
+            Añade movimientos o saldos para analizar qué parte del crecimiento viene de tu ahorro y
+            cuál del mercado.
+          </p>
         </section>
       } @else if (mesActual(); as m) {
+        @if ((d.resumenMensualOcultos ?? 0) > 0) {
+          <div class="banner-trial" role="note">
+            <span class="banner-trial-txt">
+              <cap-icon name="lock" [size]="15" />
+              <span>
+                El plan Gratis muestra los últimos 3 cierres mensuales. Hay
+                <strong
+                  >{{ d.resumenMensualOcultos }}
+                  {{ d.resumenMensualOcultos === 1 ? 'mes anterior' : 'meses anteriores' }}</strong
+                >
+                disponibles en Capitalia Pro.
+              </span>
+            </span>
+            <a
+              [routerLink]="['/planes']"
+              [queryParams]="{ feature: 'rendimiento_pro' }"
+              class="btn-primario btn-sm"
+              style="text-decoration: none"
+            >
+              Ver Capitalia Pro
+            </a>
+          </div>
+        }
+
         <section class="panel-card bloque-seccion">
           <div class="mes-header">
             <div>
@@ -136,7 +185,12 @@ interface FilaDetalleMes {
             </div>
           </div>
 
-          <div class="tabla-scroll">
+          <div
+            class="tabla-scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Desglose mensual por producto"
+          >
             <table class="tabla-datos">
               <thead>
                 <tr>
@@ -151,7 +205,7 @@ interface FilaDetalleMes {
               <tbody>
                 @for (f of filasDetalleMes(); track f.id) {
                   <tr>
-                    <td>
+                    <td class="celda-prod-themed" [style.--p-accent]="f.color">
                       <span class="dot" [style.background]="f.color"></span>
                       {{ f.nombre }}
                     </td>
@@ -184,7 +238,9 @@ interface FilaDetalleMes {
               <tfoot>
                 <tr>
                   <td><strong>Total cartera</strong></td>
-                  <td class="num mono valor-privado"><strong>{{ fmt.eur(m.inicio, 0) }}</strong></td>
+                  <td class="num mono valor-privado">
+                    <strong>{{ fmt.eur(m.inicio, 0) }}</strong>
+                  </td>
                   <td
                     class="num mono valor-privado"
                     [class.pos]="fmt.claseSigno(esfuerzoTotal()) === 'pos'"
@@ -199,7 +255,9 @@ interface FilaDetalleMes {
                   >
                     <strong>{{ fmt.eurSigno(m.mercado, 0) }}</strong>
                   </td>
-                  <td class="num mono valor-privado"><strong>{{ fmt.eur(m.fin, 0) }}</strong></td>
+                  <td class="num mono valor-privado">
+                    <strong>{{ fmt.eur(m.fin, 0) }}</strong>
+                  </td>
                   <td
                     class="num mono valor-privado"
                     [class.pos]="fmt.claseSigno(cambioTotal()) === 'pos'"
@@ -214,21 +272,33 @@ interface FilaDetalleMes {
         </section>
 
         <!-- HISTÓRICO 18 MESES: ESFUERZO VS MERCADO -->
-        <section class="panel-card bloque-seccion">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">Tu esfuerzo frente al mercado (últimos 18 meses)</h3>
-              <p class="card-sub">Comparativa mensual entre el dinero nuevo ahorrado y la revalorización de la cartera</p>
+        @defer (on viewport; prefetch on idle) {
+          <section class="panel-card bloque-seccion">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Tu esfuerzo frente al mercado (últimos 18 meses)</h3>
+                <p class="card-sub">
+                  Comparativa mensual entre el dinero nuevo ahorrado y la revalorización de la cartera
+                </p>
+              </div>
+              <div class="leyenda-inline">
+                <span><i class="dot" style="background: #4fc98a"></i> Lo pusiste tú</span>
+                <span><i class="dot" style="background: #3ac5d6"></i> Mercado (+)</span>
+                <span><i class="dot" style="background: #e66a6a"></i> Mercado (−)</span>
+              </div>
             </div>
-            <div class="leyenda-inline">
-              <span><i class="dot" style="background: #10b981"></i> Lo pusiste tú</span>
-              <span><i class="dot" style="background: #38bdf8"></i> Mercado (+)</span>
-              <span><i class="dot" style="background: #f43f5e"></i> Mercado (−)</span>
-            </div>
-          </div>
 
-          <cap-svg-chart [renderFn]="renderHistoricoMesesFn()" [minHeight]="270" />
-        </section>
+            <cap-svg-chart [renderFn]="renderHistoricoMesesFn()" [minHeight]="270" />
+          </section>
+        } @placeholder {
+          <cap-section-skeleton class="bloque-seccion" variant="chart" [minHeight]="340" />
+        } @loading (after 100ms; minimum 200ms) {
+          <cap-section-skeleton class="bloque-seccion" variant="chart" [minHeight]="340" />
+        } @error {
+          <div class="defer-error-card bloque-seccion" role="alert">
+            <span>No se pudo cargar el histórico mensual.</span>
+          </div>
+        }
       }
     }
   `,
@@ -236,6 +306,7 @@ interface FilaDetalleMes {
 export class MesTabComponent {
   readonly store = inject(PortfolioStoreService);
   readonly fmt = inject(FormatService);
+  private readonly prodTheme = inject(ProductThemeService);
   private readonly chart = inject(ChartService);
   protected readonly Math = Math;
 
@@ -293,11 +364,7 @@ export class MesTabComponent {
       ) {
         continue;
       }
-      const color = Array.isArray(c.color)
-        ? c.color[0]
-        : Array.isArray(c.slotColor)
-          ? c.slotColor[0]
-          : '#10b981';
+      const color = this.prodTheme.colorDeProducto(c, this.store.tema() === 'oscuro');
       filas.push({
         id: c.id,
         nombre: c.nombre,
@@ -328,14 +395,14 @@ export class MesTabComponent {
           {
             nombre: 'Lo pusiste tú',
             valores: esfuerzo,
-            color: '#10b981',
-            colorNeg: '#f59e0b',
+            color: '#4fc98a',
+            colorNeg: '#e09f3e',
           },
           {
             nombre: 'Efecto mercado',
             valores: mercado,
-            color: '#38bdf8',
-            colorNeg: '#f43f5e',
+            color: '#3ac5d6',
+            colorNeg: '#e66a6a',
           },
         ],
         altura: 270,

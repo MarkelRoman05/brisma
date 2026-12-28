@@ -50,12 +50,12 @@ interface PreguntaAyuda {
       <div>
         <section class="panel-card">
           <span class="hero-kicker">Tus datos</span>
-          <h2 class="card-title">Tus datos en PostgreSQL</h2>
+          <h2 class="card-title">Tus datos en nuestra base de datos</h2>
           <p class="card-sub">
             Toda tu cartera, historial diario de patrimonio, puntos de restauración automáticos y
-            tablas relacionales de productos, movimientos y valoraciones se almacenan en tu base de
-            datos PostgreSQL local del servidor, protegidos con sesiones firmadas y contraseñas
-            cifradas con PBKDF2-HMAC-SHA256.
+            registros de productos, movimientos y valoraciones se almacenan en nuestra base de
+            datos, protegidos con sesiones firmadas y contraseñas cifradas con
+            PBKDF2-HMAC-SHA256.
           </p>
         </section>
       </div>
@@ -91,10 +91,10 @@ export class AyudaTabComponent {
         'En «Mis datos → Importar datos» puedes subir directamente los CSV de órdenes de MyInvestor (detecta automáticamente los fondos por su ISIN), usar la plantilla oficial en Excel/CSV o copiar el prompt del Asistente IA para convertir capturas de pantalla o extractos PDF de cualquier entidad.',
     },
     {
-      id: 'copias-postgresql',
+      id: 'copias-base-datos',
       pregunta: '¿Qué ocurre si me equivoco al importar o borrar un producto?',
       respuesta:
-        'Antes de cualquier cambio importante (importar, borrar o vaciar), Capitalia guarda automáticamente una instantánea en la tabla copias_cartera de PostgreSQL. Puedes restaurar cualquier versión anterior con un solo clic desde «Mis datos → Copias y web».',
+        'Antes de cualquier cambio importante (importar, borrar o vaciar), Capitalia guarda automáticamente una instantánea en nuestra base de datos. Puedes restaurar cualquier versión anterior con un solo clic desde «Mis datos → Copias y web».',
     },
   ];
 

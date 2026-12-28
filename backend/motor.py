@@ -77,9 +77,11 @@ from .fuentes import (
     fecha_en,
     guarda_cache,
     lee_cache,
+    limpiar_cache_vivo,
     mover_fin_de_semana,
     obtener_precios_vivo,
     precio_eur,
+    precio_morningstar_vivo,
     precio_yahoo_vivo,
     precios_coingecko_vivo,
     rellenar,
@@ -100,13 +102,17 @@ def aplicar_movimientos(p, movs):
 
 # ---------------------------------------------------------------- construccion
 
-def construir(cfg, carpeta, descargar=True):
+def construir(cfg, carpeta, descargar=True, contexto_fiscal=None):
     """
     Calcula todo lo que pinta el panel a partir de la cartera (productos, movimientos
     y valoraciones) y devuelve el diccionario DATOS. Con descargar=False no sale a
     internet: recalcula con los precios guardados en la caché. Con descargar="faltan"
     solo descarga los precios de productos nuevos.
     """
+    ctx_f = contexto_fiscal or {}
+    regimen_fiscal = ctx_f.get("regimenFiscal") or "comun"
+    provincia_fiscal = ctx_f.get("provincia") or ""
+    perfil_fiscal = ctx_f.get("perfilFiscal") or {}
     global CACHE, SIN_RED, SOLO_FALTAN
     cache_dir = os.path.join(carpeta, "cache")
     CACHE = cache_dir
@@ -732,9 +738,25 @@ def construir(cfg, carpeta, descargar=True):
     salud = calcular_salud(productos, ser_otros, tot_pasivos, patrimonio, cfg)
     estres = calcular_estres(activos_pos, patrimonio)
     fiscalidad = calcular_fiscalidad(
-        fifo_cartera["operaciones_fiscales"], fifo_cartera["dividendos"], productos, plusvalia_total, patrimonio
+        fifo_cartera["operaciones_fiscales"],
+        fifo_cartera["dividendos"],
+        productos,
+        plusvalia_total,
+        patrimonio,
+        regimen=regimen_fiscal,
+        perfil_fiscal=perfil_fiscal,
+        anio_actual=fecha_extracto.year,
+        provincia=provincia_fiscal,
     )
-    especializados = calcular_especializados(productos, ser_otros, ser_pasivos, movs_por, fecha_extracto)
+    especializados = calcular_especializados(
+        productos,
+        ser_otros,
+        ser_pasivos,
+        movs_por,
+        fecha_extracto,
+        regimen=regimen_fiscal,
+        perfil_fiscal=perfil_fiscal,
+    )
     dividendos = calcular_dividendos(
         fifo_cartera["dividendos"],
         productos,

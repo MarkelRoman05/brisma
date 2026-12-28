@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
+import { ProvinciaItem } from '../../models/portfolio.model';
 import { LogoComponent } from '../logo/logo.component';
 import { IconComponent } from '../icon/icon.component';
 
@@ -21,7 +23,8 @@ import { IconComponent } from '../icon/icon.component';
           <div class="auth-card-header">
             <h2 class="auth-title">Crear cuenta</h2>
             <p class="auth-sub">
-              Registrate en Capitalia y empieza a auditar tu patrimonio con métricas profesionales de inversión.
+              Registrate en Capitalia y empieza a auditar tu patrimonio con métricas profesionales
+              de inversión.
             </p>
           </div>
 
@@ -72,6 +75,27 @@ import { IconComponent } from '../icon/icon.component';
               />
             </div>
 
+            <div class="campo">
+              <label for="reg-provincia">Provincia de residencia fiscal</label>
+              <select
+                id="reg-provincia"
+                class="input-select"
+                name="provincia"
+                [(ngModel)]="provincia"
+                required
+              >
+                <option value="">Selecciona tu provincia…</option>
+                @for (p of provincias(); track p.codigo) {
+                  <option [value]="p.codigo">{{ p.nombre }} ({{ p.comunidad }})</option>
+                }
+              </select>
+              <p class="auth-microcopy">
+                Usamos tu provincia únicamente para aplicar los tramos y normas del IRPF
+                correspondientes (Territorio Común o Régimen Foral en País Vasco y Navarra). Incluye
+                14 días de prueba Pro gratis sin tarjeta.
+              </p>
+            </div>
+
             <button type="submit" class="btn-primario auth-submit" [disabled]="enviando()">
               @if (enviando()) {
                 <cap-icon name="spinner" [size]="15" [spin]="true" />
@@ -86,22 +110,32 @@ import { IconComponent } from '../icon/icon.component';
             <span>¿Ya tienes una cuenta?</span>
             <a routerLink="/login" class="btn-link">Iniciar sesión</a>
           </div>
-
         </div>
       </div>
     </div>
   `,
 })
-export class RegistroComponent {
+export class RegistroComponent implements OnInit {
+  private readonly auth = inject(AuthService);
   readonly store = inject(PortfolioStoreService);
   readonly enviando = signal<boolean>(false);
+  readonly provincias = signal<ProvinciaItem[]>([]);
 
   nombre = '';
   email = '';
   clave = '';
+  provincia = '';
 
   constructor() {
     this.store.errorGlobal.set(null);
+  }
+
+  async ngOnInit(): Promise<void> {
+    try {
+      this.provincias.set(await this.auth.obtenerProvincias());
+    } catch {
+      this.provincias.set([]);
+    }
   }
 
   async enviar(): Promise<void> {
@@ -117,9 +151,13 @@ export class RegistroComponent {
       this.store.notificarError('La contraseña debe tener al menos 8 caracteres.');
       return;
     }
+    if (!this.provincia) {
+      this.store.notificarError('Selecciona tu provincia de residencia fiscal.');
+      return;
+    }
     this.enviando.set(true);
     try {
-      await this.store.registro(this.nombre.trim(), correo, this.clave);
+      await this.store.registro(this.nombre.trim(), correo, this.clave, this.provincia);
     } finally {
       this.enviando.set(false);
     }

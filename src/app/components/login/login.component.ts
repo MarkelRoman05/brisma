@@ -21,7 +21,8 @@ import { IconComponent } from '../icon/icon.component';
           <div class="auth-card-header">
             <h2 class="auth-title">Iniciar sesión</h2>
             <p class="auth-sub">
-              Accede a tu área privada de Capitalia para gestionar tu patrimonio y analizar tus inversiones.
+              Accede a tu área privada de Capitalia para gestionar tu patrimonio y analizar tus
+              inversiones.
             </p>
           </div>
 

@@ -105,7 +105,6 @@ type TipoMov = 'compra' | 'venta' | 'dividendo' | 'comision' | 'traspaso';
                       <label for="mv-prod">{{ tipoMov() === 'traspaso' ? 'Producto origen' : 'Producto de inversión' }}</label>
                       <select
                         id="mv-prod"
-                        autofocus
                         class="input-select"
                         [ngModel]="productoId()"
                         (ngModelChange)="seleccionarProducto($event)"

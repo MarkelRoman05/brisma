@@ -1,0 +1,392 @@
+/* ==========================================================================
+   BILLING, PRO GATE, PLANES Y REGÍMENES FISCALES
+   ========================================================================== */
+
+.plan-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.2rem 0.56rem;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--txt-2);
+  white-space: nowrap;
+}
+
+.plan-badge--pro,
+.plan-badge--fundador {
+  background: color-mix(in srgb, var(--gold) 15%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--gold) 45%, var(--border));
+  color: var(--gold);
+}
+
+.plan-badge--trial {
+  background: color-mix(in srgb, var(--primary) 13%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
+  color: var(--primary);
+}
+
+.plan-badge--free {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.plan-badge--alerta {
+  background: var(--neg-bg);
+  border-color: color-mix(in srgb, var(--neg) 40%, var(--border));
+  color: var(--neg);
+}
+
+.regimen-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.regimen-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--txt);
+}
+
+.regimen-badge--foral {
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+  color: var(--primary);
+}
+
+.regimen-badge--extranjero {
+  background: color-mix(in srgb, var(--gold) 12%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--gold) 35%, var(--border));
+  color: var(--gold);
+}
+
+.banner-trial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.7rem 1rem;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--gold) 11%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--gold) 38%, var(--border));
+  color: var(--txt);
+  font-size: 0.86rem;
+}
+
+.banner-trial--alerta {
+  background: var(--neg-bg);
+  border-color: color-mix(in srgb, var(--neg) 40%, var(--border));
+}
+
+.banner-trial-txt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ---------- Pro Gate ---------- */
+
+.pro-gate {
+  position: relative;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-inset);
+  overflow: hidden;
+  min-height: 185px;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem 1.25rem;
+}
+
+.pro-gate--compact {
+  min-height: 130px;
+  padding: 1.1rem 1rem;
+}
+
+.pro-gate-preview {
+  position: absolute;
+  inset: 0;
+  filter: blur(5px);
+  opacity: 0.36;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+}
+
+.pro-gate-overlay {
+  position: relative;
+  z-index: 1;
+  max-width: 540px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 1.25rem 1.45rem;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: none;
+}
+
+.pro-gate-titulo {
+  margin: 0.15rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--txt);
+}
+
+.pro-gate-teaser {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.pro-gate-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--txt-2);
+  line-height: 1.48;
+}
+
+.pro-gate-cta {
+  margin-top: 0.35rem;
+  text-decoration: none;
+}
+
+/* ---------- Página /planes ---------- */
+
+.planes-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.planes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.45rem;
+  border-radius: var(--r-lg);
+  background: var(--p-surface, var(--surface));
+  border: 1px solid var(--p-border, var(--border));
+  box-shadow: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.plan-card:hover {
+  border-color: var(--p-border-strong, var(--border-strong));
+}
+
+.plan-card--destacado {
+  background: var(--p-surface-2, var(--surface-2));
+  border-color: var(--p-border-strong, var(--accent));
+  box-shadow: none;
+}
+
+.plan-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.plan-card-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: var(--txt);
+}
+
+.plan-card-price-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.plan-card-price {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--txt);
+}
+
+.plan-card-period {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.plan-card-eq {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.plan-card-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--txt-2);
+  line-height: 1.48;
+}
+
+.plan-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  flex: 1;
+}
+
+.plan-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+  color: var(--txt-2);
+  line-height: 1.4;
+}
+
+.plan-features cap-icon {
+  color: var(--pos);
+  margin-top: 0.12rem;
+}
+
+.poc-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-2);
+}
+
+.poc-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.perfil-section {
+  margin-top: 0.65rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.perfil-section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--txt);
+}
+
+.perfil-plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.perfil-perdidas-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.toast-action {
+  margin-left: 0.65rem;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.usage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--txt-2);
+}
+
+.usage-pill--limit {
+  background: var(--neg-bg);
+  border-color: color-mix(in srgb, var(--neg) 40%, var(--border));
+  color: var(--neg);
+}
+
+.auth-microcopy {
+  margin: 0.2rem 0 0;
+  font-size: 0.77rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+@media (max-width: 960px) {
+  .planes-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .pro-gate-overlay {
+    padding: 1rem;
+  }
+
+  .perfil-perdidas-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .planes-hero {
+    flex-direction: column;
+  }
+}

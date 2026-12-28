@@ -2,18 +2,33 @@ import { Injectable } from '@angular/core';
 import { ProductoCalculado } from '../models/portfolio.model';
 
 export const PALETA_SLOTS: Record<number, [string, string]> = {
-  1: ['#0f766e', '#2dd4bf'], // esmeralda / teal
-  2: ['#c2410c', '#fb923c'], // ámbar cobrizo
-  3: ['#1d4ed8', '#60a5fa'], // azul cobalto
-  4: ['#a16207', '#facc15'], // oro
-  5: ['#be185d', '#f472b6'], // magenta
-  6: ['#15803d', '#4ade80'], // verde bosque
-  7: ['#6d28d9', '#a78bfa'], // violeta
-  8: ['#b91c1c', '#f87171'], // carmesí
-  9: ['#0e7490', '#22d3ee'], // cian
-  10: ['#78350f', '#d97706'], // bronce
-  11: ['#475569', '#94a3b8'], // pizarra
-  12: ['#4d7c0f', '#a3e635'], // lima
+  1: ['#2459B8', '#5E9BFF'], // ultramar técnico
+  2: ['#0F7A8A', '#3AC5D6'], // turquesa glacial
+  3: ['#B8521A', '#EE8A4E'], // cobre vivo
+  4: ['#6D3EC9', '#B088FA'], // amatista mineral
+  5: ['#167B54', '#48C796'], // esmeralda institucional
+  6: ['#8F6818', '#D9B25F'], // oro soberano
+  7: ['#465E78', '#96ABC4'], // acero bruñido
+  8: ['#A64234', '#DA7B6B'], // siena arquitectónica
+  9: ['#9A6412', '#E09F3E'], // ocre bronce
+  10: ['#B52B40', '#E6687A'], // granate contenido
+  11: ['#1F7A6B', '#73C7B8'], // jade salvia
+  12: ['#5E5A53', '#ABA69E'], // piedra cálida
+};
+
+export const PALETA_NOMBRES: Record<number, string> = {
+  1: 'Ultramar',
+  2: 'Turquesa',
+  3: 'Cobre',
+  4: 'Amatista',
+  5: 'Esmeralda',
+  6: 'Oro soberano',
+  7: 'Acero',
+  8: 'Siena',
+  9: 'Bronce',
+  10: 'Granate',
+  11: 'Jade salvia',
+  12: 'Piedra',
 };
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -235,8 +250,8 @@ export class FormatService {
 
   tonosProducto(baseHex: string, oscuro: boolean): [string, string, string] {
     return oscuro
-      ? [this.mezclaHex(baseHex, '#0f172a', 0.52), baseHex, this.mezclaHex(baseHex, '#ffffff', 0.42)]
-      : [this.mezclaHex(baseHex, '#f8fafc', 0.56), baseHex, this.mezclaHex(baseHex, '#0f172a', 0.32)];
+      ? [this.mezclaHex(baseHex, '#161617', 0.52), baseHex, this.mezclaHex(baseHex, '#f2f1ec', 0.42)]
+      : [this.mezclaHex(baseHex, '#f1f0eb', 0.56), baseHex, this.mezclaHex(baseHex, '#161617', 0.32)];
   }
 
   private hex2rgb(h: string): [number, number, number] {

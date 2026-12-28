@@ -40,7 +40,7 @@ except ImportError:
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import almacen
+from . import almacen, fiscalidad_regimenes
 
 RE_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_CLAVE = 8
@@ -305,6 +305,34 @@ def _crea_tablas():
                 usado         TIMESTAMPTZ,
                 creado        TIMESTAMPTZ NOT NULL DEFAULT now()
             );
+
+            ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS provincia       TEXT  NOT NULL DEFAULT '';
+            ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS regimen_fiscal  TEXT  NOT NULL DEFAULT 'comun';
+            ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS perfil_fiscal   JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+            CREATE TABLE IF NOT EXISTS suscripciones (
+                usuario_id              INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+                plan                    TEXT        NOT NULL DEFAULT 'free',
+                estado                  TEXT        NOT NULL DEFAULT 'trialing',
+                proveedor               TEXT        NOT NULL DEFAULT 'poc',
+                cliente_externo_id      TEXT,
+                suscripcion_externa_id  TEXT,
+                precio_id               TEXT,
+                trial_fin               TIMESTAMPTZ,
+                periodo_inicio          TIMESTAMPTZ,
+                periodo_fin             TIMESTAMPTZ,
+                cancelar_al_final       BOOLEAN     NOT NULL DEFAULT FALSE,
+                actualizado             TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+
+            CREATE TABLE IF NOT EXISTS eventos_pago (
+                evento_id               TEXT PRIMARY KEY,
+                proveedor               TEXT        NOT NULL,
+                tipo                    TEXT        NOT NULL,
+                usuario_id              INTEGER     REFERENCES usuarios(id) ON DELETE SET NULL,
+                payload                 JSONB       NOT NULL DEFAULT '{}'::jsonb,
+                procesado_en            TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
         """)
         _seed_entidades(cur)
         con.commit()
@@ -330,20 +358,180 @@ def inicia():
 
 # ---------------------------------------------------------------- usuarios
 
-def _publico(fila):
+_SQL_SELECT_USUARIO_CON_SUB = """
+    SELECT
+        u.id, u.email, u.nombre, u.creado,
+        u.provincia, u.regimen_fiscal, u.perfil_fiscal,
+        s.usuario_id AS sub_usuario_id,
+        s.plan AS sub_plan,
+        s.estado AS sub_estado,
+        s.proveedor AS sub_proveedor,
+        s.cliente_externo_id AS sub_cliente_externo_id,
+        s.suscripcion_externa_id AS sub_suscripcion_externa_id,
+        s.precio_id AS sub_precio_id,
+        s.trial_fin AS sub_trial_fin,
+        s.periodo_inicio AS sub_periodo_inicio,
+        s.periodo_fin AS sub_periodo_fin,
+        s.cancelar_al_final AS sub_cancelar_al_final,
+        s.actualizado AS sub_actualizado
+    FROM usuarios u
+    LEFT JOIN suscripciones s ON s.usuario_id = u.id
+"""
+
+
+def _iso_utc(valor):
+    if valor is None:
+        return None
+    if hasattr(valor, "isoformat"):
+        if getattr(valor, "tzinfo", None) is None:
+            valor = valor.replace(tzinfo=dt.timezone.utc)
+        return valor.astimezone(dt.timezone.utc).isoformat()
+    return str(valor)
+
+
+def _extraer_sub_de_fila(fila):
+    if not fila or fila.get("sub_usuario_id") is None:
+        return None
+    return {
+        "usuario_id": fila["sub_usuario_id"],
+        "plan": fila.get("sub_plan") or "free",
+        "estado": fila.get("sub_estado") or "expired",
+        "proveedor": fila.get("sub_proveedor") or "poc",
+        "cliente_externo_id": fila.get("sub_cliente_externo_id"),
+        "suscripcion_externa_id": fila.get("sub_suscripcion_externa_id"),
+        "precio_id": fila.get("sub_precio_id"),
+        "trial_fin": fila.get("sub_trial_fin"),
+        "periodo_inicio": fila.get("sub_periodo_inicio"),
+        "periodo_fin": fila.get("sub_periodo_fin"),
+        "cancelar_al_final": bool(fila.get("sub_cancelar_al_final", False)),
+        "actualizado": fila.get("sub_actualizado"),
+    }
+
+
+def _evaluar_sub(sub):
+    try:
+        from . import planes
+        return planes.evaluar_suscripcion(sub, db_activo=activo())
+    except ImportError:
+        import math
+        ahora = dt.datetime.now(dt.timezone.utc)
+        if not sub:
+            return {
+                "plan": "free",
+                "estado": "expired",
+                "proveedor": "poc",
+                "esPro": False,
+                "enTrial": False,
+                "diasTrialRestantes": 0,
+                "esFundador": False,
+                "trialFin": None,
+                "periodoInicio": None,
+                "periodoFin": None,
+                "cancelarAlFinal": False,
+                "actualizado": None,
+                "limites": None,
+                "modoBilling": os.environ.get("CAPITALIA_BILLING_MODE") or "poc",
+            }
+        plan = sub.get("plan") or "free"
+        estado = sub.get("estado") or "expired"
+        trial_fin = sub.get("trial_fin")
+        if hasattr(trial_fin, "tzinfo") and trial_fin.tzinfo is None:
+            trial_fin = trial_fin.replace(tzinfo=dt.timezone.utc)
+        en_trial = False
+        dias_rest = 0
+        if estado == "trialing":
+            if trial_fin and trial_fin > ahora:
+                en_trial = True
+                dias_rest = max(1, math.ceil((trial_fin - ahora).total_seconds() / 86400.0))
+                es_pro = True
+            else:
+                estado = "expired"
+                es_pro = False
+        elif estado == "active":
+            es_pro = True
+        elif estado == "past_due":
+            act = sub.get("actualizado")
+            if hasattr(act, "tzinfo") and act.tzinfo is None:
+                act = act.replace(tzinfo=dt.timezone.utc)
+            es_pro = bool(act and (act + dt.timedelta(days=7)) > ahora)
+        else:
+            es_pro = False
+        return {
+            "plan": plan,
+            "estado": estado,
+            "proveedor": sub.get("proveedor") or "poc",
+            "esPro": es_pro,
+            "enTrial": en_trial,
+            "diasTrialRestantes": dias_rest,
+            "esFundador": bool(plan == "founding" and es_pro),
+            "trialFin": _iso_utc(sub.get("trial_fin")),
+            "periodoInicio": _iso_utc(sub.get("periodo_inicio")),
+            "periodoFin": _iso_utc(sub.get("periodo_fin")),
+            "cancelarAlFinal": bool(sub.get("cancelar_al_final", False)),
+            "actualizado": _iso_utc(sub.get("actualizado")),
+            "limites": None,
+            "modoBilling": os.environ.get("CAPITALIA_BILLING_MODE") or "poc",
+        }
+
+
+def _publico(fila, sub=None):
     if not fila:
         return None
     creado = fila.get("creado")
+    provincia = fila.get("provincia") or ""
+    regimen = fila.get("regimen_fiscal") or fiscalidad_regimenes.resolver_regimen(provincia)
+    perfil = fiscalidad_regimenes.sanitizar_perfil_fiscal(fila.get("perfil_fiscal"))
+    sub_obj = sub if sub is not None else _extraer_sub_de_fila(fila)
+    if isinstance(sub_obj, dict) and "esPro" in sub_obj:
+        sub_eval = sub_obj
+    else:
+        sub_eval = _evaluar_sub(sub_obj)
     return {
         "id": fila["id"],
         "email": fila["email"],
         "nombre": fila.get("nombre") or "",
         "creado": creado.isoformat() if hasattr(creado, "isoformat") else creado,
+        "provincia": provincia,
+        "regimenFiscal": regimen,
+        "regimenNombre": fiscalidad_regimenes.nombre_regimen(regimen),
+        "perfilFiscal": perfil,
+        "suscripcion": sub_eval,
     }
 
 
-def crear_usuario(email, nombre, password):
-    """Registra una cuenta nueva en PostgreSQL e inicializa su cartera vacía."""
+def _asegurar_fila_suscripcion(cur, uid):
+    """Devuelve la fila de suscripciones del usuario, creándola como free/expired si es legacy."""
+    cur.execute(
+        "SELECT usuario_id, plan, estado, proveedor, cliente_externo_id, suscripcion_externa_id, "
+        "precio_id, trial_fin, periodo_inicio, periodo_fin, cancelar_al_final, actualizado "
+        "FROM suscripciones WHERE usuario_id = %s",
+        (uid,),
+    )
+    fila = cur.fetchone()
+    if fila:
+        return fila
+    cur.execute(
+        "INSERT INTO suscripciones (usuario_id, plan, estado, proveedor) "
+        "VALUES (%s, 'free', 'expired', 'poc') "
+        "ON CONFLICT (usuario_id) DO NOTHING "
+        "RETURNING usuario_id, plan, estado, proveedor, cliente_externo_id, suscripcion_externa_id, "
+        "precio_id, trial_fin, periodo_inicio, periodo_fin, cancelar_al_final, actualizado",
+        (uid,),
+    )
+    creada = cur.fetchone()
+    if creada:
+        return creada
+    cur.execute(
+        "SELECT usuario_id, plan, estado, proveedor, cliente_externo_id, suscripcion_externa_id, "
+        "precio_id, trial_fin, periodo_inicio, periodo_fin, cancelar_al_final, actualizado "
+        "FROM suscripciones WHERE usuario_id = %s",
+        (uid,),
+    )
+    return cur.fetchone()
+
+
+def crear_usuario(email, nombre, password, provincia="", plan_inicial=None, estado_inicial=None, dias_trial=14):
+    """Registra una cuenta nueva en PostgreSQL e inicializa su cartera y suscripción."""
     email = (email or "").strip().lower()
     nombre = (nombre or "").strip()[:MAX_NOMBRE]
     password = password or ""
@@ -355,17 +543,55 @@ def crear_usuario(email, nombre, password):
         errores.append(f"La contraseña debe tener al menos {MIN_CLAVE} caracteres.")
     if len(password) > MAX_CLAVE:
         errores.append(f"La contraseña no puede superar los {MAX_CLAVE} caracteres.")
+    try:
+        provincia_norm = fiscalidad_regimenes.validar_provincia(provincia, permitir_vacio=True)
+    except ValueError as e:
+        provincia_norm = ""
+        errores.append(str(e))
     if errores:
         raise ErrorUsuario(errores)
+
+    regimen = fiscalidad_regimenes.resolver_regimen(provincia_norm)
+    ahora = dt.datetime.now(dt.timezone.utc)
+    if plan_inicial is None and estado_inicial is None:
+        sub_plan = "free"
+        sub_estado = "trialing"
+        trial_fin = ahora + dt.timedelta(days=int(dias_trial))
+        periodo_inicio = ahora
+        periodo_fin = trial_fin
+    else:
+        sub_plan = plan_inicial or "free"
+        sub_estado = estado_inicial or ("active" if sub_plan != "free" else "expired")
+        if sub_estado == "trialing":
+            trial_fin = ahora + dt.timedelta(days=int(dias_trial))
+            periodo_inicio = ahora
+            periodo_fin = trial_fin
+        elif sub_estado == "active":
+            trial_fin = None
+            periodo_inicio = ahora
+            periodo_fin = ahora + dt.timedelta(days=365 if sub_plan in ("founding", "pro_anual") else 30)
+        else:
+            trial_fin = None
+            periodo_inicio = None
+            periodo_fin = None
 
     try:
         with _conectar() as con, con.cursor() as cur:
             cur.execute(
-                "INSERT INTO usuarios (email, nombre, password_hash) "
-                "VALUES (%s, %s, %s) RETURNING id, email, nombre, creado",
-                (email, nombre, generate_password_hash(password)),
+                "INSERT INTO usuarios (email, nombre, password_hash, provincia, regimen_fiscal, perfil_fiscal) "
+                "VALUES (%s, %s, %s, %s, %s, %s) "
+                "RETURNING id, email, nombre, creado, provincia, regimen_fiscal, perfil_fiscal",
+                (email, nombre, generate_password_hash(password), provincia_norm, regimen, Jsonb({})),
             )
             fila = cur.fetchone()
+            cur.execute(
+                "INSERT INTO suscripciones (usuario_id, plan, estado, proveedor, trial_fin, periodo_inicio, periodo_fin) "
+                "VALUES (%s, %s, %s, 'poc', %s, %s, %s) "
+                "RETURNING usuario_id, plan, estado, proveedor, cliente_externo_id, suscripcion_externa_id, "
+                "precio_id, trial_fin, periodo_inicio, periodo_fin, cancelar_al_final, actualizado",
+                (fila["id"], sub_plan, sub_estado, trial_fin, periodo_inicio, periodo_fin),
+            )
+            sub_fila = cur.fetchone()
             cfg_vacia = json.loads(json.dumps(almacen.CARTERA_VACIA))
             if nombre:
                 cfg_vacia["titular"] = f"Patrimonio de {nombre}"
@@ -374,7 +600,7 @@ def crear_usuario(email, nombre, password):
                 (fila["id"], Jsonb(cfg_vacia), Jsonb({})),
             )
             con.commit()
-            return _publico(fila)
+            return _publico(fila, sub_fila)
     except ErrorUsuario:
         raise
     except Exception as e:
@@ -391,33 +617,168 @@ def autenticar(email, password):
         return None
     with _conectar() as con, con.cursor() as cur:
         cur.execute(
-            "SELECT id, email, nombre, password_hash, creado FROM usuarios WHERE email = %s",
+            "SELECT u.id, u.email, u.nombre, u.password_hash, u.creado, "
+            "u.provincia, u.regimen_fiscal, u.perfil_fiscal, "
+            "s.usuario_id AS sub_usuario_id, s.plan AS sub_plan, s.estado AS sub_estado, "
+            "s.proveedor AS sub_proveedor, s.cliente_externo_id AS sub_cliente_externo_id, "
+            "s.suscripcion_externa_id AS sub_suscripcion_externa_id, s.precio_id AS sub_precio_id, "
+            "s.trial_fin AS sub_trial_fin, s.periodo_inicio AS sub_periodo_inicio, "
+            "s.periodo_fin AS sub_periodo_fin, s.cancelar_al_final AS sub_cancelar_al_final, "
+            "s.actualizado AS sub_actualizado "
+            "FROM usuarios u LEFT JOIN suscripciones s ON s.usuario_id = u.id "
+            "WHERE u.email = %s",
             (email,),
         )
         fila = cur.fetchone()
         if not fila or not check_password_hash(fila["password_hash"], password):
             return None
         cur.execute("UPDATE usuarios SET ultimo_acceso = now() WHERE id = %s", (fila["id"],))
+        sub = _extraer_sub_de_fila(fila)
+        if sub is None:
+            sub = _asegurar_fila_suscripcion(cur, fila["id"])
         con.commit()
-    return _publico(fila)
+    return _publico(fila, sub)
 
 
 def por_id(uid):
     if not uid:
         return None
+    usuario, _ = obtener_contexto_usuario(uid)
+    return usuario
+
+
+def obtener_contexto_usuario(uid):
+    """Devuelve `(usuario_publico, suscripcion_evaluada)` en una sola consulta LEFT JOIN."""
+    if not uid:
+        return None, _evaluar_sub(None)
     with _conectar() as con, con.cursor() as cur:
-        cur.execute("SELECT id, email, nombre, creado FROM usuarios WHERE id = %s", (uid,))
-        return _publico(cur.fetchone())
+        cur.execute(f"{_SQL_SELECT_USUARIO_CON_SUB} WHERE u.id = %s", (uid,))
+        fila = cur.fetchone()
+        if not fila:
+            return None, _evaluar_sub(None)
+        sub = _extraer_sub_de_fila(fila)
+        if sub is None:
+            sub = _asegurar_fila_suscripcion(cur, uid)
+            con.commit()
+        sub_eval = _evaluar_sub(sub)
+        if sub and sub.get("estado") == "trialing" and sub_eval.get("estado") == "expired":
+            cur.execute(
+                "UPDATE suscripciones SET estado = 'expired', actualizado = now() WHERE usuario_id = %s",
+                (uid,),
+            )
+            con.commit()
+        usuario = _publico(fila, sub_eval)
+        return usuario, sub_eval
 
 
-def actualizar_usuario(uid, nombre=None, email=None, password_actual=None, password_nueva=None):
-    """Actualiza nombre, correo y/o contraseña. Cambiar correo o clave exige la contraseña actual."""
+def obtener_suscripcion(uid):
+    """Obtiene y evalúa la suscripción del usuario, sincronizando trials expirados."""
+    if not uid:
+        return _evaluar_sub(None)
+    with _conectar() as con, con.cursor() as cur:
+        sub = _asegurar_fila_suscripcion(cur, uid)
+        sub_eval = _evaluar_sub(sub)
+        if sub and sub.get("estado") == "trialing" and sub_eval.get("estado") == "expired":
+            cur.execute(
+                "UPDATE suscripciones SET estado = 'expired', actualizado = now() WHERE usuario_id = %s",
+                (uid,),
+            )
+        con.commit()
+        return sub_eval
+
+
+def actualizar_suscripcion(
+    uid,
+    plan,
+    estado,
+    proveedor="poc",
+    trial_fin=None,
+    periodo_inicio=None,
+    periodo_fin=None,
+    cancelar_al_final=False,
+    cliente_externo_id=None,
+    suscripcion_externa_id=None,
+    precio_id=None,
+):
+    """Inserta o actualiza la suscripción del usuario y devuelve su evaluación."""
+    if not uid:
+        raise ErrorUsuario(["Usuario no válido."])
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO suscripciones (
+                usuario_id, plan, estado, proveedor, cliente_externo_id,
+                suscripcion_externa_id, precio_id, trial_fin, periodo_inicio,
+                periodo_fin, cancelar_al_final, actualizado
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now())
+            ON CONFLICT (usuario_id) DO UPDATE SET
+                plan = EXCLUDED.plan,
+                estado = EXCLUDED.estado,
+                proveedor = EXCLUDED.proveedor,
+                cliente_externo_id = COALESCE(EXCLUDED.cliente_externo_id, suscripciones.cliente_externo_id),
+                suscripcion_externa_id = COALESCE(EXCLUDED.suscripcion_externa_id, suscripciones.suscripcion_externa_id),
+                precio_id = EXCLUDED.precio_id,
+                trial_fin = EXCLUDED.trial_fin,
+                periodo_inicio = EXCLUDED.periodo_inicio,
+                periodo_fin = EXCLUDED.periodo_fin,
+                cancelar_al_final = EXCLUDED.cancelar_al_final,
+                actualizado = now()
+            RETURNING usuario_id, plan, estado, proveedor, cliente_externo_id, suscripcion_externa_id,
+                      precio_id, trial_fin, periodo_inicio, periodo_fin, cancelar_al_final, actualizado
+            """,
+            (
+                uid,
+                plan,
+                estado,
+                proveedor,
+                cliente_externo_id,
+                suscripcion_externa_id,
+                precio_id,
+                trial_fin,
+                periodo_inicio,
+                periodo_fin,
+                bool(cancelar_al_final),
+            ),
+        )
+        sub_fila = cur.fetchone()
+        con.commit()
+        return _evaluar_sub(sub_fila)
+
+
+def registrar_evento_pago(evento_id, proveedor, tipo, usuario_id=None, payload=None):
+    """Registra un evento de pago de forma idempotente. Devuelve True si es nuevo."""
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO eventos_pago (evento_id, proveedor, tipo, usuario_id, payload)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (evento_id) DO NOTHING
+            RETURNING evento_id
+            """,
+            (str(evento_id), str(proveedor), str(tipo), usuario_id, Jsonb(payload or {})),
+        )
+        insertado = cur.fetchone() is not None
+        con.commit()
+        return insertado
+
+
+def actualizar_usuario(
+    uid,
+    nombre=None,
+    email=None,
+    password_actual=None,
+    password_nueva=None,
+    provincia=None,
+    perfil_fiscal=None,
+):
+    """Actualiza perfil y configuración fiscal. Cambiar correo o clave exige la contraseña actual."""
     if not uid:
         raise ErrorUsuario(["Tu sesión ha caducado. Inicia sesión de nuevo."])
 
     with _conectar() as con, con.cursor() as cur:
         cur.execute(
-            "SELECT id, email, nombre, password_hash, creado FROM usuarios WHERE id = %s",
+            "SELECT id, email, nombre, password_hash, creado, provincia, regimen_fiscal, perfil_fiscal "
+            "FROM usuarios WHERE id = %s",
             (uid,),
         )
         fila = cur.fetchone()
@@ -447,23 +808,42 @@ def actualizar_usuario(uid, nombre=None, email=None, password_actual=None, passw
         if nombre is not None:
             nuevo_nombre = (nombre or "").strip()[:MAX_NOMBRE]
 
+        nueva_provincia = fila.get("provincia") or ""
+        nuevo_regimen = fila.get("regimen_fiscal") or fiscalidad_regimenes.resolver_regimen(nueva_provincia)
+        if provincia is not None:
+            try:
+                nueva_provincia = fiscalidad_regimenes.validar_provincia(provincia, permitir_vacio=True)
+                nuevo_regimen = fiscalidad_regimenes.resolver_regimen(nueva_provincia)
+            except ValueError as e:
+                errores.append(str(e))
+
+        nuevo_perfil_fiscal = fiscalidad_regimenes.sanitizar_perfil_fiscal(fila.get("perfil_fiscal"))
+        if perfil_fiscal is not None:
+            nuevo_perfil_fiscal = fiscalidad_regimenes.sanitizar_perfil_fiscal(perfil_fiscal)
+
         if errores:
             raise ErrorUsuario(errores)
 
         try:
             cur.execute(
-                "UPDATE usuarios SET email = %s, nombre = %s, password_hash = %s "
-                "WHERE id = %s RETURNING id, email, nombre, creado",
+                "UPDATE usuarios SET email = %s, nombre = %s, password_hash = %s, "
+                "provincia = %s, regimen_fiscal = %s, perfil_fiscal = %s "
+                "WHERE id = %s "
+                "RETURNING id, email, nombre, creado, provincia, regimen_fiscal, perfil_fiscal",
                 (
                     nuevo_email,
                     nuevo_nombre,
                     generate_password_hash(nueva_clave) if nueva_clave else fila["password_hash"],
+                    nueva_provincia,
+                    nuevo_regimen,
+                    Jsonb(nuevo_perfil_fiscal),
                     uid,
                 ),
             )
             actualizado = cur.fetchone()
+            sub = _asegurar_fila_suscripcion(cur, uid)
             con.commit()
-            return _publico(actualizado)
+            return _publico(actualizado, sub)
         except Exception as e:
             if "duplicate key" in str(e).lower() or "usuarios_email_key" in str(e):
                 raise ErrorUsuario(["Ya existe una cuenta registrada con ese correo electrónico."])

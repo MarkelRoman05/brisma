@@ -63,7 +63,7 @@ export function renderBarrasApiladasChart(
     return;
   }
 
-  const totales = cats.map((_, i) => series.reduce((a, s) => a + (s.valores[i] || 0), 0));
+  const totales = cats.map((_, i) => series.reduce((a, s) => a + Math.max(0, s.valores[i] || 0), 0));
   const esc = escalaBonita(Math.max(...totales), 0);
   const paso = iw / n;
   const ancho = Math.max(4, Math.min(paso - 6, 44));

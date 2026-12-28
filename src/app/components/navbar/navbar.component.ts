@@ -93,9 +93,19 @@ export interface NavItem {
               store.modoPrivado() ? 'Desactivar modo discreto' : 'Activar modo discreto'
             "
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               @if (store.modoPrivado()) {
-                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                <path
+                  d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
+                />
                 <line x1="1" y1="1" x2="23" y2="23" />
               } @else {
                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
@@ -103,36 +113,6 @@ export interface NavItem {
               }
             </svg>
             <span class="topbar-label">{{ store.modoPrivado() ? 'Discreto' : 'Visible' }}</span>
-          </button>
-
-          <button
-            type="button"
-            class="btn-secundario btn-sm topbar-btn"
-            [disabled]="store.actualizandoPrecios()"
-            (click)="store.actualizarPrecios()"
-            [capTooltip]="
-              store.actualizandoPrecios()
-                ? 'Actualizando cotizaciones de mercado…'
-                : 'Actualizar datos'
-            "
-            capTooltipPlacement="bottom"
-            [attr.aria-label]="
-              store.actualizandoPrecios() ? 'Sincronizando precios' : 'Actualizar precios'
-            "
-          >
-            <svg
-              [class.girando]="store.actualizandoPrecios()"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.95"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <path d="M21 3v6h-6" />
-            </svg>
           </button>
 
           @if (store.usuario(); as u) {
@@ -146,37 +126,92 @@ export interface NavItem {
                 capTooltip="Cuenta, tema y ajustes"
                 capTooltipPlacement="bottom"
               >
-                <span class="user-avatar" aria-hidden="true">{{
-                  (u.nombre || u.email)[0].toUpperCase()
-                }}</span>
+                <span class="user-avatar" aria-hidden="true"
+                  ><svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.85"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    width="14"
+                    height="14"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg
+                ></span>
                 <span class="user-menu-name">{{ u.nombre || u.email }}</span>
+                <span
+                  class="plan-badge"
+                  [class.plan-badge--fundador]="store.esFundador()"
+                  [class.plan-badge--pro]="store.esPro() && !store.enTrial() && !store.esFundador()"
+                  [class.plan-badge--trial]="store.enTrial()"
+                  [class.plan-badge--free]="!store.esPro()"
+                >
+                  {{ etiquetaPlanBadge() }}
+                </span>
                 <cap-icon class="user-menu-caret" name="chevron-down" [size]="13" />
               </button>
 
               @if (menuAbierto()) {
                 <div class="user-menu-panel" role="menu">
                   <div class="user-menu-head">
-                    <span class="user-avatar" aria-hidden="true">{{
-                      (u.nombre || u.email)[0].toUpperCase()
-                    }}</span>
+                    <span class="user-avatar" aria-hidden="true"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.85"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        width="14"
+                        height="14"
+                        aria-hidden="true"
+                      >
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg
+                    ></span>
                     <span class="user-menu-head-txt">
-                      <strong>{{ u.nombre || 'Sin nombre' }}</strong>
+                      <strong class="user-menu-head-name">
+                        {{ u.nombre || 'Sin nombre' }}
+                        <span
+                          class="plan-badge"
+                          [class.plan-badge--fundador]="store.esFundador()"
+                          [class.plan-badge--pro]="
+                            store.esPro() && !store.enTrial() && !store.esFundador()
+                          "
+                          [class.plan-badge--trial]="store.enTrial()"
+                          [class.plan-badge--free]="!store.esPro()"
+                          >{{ etiquetaPlanBadge() }}</span
+                        >
+                      </strong>
                       <small>{{ u.email }}</small>
                     </span>
                   </div>
 
-                  <button
-                    type="button"
+                  <a
+                    routerLink="/ajustes"
                     class="user-menu-item"
                     role="menuitem"
-                    (click)="abrirPerfil()"
+                    (click)="cerrarMenu()"
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M12 20h9" />
-                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.85"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="3" />
+                      <path
+                        d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
+                      />
                     </svg>
-                    Modificar perfil
-                  </button>
+                    Ajustes de cuenta
+                  </a>
 
                   <button
                     type="button"
@@ -184,9 +219,19 @@ export interface NavItem {
                     role="menuitem"
                     (click)="store.alternarPrivado()"
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.85"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
                       @if (store.modoPrivado()) {
-                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                        <path
+                          d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
+                        />
                         <line x1="1" y1="1" x2="23" y2="23" />
                       } @else {
                         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
@@ -203,10 +248,20 @@ export interface NavItem {
                     role="menuitem"
                     (click)="store.alternarTema()"
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.85"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
                       @if (store.tema() === 'oscuro') {
                         <circle cx="12" cy="12" r="4.5" />
-                        <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19" />
+                        <path
+                          d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"
+                        />
                       } @else {
                         <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" />
                       }
@@ -221,7 +276,15 @@ export interface NavItem {
                     role="menuitem"
                     (click)="abrirAyuda()"
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.85"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
                       <circle cx="12" cy="12" r="9" />
                       <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01" />
                     </svg>
@@ -236,7 +299,15 @@ export interface NavItem {
                     role="menuitem"
                     (click)="cerrarMenu(); store.logout()"
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.85"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
                       <path d="M10 17l5-5-5-5M15 12H3M21 4v16a2 2 0 0 1-2 2H5" />
                     </svg>
                     Cerrar sesión
@@ -280,5 +351,14 @@ export class NavbarComponent {
   abrirAyuda(): void {
     this.cerrarMenu();
     this.store.modalAyudaAbierto.set(true);
+  }
+
+  etiquetaPlanBadge(): string {
+    const sub = this.store.suscripcion();
+    if (!sub) return 'Gratis';
+    if (sub.enTrial) return `Trial ${sub.diasTrialRestantes}d`;
+    if (sub.esFundador) return 'Fundador';
+    if (sub.esPro) return 'PRO';
+    return 'Gratis';
   }
 }

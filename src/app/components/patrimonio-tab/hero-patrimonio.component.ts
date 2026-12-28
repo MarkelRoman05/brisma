@@ -84,8 +84,8 @@ import { MetricasCalculadas } from '../../models/portfolio.model';
             class="actualizacion-meta"
             [capTooltip]="
               store.actualizandoPrecios()
-                ? 'Sincronizando cotizaciones de mercado…'
-                : 'Fecha y hora de la última actualización'
+                ? 'Sincronizando cotizaciones de mercado automáticamente…'
+                : 'Actualización automática activa de todos tus productos cotizados'
             "
           >
             <span
@@ -94,14 +94,14 @@ import { MetricasCalculadas } from '../../models/portfolio.model';
               [class.en-vivo]="!store.actualizandoPrecios() && store.hayActivosEnVivo()"
             ></span>
             @if (store.actualizandoPrecios()) {
-              <span>Actualizando datos…</span>
+              <span>Sincronizando mercado…</span>
             } @else if (store.ultimaActualizacion()) {
               <span>
                 Actualizado:
                 <strong class="mono">{{ fmt.fechaHora(store.ultimaActualizacion()) }}</strong>
               </span>
             } @else {
-              <span>Sin actualizar</span>
+              <span>Actualización automática</span>
             }
           </div>
 
@@ -128,7 +128,9 @@ import { MetricasCalculadas } from '../../models/portfolio.model';
                 @if (faltaObjetivo() > 0) {
                   <span class="valor-privado">Faltan {{ fmt.eur(faltaObjetivo(), 0) }}</span>
                   @if (estimacionObjetivoTexto()) {
-                    <span [capTooltip]="tooltipRangoObjetivo()">· {{ estimacionObjetivoTexto() }}</span>
+                    <span [capTooltip]="tooltipRangoObjetivo()"
+                      >· {{ estimacionObjetivoTexto() }}</span
+                    >
                   }
                 } @else {
                   <span class="pos">¡Objetivo alcanzado!</span>
@@ -138,11 +140,7 @@ import { MetricasCalculadas } from '../../models/portfolio.model';
           } @else {
             <div class="objetivo-box objetivo-vacio">
               <p>Define una meta patrimonial para seguir tu progreso mes a mes.</p>
-              <button
-                type="button"
-                class="btn-secundario btn-sm"
-                (click)="abrirObjetivo.emit()"
-              >
+              <button type="button" class="btn-secundario btn-sm" (click)="abrirObjetivo.emit()">
                 Fijar objetivo
               </button>
             </div>

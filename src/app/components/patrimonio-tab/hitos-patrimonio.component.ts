@@ -32,10 +32,7 @@ export interface HitoPatrimonio {
               <span class="hito-fecha">Logrado el {{ fmt.fechaCorta(h.fecha) }}</span>
             } @else {
               <div class="barra-prog barra-prog-sm">
-                <div
-                  class="barra-prog-fill"
-                  [style.width.%]="porcentajeHito(h.importe)"
-                ></div>
+                <div class="barra-prog-fill" [style.width.%]="porcentajeHito(h.importe)"></div>
               </div>
               <span class="hito-fecha valor-privado">
                 {{ fmt.num(porcentajeHito(h.importe), 0) }}% · faltan

@@ -11,6 +11,7 @@ import { FormsModule } from '@angular/forms';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { FormatService } from '../../services/format.service';
 import { IconComponent } from '../icon/icon.component';
+import { ProGateComponent } from '../shared/pro-gate.component';
 import { InformeImportacion, ProductoCfg } from '../../models/portfolio.model';
 
 interface ArchivoLeido {
@@ -27,7 +28,7 @@ export interface GrupoImportarActivo {
 @Component({
   selector: 'cap-importar-subtab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, IconComponent],
+  imports: [FormsModule, IconComponent, ProGateComponent],
   template: `
     <section class="panel-card bloque-seccion">
       <div class="card-header">
@@ -45,7 +46,10 @@ export interface GrupoImportarActivo {
             [class.on]="modoImportar() === 'myinvestor'"
             (click)="cambiarModoImportar('myinvestor')"
           >
-            MyInvestor (CSV)
+            <span>MyInvestor (CSV)</span>
+            @if (!store.esPro()) {
+              <span class="plan-badge plan-badge--pro" style="margin-left: 0.35rem">Pro</span>
+            }
           </button>
           <button
             type="button"
@@ -67,52 +71,58 @@ export interface GrupoImportarActivo {
       </div>
 
       @if (modoImportar() === 'myinvestor') {
-        <div class="import-box">
-          @if (importarGrupo(); as grp) {
-            <div class="datos-import-banner">
-              <div>
-                <strong>Importando para «{{ grp.nombre }}»</strong>
-                <div class="muted" style="margin-top: 0.2rem">
-                  Sube los extractos «Plusvalías y minusvalías» de MyInvestor; estos
-                  {{ grp.isins.length }} ISINs ya están agrupados en tu cartera y recibirán sus
-                  operaciones automáticamente:
-                  <span class="mono">{{ grp.isins.join(', ') }}</span>
+        <cap-pro-gate
+          feature="importador_myinvestor"
+          titulo="Importador automático de extractos MyInvestor (CSV)"
+          descripcion="Sube tus extractos «Plusvalías y minusvalías» y vincula automáticamente cada operación por ISIN. La plantilla Excel/CSV y el prompt IA siguen siendo gratis."
+          [ocultarPreview]="true"
+          [compacto]="true"
+        >
+          <div class="import-box">
+            @if (importarGrupo(); as grp) {
+              <div class="datos-import-banner">
+                <div>
+                  <strong>Importando para «{{ grp.nombre }}»</strong>
+                  <div class="muted" style="margin-top: 0.2rem">
+                    Sube los extractos «Plusvalías y minusvalías» de MyInvestor; estos
+                    {{ grp.isins.length }} ISINs ya están agrupados en tu cartera y recibirán sus
+                    operaciones automáticamente:
+                    <span class="mono">{{ grp.isins.join(', ') }}</span>
+                  </div>
                 </div>
+                <button type="button" class="btn-link" (click)="importarGrupo.set(null)">
+                  Cerrar aviso
+                </button>
               </div>
-              <button type="button" class="btn-link" (click)="importarGrupo.set(null)">
-                Cerrar aviso
-              </button>
-            </div>
-          }
-          <p>
-            Descarga el extracto «Plusvalías y minusvalías» de cada fondo en CSV o Excel y
-            selecciónalos aquí. Si el nombre del archivo incluye el código ISIN, Capitalia
-            vinculará las operaciones automáticamente al producto correspondiente de tu cartera.
-          </p>
-          <div class="form-grid-2" style="margin-top: 1rem">
-            <div class="campo">
-              <label for="imp-files-my">Archivos de MyInvestor (CSV o Excel)</label>
-              <input
-                id="imp-files-my"
-                type="file"
-                accept=".csv,.txt,.xlsx"
-                multiple
-                (change)="onSeleccionarArchivosImportar($event)"
-              />
-            </div>
-            <div class="campo">
-              <label for="imp-prod-def"
-                >Producto por defecto (solo si el CSV no trae ISIN)</label
-              >
-              <select id="imp-prod-def" class="input-select" [(ngModel)]="impProductoDefecto">
-                <option value="">Detectar automáticamente por ISIN</option>
-                @for (p of productos(); track p.id) {
-                  <option [value]="p.id">{{ p.nombre }}</option>
-                }
-              </select>
+            }
+            <p>
+              Descarga el extracto «Plusvalías y minusvalías» de cada fondo en CSV o Excel y
+              selecciónalos aquí. Si el nombre del archivo incluye el código ISIN, Capitalia
+              vinculará las operaciones automáticamente al producto correspondiente de tu cartera.
+            </p>
+            <div class="form-grid-2" style="margin-top: 1rem">
+              <div class="campo">
+                <label for="imp-files-my">Archivos de MyInvestor (CSV o Excel)</label>
+                <input
+                  id="imp-files-my"
+                  type="file"
+                  accept=".csv,.txt,.xlsx"
+                  multiple
+                  (change)="onSeleccionarArchivosImportar($event)"
+                />
+              </div>
+              <div class="campo">
+                <label for="imp-prod-def">Producto por defecto (solo si el CSV no trae ISIN)</label>
+                <select id="imp-prod-def" class="input-select" [(ngModel)]="impProductoDefecto">
+                  <option value="">Detectar automáticamente por ISIN</option>
+                  @for (p of productos(); track p.id) {
+                    <option [value]="p.id">{{ p.nombre }}</option>
+                  }
+                </select>
+              </div>
             </div>
           </div>
-        </div>
+        </cap-pro-gate>
       }
 
       @if (modoImportar() === 'plantilla') {
@@ -170,20 +180,24 @@ export interface GrupoImportarActivo {
         </div>
       }
 
-      <div class="import-footer-bar">
-        <label class="check-row">
-          <input type="checkbox" [(ngModel)]="impReemplazar" />
-          <span>Sustituir el historial previo de los productos incluidos en esta importación</span>
-        </label>
-        <button
-          type="button"
-          class="btn-primario"
-          [disabled]="analizandoImportacion()"
-          (click)="ejecutarPrevisualizacion()"
-        >
-          {{ analizandoImportacion() ? 'Analizando datos...' : 'Previsualizar importación' }}
-        </button>
-      </div>
+      @if (!(modoImportar() === 'myinvestor' && !store.esPro())) {
+        <div class="import-footer-bar">
+          <label class="check-row">
+            <input type="checkbox" [(ngModel)]="impReemplazar" />
+            <span
+              >Sustituir el historial previo de los productos incluidos en esta importación</span
+            >
+          </label>
+          <button
+            type="button"
+            class="btn-primario"
+            [disabled]="analizandoImportacion()"
+            (click)="ejecutarPrevisualizacion()"
+          >
+            {{ analizandoImportacion() ? 'Analizando datos...' : 'Previsualizar importación' }}
+          </button>
+        </div>
+      }
 
       @if (informePrevia(); as inf) {
         <div class="previa-box">
@@ -210,7 +224,7 @@ export interface GrupoImportarActivo {
             >
               @if (confirmandoImportacion()) {
                 <cap-icon name="spinner" [size]="15" [spin]="true" />
-                <span>Guardando en PostgreSQL…</span>
+                <span>Guardando en nuestra base de datos…</span>
               } @else {
                 <cap-icon name="check" [size]="15" />
                 <span>Confirmar e importar ahora</span>
@@ -235,7 +249,13 @@ export interface GrupoImportarActivo {
             </div>
           }
 
-          <div class="tabla-scroll" style="margin-top: 1rem; max-height: 320px">
+          <div
+            class="tabla-scroll"
+            style="margin-top: 1rem; max-height: 320px"
+            tabindex="0"
+            role="region"
+            aria-label="Vista previa de filas a importar"
+          >
             <table class="tabla-datos">
               <thead>
                 <tr>

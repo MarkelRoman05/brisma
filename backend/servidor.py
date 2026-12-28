@@ -23,7 +23,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import safe_join
 from werkzeug.serving import make_server
 
-from . import almacen, buscar, carteras_catalogo, db, exportar, importar, motor, plantilla
+from . import almacen, buscar, carteras_catalogo, db, exportar, importar, motor, planes, plantilla
 from .rutas import registrar_blueprints
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -120,10 +120,13 @@ def _comprobar_rate_limit(clave, max_intentos=MAX_INTENTOS_VENTANA, ventana=VENT
 RUTAS_API_PUBLICAS = {
     "/api/auth/login",
     "/api/auth/registro",
+    "/api/auth/provincias",
     "/api/auth/recuperar",
     "/api/auth/restablecer",
     "/api/auth/restablecer/validar",
     "/api/auth/yo",
+    "/api/billing/planes",
+    "/api/billing/webhook",
     "/api/ping",
     "/api/version",
 }
@@ -149,7 +152,12 @@ def filtro_seguridad():
         return jsonify(ok=False, errores=["Método HTTP no permitido."]), 405
 
     # Protección CSRF en todas las peticiones mutadoras a /api/
-    if request.path.startswith("/api/") and request.method in ("POST", "PUT", "DELETE"):
+    # TODO(security): /api/billing/webhook se autentica por firma HMAC-SHA256 del proveedor.
+    if (
+        request.path.startswith("/api/")
+        and request.method in ("POST", "PUT", "DELETE")
+        and request.path != "/api/billing/webhook"
+    ):
         csrf_hdr = request.headers.get("X-Capitalia-CSRF") or request.headers.get("X-Requested-With")
         origin = request.headers.get("Origin") or ""
         host_url = request.host_url.rstrip("/")
@@ -249,13 +257,40 @@ def _ahora_iso_utc():
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def suscripcion_actual(uid=None):
+    """Evalúa los derechos de suscripción del usuario actual (siempre Pro en modo local sin BD)."""
+    if not db.activo():
+        return planes.evaluar_suscripcion(None, db_activo=False)
+    if uid is None:
+        uid = uid_actual()
+    if uid is None:
+        return planes.evaluar_suscripcion(None, db_activo=True)
+    return db.obtener_suscripcion(uid)
+
+
+def contexto_fiscal_actual(uid=None):
+    """Obtiene el contexto fiscal `(provincia, regimenFiscal, perfilFiscal)` del usuario actual."""
+    if uid is None:
+        uid = uid_actual()
+    if uid is not None and db.activo():
+        u, _ = db.obtener_contexto_usuario(uid)
+        if u:
+            return {
+                "provincia": u.get("provincia") or "",
+                "regimenFiscal": u.get("regimenFiscal") or "comun",
+                "perfilFiscal": u.get("perfilFiscal") or {},
+            }
+    return {"provincia": "", "regimenFiscal": "comun", "perfilFiscal": {}}
+
+
 def recalcula(descargar="faltan"):
-    """Recalcula el panel con motor.py y persiste el resultado en PostgreSQL."""
+    """Recalcula el panel con motor.py y persiste el resultado completo en PostgreSQL."""
     uid = uid_actual()
     carpeta_motor = dir_trabajo_motor()
+    ctx_fiscal = contexto_fiscal_actual(uid)
     with _obtener_cerrojo(uid):
         modo_actual, cfg, _, est = obtener_estado_usuario()
-        datos = motor.construir(cfg, carpeta_motor, descargar=descargar)
+        datos = motor.construir(cfg, carpeta_motor, descargar=descargar, contexto_fiscal=ctx_fiscal)
         if descargar is True or not est.get("preciosActualizados"):
             est["preciosActualizados"] = _ahora_iso_utc()
         if datos is not None:
@@ -302,13 +337,14 @@ def cambia(fn, motivo_copia="Automática", prefijo_copia="auto"):
         else:
             almacen.guarda(os.path.join(DATOS_BASE, "cartera.json"), cfg_copia)
         datos = recalcula(descargar="faltan")
+    datos_resp = planes.aplicar_gating_panel(datos, suscripcion_actual(uid))
     return jsonify(
         ok=True,
         item=item,
         cartera=cfg_copia,
-        datos=datos,
-        panel=datos,
-        avisos=(datos or {}).get("avisos", []),
+        datos=datos_resp,
+        panel=datos_resp,
+        avisos=(datos_resp or {}).get("avisos", []),
     )
 
 

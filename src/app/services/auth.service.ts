@@ -1,11 +1,19 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { RespuestaAuthYo, Usuario } from '../models/portfolio.model';
+import {
+  DatosPanel,
+  PerfilFiscalUsuario,
+  ProvinciaItem,
+  RespuestaAuthYo,
+  SuscripcionEstado,
+  Usuario,
+} from '../models/portfolio.model';
 
 export interface RespuestaAuthAccion {
   ok: boolean;
   usuario: Usuario;
+  datos?: DatosPanel | null;
   error?: string;
   errores?: string[];
 }
@@ -18,17 +26,57 @@ export interface RespuestaMensajeAuth {
   errores?: string[];
 }
 
+export interface RespuestaProvincias {
+  ok: boolean;
+  provincias: ProvinciaItem[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private provinciasCache: ProvinciaItem[] | null = null;
 
   readonly cargandoInicial = signal<boolean>(true);
   readonly autenticado = signal<boolean>(false);
   readonly modoAuth = signal<'local' | 'nube'>('nube');
   readonly usuario = signal<Usuario | null>(null);
 
+  readonly suscripcion = computed<SuscripcionEstado | null>(() => {
+    return this.usuario()?.suscripcion ?? null;
+  });
+
+  readonly esPro = computed<boolean>(() => {
+    if (this.modoAuth() === 'local') return true;
+    const sub = this.suscripcion();
+    if (!sub) return false;
+    return Boolean(sub.esPro);
+  });
+
+  readonly enTrial = computed<boolean>(() => {
+    return Boolean(this.suscripcion()?.enTrial);
+  });
+
+  readonly diasTrialRestantes = computed<number>(() => {
+    return this.suscripcion()?.diasTrialRestantes ?? 0;
+  });
+
+  readonly esFundador = computed<boolean>(() => {
+    return Boolean(this.suscripcion()?.esFundador);
+  });
+
+  readonly modoBilling = computed<string>(() => {
+    return this.suscripcion()?.modoBilling ?? 'poc';
+  });
+
   consultarSesion(): Promise<RespuestaAuthYo> {
     return firstValueFrom(this.http.get<RespuestaAuthYo>('/api/auth/yo'));
+  }
+
+  async obtenerProvincias(): Promise<ProvinciaItem[]> {
+    if (this.provinciasCache) return this.provinciasCache;
+    const resp = await firstValueFrom(this.http.get<RespuestaProvincias>('/api/auth/provincias'));
+    this.provinciasCache = resp.provincias || [];
+    return this.provinciasCache;
   }
 
   login(email: string, clave: string): Promise<RespuestaAuthAccion> {
@@ -37,9 +85,14 @@ export class AuthService {
     );
   }
 
-  registro(nombre: string, email: string, clave: string): Promise<RespuestaAuthAccion> {
+  registro(
+    nombre: string,
+    email: string,
+    clave: string,
+    provincia = ''
+  ): Promise<RespuestaAuthAccion> {
     return firstValueFrom(
-      this.http.post<RespuestaAuthAccion>('/api/auth/registro', { nombre, email, clave })
+      this.http.post<RespuestaAuthAccion>('/api/auth/registro', { nombre, email, clave, provincia })
     );
   }
 
@@ -48,6 +101,8 @@ export class AuthService {
     email?: string;
     passwordActual?: string;
     passwordNueva?: string;
+    provincia?: string;
+    perfilFiscal?: Partial<PerfilFiscalUsuario>;
   }): Promise<RespuestaAuthAccion> {
     return firstValueFrom(this.http.post<RespuestaAuthAccion>('/api/auth/perfil', datos));
   }

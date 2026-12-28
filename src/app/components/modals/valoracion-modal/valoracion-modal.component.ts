@@ -40,7 +40,6 @@ import { IconComponent } from '../../icon/icon.component';
                   <label for="vl-prod">Activo / Cuenta / Deuda</label>
                   <select
                     id="vl-prod"
-                    autofocus
                     class="input-select"
                     [(ngModel)]="formVal.producto"
                     name="producto"

@@ -158,7 +158,14 @@ def api_bancos_uso():
 
 @cartera_bp.post("/api/productos/lote")
 def api_guardar_productos_lote():
-    from .. import servidor as srv
+    from .. import planes, servidor as srv
+
+    sub = srv.suscripcion_actual()
+    if not sub["esPro"]:
+        return planes.respuesta_requiere_pro(
+            "cartera_lote",
+            "El alta en bloque de carteras indexadas está incluida en Capitalia Pro.",
+        )
 
     payload = request.get_json(silent=True) or {}
     productos = payload.get("productos")
@@ -385,13 +392,27 @@ def api_borrar_cartera_grupo(grupo_id):
 @cartera_bp.post("/api/<coleccion>")
 @cartera_bp.put("/api/<coleccion>/<ident>")
 def api_guardar(coleccion, ident=None):
-    from .. import servidor as srv
+    from .. import planes, servidor as srv
 
     if coleccion not in srv.GUARDAR:
         return jsonify(ok=False, error="Colección desconocida.", errores=["Colección desconocida."]), 404
     datos = request.get_json(silent=True) or {}
     if ident and isinstance(datos, dict):
         datos["id"] = ident
+
+    if coleccion == "productos":
+        sub = srv.suscripcion_actual()
+        if not sub["esPro"]:
+            _, cfg_actual, _, _ = srv.obtener_estado_usuario()
+            productos_act = cfg_actual.get("productos") or []
+            id_buscado = (ident or (datos.get("id") if isinstance(datos, dict) else None) or "").strip()
+            es_edicion = bool(id_buscado and any(p.get("id") == id_buscado for p in productos_act))
+            max_p = planes.LIMITES_FREE["maxProductos"]
+            if not es_edicion and len(productos_act) >= max_p:
+                return planes.respuesta_requiere_pro(
+                    "max_productos",
+                    f"Has alcanzado el límite de {max_p} productos del plan Gratis. Pasa a Capitalia Pro para productos ilimitados.",
+                )
 
     def fn(cfg):
         if coleccion != "productos":
@@ -545,12 +566,22 @@ def api_copia_subir():
 
 @cartera_bp.post("/api/copia/recuperar")
 def api_copia_recuperar():
-    from .. import servidor as srv
+    from .. import planes, servidor as srv
 
     uid = srv.uid_actual()
     nombre = os.path.basename((request.get_json(silent=True) or {}).get("archivo") or "")
     if not nombre.endswith(".json") or uid is None:
         return jsonify(ok=False, errores=["Esa copia no está disponible."]), 400
+    sub = srv.suscripcion_actual(uid)
+    if not sub["esPro"]:
+        copias = srv.db.listar_copias(uid)
+        max_copias = planes.LIMITES_FREE["maxCopiasRestaurables"]
+        permitidas = {c["archivo"] for c in copias[:max_copias]}
+        if nombre not in permitidas:
+            return planes.respuesta_requiere_pro(
+                "copias_historial",
+                f"El plan Gratis permite restaurar las {max_copias} copias en nube más recientes. Pasa a Capitalia Pro para el historial completo.",
+            )
     cfg_recuperada = srv.db.obtener_copia(uid, nombre)
     if not cfg_recuperada:
         return jsonify(ok=False, errores=["Esa copia ya no existe en la base de datos."]), 404

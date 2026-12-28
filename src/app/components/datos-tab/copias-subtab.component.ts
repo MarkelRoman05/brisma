@@ -1,17 +1,19 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
+import { ProGateComponent } from '../shared/pro-gate.component';
 
 @Component({
   selector: 'cap-copias-subtab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink, ProGateComponent],
   template: `
     <div class="dos-columnas bloque-seccion">
       <section class="panel-card">
         <h2 class="card-title">Copia de seguridad en archivo JSON</h2>
         <p class="card-sub">
-          Tus datos están respaldados en PostgreSQL, pero puedes descargar o restaurar un archivo
+          Tus datos están respaldados en nuestra base de datos, pero puedes descargar o restaurar un archivo
           JSON completo en cualquier momento.
         </p>
         <div class="header-btns" style="margin-top: 1.25rem">
@@ -35,33 +37,42 @@ import { PortfolioStoreService } from '../../services/portfolio-store.service';
         <p class="card-sub">
           Genera un único archivo HTML autónomo que funciona sin conexión para guardar o compartir.
         </p>
-        <label class="check-row" style="margin-top: 1rem">
-          <input
-            type="checkbox"
-            [ngModel]="ocultarImportesWeb()"
-            (ngModelChange)="ocultarImportesWeb.set(!!$event)"
-          />
-          <span
-            >Modo discreto: ocultar todos los importes en euros (mostrar solo porcentajes y
-            evolución base 100)</span
-          >
-        </label>
-        <div style="margin-top: 1rem">
-          <a
-            [href]="'/api/exportar-web?ocultar=' + (ocultarImportesWeb() ? '1' : '0')"
-            download
-            class="btn-secundario"
-          >
-            Descargar página web interactiva (.html)
-          </a>
-        </div>
+        <cap-pro-gate
+          feature="exportar_web"
+          titulo="Informe web interactivo offline (.html)"
+          descripcion="Exporta un panel autónomo con o sin importes en euros para compartir o archivar."
+          [ocultarPreview]="true"
+          [compacto]="true"
+          style="display: block; margin-top: 1rem"
+        >
+          <label class="check-row">
+            <input
+              type="checkbox"
+              [ngModel]="ocultarImportesWeb()"
+              (ngModelChange)="ocultarImportesWeb.set(!!$event)"
+            />
+            <span
+              >Modo discreto: ocultar todos los importes en euros (mostrar solo porcentajes y
+              evolución base 100)</span
+            >
+          </label>
+          <div style="margin-top: 1rem">
+            <a
+              [href]="'/api/exportar-web?ocultar=' + (ocultarImportesWeb() ? '1' : '0')"
+              download
+              class="btn-secundario"
+            >
+              Descargar página web interactiva (.html)
+            </a>
+          </div>
+        </cap-pro-gate>
       </section>
     </div>
 
     <section class="panel-card bloque-seccion">
       <div class="card-header">
         <div>
-          <h2 class="card-title">Puntos de restauración automáticos en PostgreSQL</h2>
+          <h2 class="card-title">Puntos de restauración automáticos en nuestra base de datos</h2>
           <p class="card-sub">
             Capitalia guarda una copia instantánea antes de cualquier importación, vaciado o
             restauración.
@@ -69,7 +80,12 @@ import { PortfolioStoreService } from '../../services/portfolio-store.service';
         </div>
       </div>
 
-      <div class="tabla-scroll">
+      <div
+        class="tabla-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Puntos de restauración automáticos"
+      >
         <table class="tabla-datos">
           <thead>
             <tr>
@@ -81,20 +97,31 @@ import { PortfolioStoreService } from '../../services/portfolio-store.service';
             </tr>
           </thead>
           <tbody>
-            @for (cp of store.copias(); track cp.archivo) {
+            @for (cp of store.copias(); track cp.archivo; let idx = $index) {
               <tr>
                 <td class="mono">{{ cp.fecha }}</td>
                 <td>{{ cp.motivo }}</td>
                 <td class="num mono">{{ cp.productos }}</td>
                 <td class="num mono">{{ cp.movimientos }}</td>
                 <td class="num">
-                  <button
-                    type="button"
-                    class="btn-tabla"
-                    (click)="confirmarRecuperarCopia(cp.archivo, cp.fecha)"
-                  >
-                    Restaurar esta versión
-                  </button>
+                  @if (!store.esPro() && idx >= 2) {
+                    <a
+                      [routerLink]="['/planes']"
+                      [queryParams]="{ feature: 'copias_historial' }"
+                      class="plan-badge plan-badge--pro"
+                      style="text-decoration: none"
+                    >
+                      Pro
+                    </a>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn-tabla"
+                      (click)="confirmarRecuperarCopia(cp.archivo, cp.fecha)"
+                    >
+                      Restaurar esta versión
+                    </button>
+                  }
                 </td>
               </tr>
             } @empty {

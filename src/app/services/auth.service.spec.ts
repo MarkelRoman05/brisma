@@ -85,4 +85,111 @@ describe('AuthService', () => {
     const res = await p;
     expect(res.ok).toBe(true);
   });
+
+  it('obtiene provincias con caché en /api/auth/provincias y las envía en registro/perfil', async () => {
+    const p1 = service.obtenerProvincias();
+    const reqProv = httpMock.expectOne('/api/auth/provincias');
+    reqProv.flush({
+      ok: true,
+      provincias: [{ codigo: 'bizkaia', nombre: 'Bizkaia', comunidad: 'País Vasco', regimen: 'pais_vasco_bizkaia' }],
+    });
+    const lista1 = await p1;
+    expect(lista1.length).toBe(1);
+    // Segunda llamada usa caché
+    const lista2 = await service.obtenerProvincias();
+    expect(lista2).toBe(lista1);
+
+    const pReg = service.registro('Jon', 'jon@ejemplo.com', 'ClaveSegura1', 'bizkaia');
+    const reqReg = httpMock.expectOne('/api/auth/registro');
+    expect(reqReg.request.body).toEqual({
+      nombre: 'Jon',
+      email: 'jon@ejemplo.com',
+      clave: 'ClaveSegura1',
+      provincia: 'bizkaia',
+    });
+    reqReg.flush({
+      ok: true,
+      usuario: {
+        id: 2,
+        email: 'jon@ejemplo.com',
+        nombre: 'Jon',
+        provincia: 'bizkaia',
+        regimenFiscal: 'pais_vasco_bizkaia',
+        suscripcion: {
+          plan: 'free',
+          estado: 'trialing',
+          proveedor: 'poc',
+          esPro: true,
+          enTrial: true,
+          diasTrialRestantes: 14,
+          esFundador: false,
+          trialFin: null,
+          periodoInicio: null,
+          periodoFin: null,
+          cancelarAlFinal: false,
+        },
+      },
+    });
+    const resReg = await pReg;
+    service.establecerSesion(resReg.usuario, true, 'nube');
+    expect(service.esPro()).toBe(true);
+    expect(service.enTrial()).toBe(true);
+    expect(service.diasTrialRestantes()).toBe(14);
+    expect(service.esFundador()).toBe(false);
+  });
+
+  it('expone esPro=false en Free y esPro=true en modo local o Plan Fundador', () => {
+    service.establecerSesion(
+      {
+        id: 3,
+        email: 'free@ejemplo.com',
+        nombre: 'Free',
+        suscripcion: {
+          plan: 'free',
+          estado: 'expired',
+          proveedor: 'poc',
+          esPro: false,
+          enTrial: false,
+          diasTrialRestantes: 0,
+          esFundador: false,
+          trialFin: null,
+          periodoInicio: null,
+          periodoFin: null,
+          cancelarAlFinal: false,
+        },
+      },
+      true,
+      'nube',
+    );
+    expect(service.esPro()).toBe(false);
+    expect(service.esFundador()).toBe(false);
+
+    service.establecerSesion(
+      {
+        id: 4,
+        email: 'pro@ejemplo.com',
+        nombre: 'Pro',
+        suscripcion: {
+          plan: 'founding',
+          estado: 'active',
+          proveedor: 'poc',
+          esPro: true,
+          enTrial: false,
+          diasTrialRestantes: 0,
+          esFundador: true,
+          trialFin: null,
+          periodoInicio: null,
+          periodoFin: null,
+          cancelarAlFinal: false,
+        },
+      },
+      true,
+      'nube',
+    );
+    expect(service.esPro()).toBe(true);
+    expect(service.esFundador()).toBe(true);
+
+    service.establecerSesion(null, true, 'local');
+    expect(service.esPro()).toBe(true);
+  });
 });

@@ -1,0 +1,335 @@
+/* Skeletons, spinners nativos y estados de carga/error */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cap-skeleton {
+  --skeleton-tone: color-mix(in oklab, var(--txt) 9%, var(--surface-2));
+  --skeleton-highlight: color-mix(in oklab, var(--txt) 16%, var(--surface-2));
+  display: block;
+  max-width: 100%;
+  background-color: var(--skeleton-tone);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cap-skeleton {
+    background-image: linear-gradient(
+      110deg,
+      transparent 20%,
+      var(--skeleton-highlight) 50%,
+      transparent 80%
+    );
+    background-size: 200% 100%;
+    animation: cap-shimmer 1.6s linear infinite;
+  }
+}
+
+.cap-spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Native indeterminate <progress> styled as a ring spinner */
+@property --cap-arc-start {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --cap-arc-end {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 145deg;
+}
+
+progress.cap-spinner-progress {
+  --spinner-size: 36px;
+  --spinner-thickness: 3px;
+  --spinner-color: var(--accent, var(--txt));
+  --spinner-track: var(--border-subtle);
+  --_spinner-duration: 1.3s;
+  --_from: calc(90deg + var(--cap-arc-start, 0deg));
+  --_to: calc(90deg + var(--cap-arc-end, 145deg));
+
+  display: block;
+  width: var(--spinner-size);
+  height: var(--spinner-size);
+  border-radius: 50%;
+  appearance: none;
+  -webkit-appearance: none;
+  background: conic-gradient(
+      from var(--_from),
+      var(--spinner-color) calc(var(--_to) - var(--_from)),
+      transparent 0
+    )
+    var(--spinner-track);
+  border: 0;
+  animation: cap-spin var(--_spinner-duration) linear infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (background: conic-gradient(from 0deg, red 10deg, transparent 0)) {
+    progress.cap-spinner-progress {
+      animation:
+        cap-spin var(--_spinner-duration) linear infinite,
+        cap-progress-dash 2.6s ease-in-out infinite;
+    }
+  }
+}
+
+progress.cap-spinner-progress:indeterminate::-webkit-progress-bar {
+  display: none;
+  background: none;
+}
+progress.cap-spinner-progress:indeterminate::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+progress.cap-spinner-progress:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+@supports (background-clip: border-area) {
+  progress.cap-spinner-progress {
+    background-clip: border-area;
+    border: var(--spinner-thickness) solid transparent;
+    background-origin: border-box;
+  }
+}
+
+@supports not (background-clip: border-area) {
+  progress.cap-spinner-progress {
+    --_clip: calc(100% - var(--spinner-thickness) * 2);
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--_clip),
+      black var(--_clip)
+    );
+    -webkit-mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--_clip),
+      black var(--_clip)
+    );
+  }
+}
+
+.tab-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.tab-skeleton-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr);
+  gap: 1.5rem;
+  padding: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.tab-skeleton-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.tab-skeleton-sidebar-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.tab-skeleton-planes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.tab-skeleton-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1rem;
+}
+
+.tab-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  min-width: 0;
+}
+
+.tab-skeleton-chart-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+}
+
+.tab-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+/* Section skeletons for @defer (on viewport) placeholders */
+.section-skeleton {
+  display: block;
+}
+
+.section-skeleton-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.section-skeleton-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.9rem;
+}
+
+.section-skeleton-inner-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+}
+
+.prod-spark-placeholder {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+/* Error card when initial load fails */
+.load-error-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.75rem;
+  padding: 2.5rem 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+}
+
+.load-error-card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--txt);
+}
+
+.load-error-card p {
+  margin: 0;
+  max-width: 46ch;
+  color: var(--txt-2);
+  font-size: 0.92rem;
+}
+
+.load-error-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--neg-bg);
+  color: var(--neg);
+}
+
+.defer-error-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  color: var(--txt-2);
+  font-size: 0.9rem;
+}
+
+@keyframes cap-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes cap-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes cap-progress-dash {
+  from {
+    --cap-arc-start: 0deg;
+    --cap-arc-end: 8deg;
+  }
+  50% {
+    --cap-arc-start: 95deg;
+    --cap-arc-end: 340deg;
+  }
+  to {
+    --cap-arc-start: 360deg;
+    --cap-arc-end: 368deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cap-skeleton {
+    animation: none;
+    background-image: none;
+  }
+  progress.cap-spinner-progress {
+    --_spinner-duration: 6s;
+    --cap-arc-end: 145deg;
+    animation: cap-spin var(--_spinner-duration) linear infinite;
+  }
+}
+
+@media (forced-colors: active) {
+  .cap-skeleton {
+    forced-color-adjust: none;
+    background-color: GrayText;
+    background-image: none;
+  }
+  progress.cap-spinner-progress {
+    forced-color-adjust: none;
+    --spinner-color: CanvasText;
+    --spinner-track: Canvas;
+  }
+}
+
+@media (max-width: 900px) {
+  .tab-skeleton-hero,
+  .tab-skeleton-sidebar-layout,
+  .section-skeleton-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

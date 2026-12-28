@@ -78,6 +78,18 @@ export const routes: Routes = [
           import('./components/datos-tab/datos-tab.component').then((m) => m.DatosTabComponent),
       },
       {
+        path: 'ajustes',
+        title: 'Ajustes de cuenta · Capitalia',
+        loadComponent: () =>
+          import('./components/ajustes/ajustes.component').then((m) => m.AjustesComponent),
+      },
+      {
+        path: 'planes',
+        title: 'Planes y suscripción · Capitalia',
+        loadComponent: () =>
+          import('./components/planes/planes.component').then((m) => m.PlanesComponent),
+      },
+      {
         path: 'ayuda',
         redirectTo: 'patrimonio',
         pathMatch: 'full',

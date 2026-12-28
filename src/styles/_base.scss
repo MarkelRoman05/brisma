@@ -14,8 +14,6 @@ body {
   padding: 0;
   overflow-x: clip;
   background-color: var(--bg);
-  background-image: var(--bg-grad);
-  background-attachment: fixed;
   color: var(--txt);
   font-family: var(--font-body);
   font-size: 15px;
@@ -121,6 +119,54 @@ html[data-privado='1'] .hero-cifra.valor-privado:hover {
 @media (max-width: 900px) {
   html,
   body {
-    background-attachment: scroll;
+    overflow-x: clip;
   }
+}
+
+/* ---------- Guardas anti-desborde ---------- */
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+input,
+select,
+textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+.panel-card,
+.bloque-seccion,
+.modal-card > *,
+.pm-body > * {
+  min-width: 0;
+}
+.panel-card,
+.modal-card {
+  overflow-wrap: break-word;
+}
+.modal-card,
+.modal-backdrop {
+  max-width: 100%;
+}
+.modal-card {
+  max-height: min(90vh, calc(100dvh - 1.5rem));
+}
+.pm-modal {
+  max-height: min(90vh, calc(100dvh - 1.5rem));
+}
+@media (max-width: 720px) {
+  .modal-card,
+  .modal-card.pm-modal {
+    max-height: calc(100dvh - 1.5rem);
+  }
+}
+.campo,
+.campo > * {
+  min-width: 0;
+}
+.pm-body {
+  overflow-x: hidden;
+  min-width: 0;
 }

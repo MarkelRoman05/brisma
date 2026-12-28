@@ -37,7 +37,6 @@ import { IconComponent } from '../../icon/icon.component';
                   <label for="lote-fecha">Fecha de cierre</label>
                   <input
                     id="lote-fecha"
-                    autofocus
                     type="date"
                     [(ngModel)]="loteFecha"
                     name="loteFecha"
@@ -45,7 +44,13 @@ import { IconComponent } from '../../icon/icon.component';
                   />
                 </div>
 
-                <div class="tabla-scroll" style="margin-top: 0.75rem">
+                <div
+                  class="tabla-scroll"
+                  style="margin-top: 0.75rem"
+                  tabindex="0"
+                  role="region"
+                  aria-label="Actualización en lote de saldos y valoraciones"
+                >
                   <table class="tabla-datos">
                     <thead>
                       <tr>

@@ -46,14 +46,14 @@ interface CajaTexto {
 }
 
 const PALETA_DEFECTO = [
-  '#2b44cc',
-  '#10b981',
-  '#f59e0b',
-  '#ec4899',
-  '#8b5cf6',
-  '#06b6d4',
-  '#f43f5e',
-  '#84cc16',
+  '#5E9BFF',
+  '#3AC5D6',
+  '#EE8A4E',
+  '#B088FA',
+  '#48C796',
+  '#D9B25F',
+  '#96ABC4',
+  '#DA7B6B',
 ];
 
 function acortarEtiqueta(texto: string, max = 16): string {

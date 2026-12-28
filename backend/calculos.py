@@ -13,19 +13,21 @@ import re
 import unicodedata
 from collections import defaultdict
 
+from . import fiscalidad_regimenes
+
 PALETA = {
-    1: ("#2a78d6", "#3987e5"),
-    2: ("#eb6834", "#d95926"),
-    3: ("#1baf7a", "#199e70"),
-    4: ("#eda100", "#c98500"),
-    5: ("#e87ba4", "#d55181"),
-    6: ("#008300", "#008300"),
-    7: ("#4a3aa7", "#9085e9"),
-    8: ("#e34948", "#e66767"),
-    9: ("#0e8fb0", "#2bb0d1"),
-    10: ("#9a6a3a", "#c08a55"),
-    11: ("#5d6b8a", "#93a1c2"),
-    12: ("#7c9a00", "#9cc21a"),
+    1: ("#5E9BFF", "#2459B8"),
+    2: ("#3AC5D6", "#0F7A8A"),
+    3: ("#EE8A4E", "#B8521A"),
+    4: ("#B088FA", "#6D3EC9"),
+    5: ("#48C796", "#167B54"),
+    6: ("#D9B25F", "#8F6818"),
+    7: ("#96ABC4", "#465E78"),
+    8: ("#DA7B6B", "#A64234"),
+    9: ("#E09F3E", "#9A6412"),
+    10: ("#E6687A", "#B52B40"),
+    11: ("#73C7B8", "#1F7A6B"),
+    12: ("#ABA69E", "#5E5A53"),
 }
 
 TIPOS = {
@@ -265,14 +267,17 @@ def xirr(flujos):
     return (lo + hi) / 2
 
 
-def calcular_irpf_ahorro(base):
-    """Calcula la cuota íntegra del IRPF del ahorro en España por tramos progresivos."""
+def calcular_irpf_ahorro(base, regimen="comun", anio=None):
+    """Calcula la cuota íntegra del IRPF del ahorro por tramos progresivos del régimen indicado."""
+    reglas = fiscalidad_regimenes.obtener_reglas_ejercicio(regimen, anio)
+    if not reglas["soportado"]:
+        return None
     if base is None or base <= 0:
         return 0.0
     restante = float(base)
     anterior = 0.0
     cuota = 0.0
-    for limite, tipo in TRAMOS_IRPF_AHORRO:
+    for limite, tipo in reglas["tramos"]:
         if restante <= 0:
             break
         ancho = restante if math.isinf(limite) else min(restante, limite - anterior)
@@ -754,49 +759,126 @@ def calcular_estres(activos_pos, patrimonio):
     return estres
 
 
-def calcular_fiscalidad(ops_fiscales, evs_div, productos, plusvalia_total, patrimonio):
-    anios_fiscales = sorted(
-        {op["anio"] for op in ops_fiscales} | {ev["anio"] for ev in evs_div},
-        reverse=True,
+def calcular_fiscalidad(
+    ops_fiscales,
+    evs_div,
+    productos,
+    plusvalia_total,
+    patrimonio,
+    regimen="comun",
+    perfil_fiscal=None,
+    anio_actual=None,
+    provincia="",
+):
+    anio_act = int(anio_actual) if anio_actual else dt.date.today().year
+    reglas_act = fiscalidad_regimenes.obtener_reglas_ejercicio(regimen, anio_act)
+    cod_regimen = reglas_act["codigo"]
+    tipo_por_prod = {p["id"]: p.get("tipoClave") for p in productos}
+
+    perfil_limpio = fiscalidad_regimenes.sanitizar_perfil_fiscal(perfil_fiscal, anio_ref=anio_act)
+    pool_perdidas = {
+        int(k): float(v)
+        for k, v in (perfil_limpio.get("perdidasAnteriores") or {}).items()
+        if str(k).isdigit() and float(v or 0.0) > 0.0
+    }
+
+    anios_fiscales_asc = sorted(
+        {op["anio"] for op in ops_fiscales} | {ev["anio"] for ev in evs_div}
     )
     fiscal_por_anio = []
-    for anio in anios_fiscales:
+    for anio in anios_fiscales_asc:
+        anio_int = int(anio)
+        reglas_a = fiscalidad_regimenes.obtener_reglas_ejercicio(cod_regimen, anio_int)
         ops_a = [op for op in ops_fiscales if op["anio"] == anio]
         divs_a = [ev for ev in evs_div if ev["anio"] == anio]
         ganancias = sum(op["plusvalia"] for op in ops_a if op["plusvalia"] > 0)
         perdidas = sum(abs(op["plusvalia"]) for op in ops_a if op["plusvalia"] < 0)
-        saldo_gp = ganancias - perdidas
+        saldo_gp_bruto = ganancias - perdidas
+
+        # Aplicar pérdidas arrastradas de los 4 ejercicios anteriores (más antiguas primero).
+        perdidas_ant_aplicadas = 0.0
+        saldo_gp = saldo_gp_bruto
+        if saldo_gp > 0 and pool_perdidas:
+            for a_prev in sorted(list(pool_perdidas.keys())):
+                if saldo_gp <= 0:
+                    break
+                if anio_int - 4 <= a_prev < anio_int and pool_perdidas[a_prev] > 0:
+                    uso = min(saldo_gp, pool_perdidas[a_prev])
+                    pool_perdidas[a_prev] -= uso
+                    saldo_gp -= uso
+                    perdidas_ant_aplicadas += uso
+
         div_brutos = sum(ev["importeBruto"] for ev in divs_a)
         retenciones = sum(ev["retencion"] for ev in divs_a)
-        if saldo_gp < 0 and div_brutos > 0:
-            compensacion = min(abs(saldo_gp), 0.25 * div_brutos)
-            base_neta = max(0.0, div_brutos - compensacion)
+
+        # Exención foral de dividendos (solo acciones directas, excluye IICs/ETFs/fondos).
+        exencion_max = reglas_a["exencionDividendosAcciones"]
+        if exencion_max > 0 and div_brutos > 0:
+            div_acciones = sum(
+                ev["importeBruto"]
+                for ev in divs_a
+                if tipo_por_prod.get(ev["productoId"]) == "accion"
+            )
+            exencion_aplicada = min(div_acciones, exencion_max)
+        else:
+            exencion_aplicada = 0.0
+        div_tributables = max(0.0, div_brutos - exencion_aplicada)
+
+        pct_comp = reglas_a["pctCompensacionDividendos"]
+        if saldo_gp < 0 and div_tributables > 0 and pct_comp > 0:
+            compensacion = min(abs(saldo_gp), pct_comp * div_tributables)
         else:
             compensacion = 0.0
-            base_neta = max(0.0, saldo_gp) + div_brutos
-        imp_est = calcular_irpf_ahorro(base_neta)
-        cuota_dif = r2(imp_est - retenciones)
+
+        perdida_arrastrable = max(0.0, abs(saldo_gp) - compensacion) if saldo_gp < 0 else 0.0
+        if perdida_arrastrable > 0:
+            pool_perdidas[anio_int] = pool_perdidas.get(anio_int, 0.0) + perdida_arrastrable
+
+        if not reglas_a["soportado"]:
+            base_neta = None
+            imp_est = None
+            cuota_dif = None
+        else:
+            base_neta = max(0.0, saldo_gp) + max(0.0, div_tributables - compensacion)
+            imp_est = calcular_irpf_ahorro(base_neta, regimen=cod_regimen, anio=anio_int)
+            cuota_dif = r2(imp_est - retenciones)
+
         fiscal_por_anio.append({
             "anio": anio,
             "ganancias": r2(ganancias),
             "perdidas": r2(perdidas),
-            "saldoGananciasPerdidas": r2(saldo_gp),
+            "saldoGananciasPerdidas": r2(saldo_gp_bruto),
             "dividendosBrutos": r2(div_brutos),
+            "exencionDividendosAplicada": r2(exencion_aplicada),
+            "dividendosTributables": r2(div_tributables),
             "retenciones": r2(retenciones),
+            "perdidasAnterioresAplicadas": r2(perdidas_ant_aplicadas),
             "compensacionAplicada": r2(compensacion),
+            "perdidaArrastrable4Anios": r2(perdida_arrastrable),
             "baseAhorroNeta": r2(base_neta),
             "impuestoEstimado": imp_est,
             "cuotaDiferencial": cuota_dif,
+            "tramosAplicados": fiscalidad_regimenes.serializar_tramos(reglas_a["tramos"]),
             "operaciones": sorted(ops_a, key=lambda o: (o["fecha"], o["productoNombre"]), reverse=True),
         })
 
-    imp_liquida_hoy = calcular_irpf_ahorro(max(0.0, plusvalia_total))
-    plusvalia_latente_fiscal = {
-        "bruta": r2(plusvalia_total),
-        "impuestoSiLiquidaHoy": imp_liquida_hoy,
-        "patrimonioNetoFiscal": r2(patrimonio - imp_liquida_hoy),
-    }
+    fiscal_por_anio.sort(key=lambda x: x["anio"], reverse=True)
 
+    if not reglas_act["soportado"]:
+        plusvalia_latente_fiscal = {
+            "bruta": r2(plusvalia_total),
+            "impuestoSiLiquidaHoy": None,
+            "patrimonioNetoFiscal": None,
+        }
+    else:
+        imp_liquida_hoy = calcular_irpf_ahorro(max(0.0, plusvalia_total), regimen=cod_regimen, anio=anio_act)
+        plusvalia_latente_fiscal = {
+            "bruta": r2(plusvalia_total),
+            "impuestoSiLiquidaHoy": imp_liquida_hoy,
+            "patrimonioNetoFiscal": r2(patrimonio - imp_liquida_hoy),
+        }
+
+    solo_compensa_ganancias = reglas_act["pctCompensacionDividendos"] == 0.0
     tlh = []
     for p in productos:
         pl = p.get("plusvalia")
@@ -809,12 +891,26 @@ def calcular_fiscalidad(ops_fiscales, evs_div, productos, plusvalia_total, patri
                 "valor": r2(val_p),
                 "aportado": p.get("aportado"),
                 "minusvaliaLatente": r2(minus),
-                "ahorroFiscalEstimado": calcular_irpf_ahorro(minus),
+                "ahorroFiscalEstimado": calcular_irpf_ahorro(minus, regimen=cod_regimen, anio=anio_act),
+                "soloCompensaGanancias": solo_compensa_ganancias,
                 "avisoRegla2Meses": True,
             })
     tlh.sort(key=lambda x: -x["minusvaliaLatente"])
 
     return {
+        "regimen": {
+            "codigo": reglas_act["codigo"],
+            "provincia": provincia or "",
+            "nombre": reglas_act["nombre"],
+            "hacienda": reglas_act["hacienda"],
+            "programaOficial": reglas_act["programaOficial"],
+            "soportado": reglas_act["soportado"],
+            "esForal": reglas_act["esForal"],
+            "exencionDividendosAcciones": reglas_act["exencionDividendosAcciones"],
+            "pctCompensacionDividendos": reglas_act["pctCompensacionDividendos"],
+            "limitePensionIndividual": reglas_act["limitePensionIndividual"],
+            "sinConfigurar": not bool(provincia),
+        },
         "porAnio": fiscal_por_anio,
         "plusvaliaLatente": plusvalia_latente_fiscal,
         "taxLossHarvesting": tlh,
@@ -1108,7 +1204,20 @@ def calcular_dividendos(evs_div, productos, eje_iso, fecha_extracto, patrimonio,
     }
 
 
-def calcular_especializados(productos, ser_otros, ser_pasivos, movs_por, fecha_extracto):
+def calcular_especializados(
+    productos,
+    ser_otros,
+    ser_pasivos,
+    movs_por,
+    fecha_extracto,
+    regimen="comun",
+    perfil_fiscal=None,
+):
+    reglas = fiscalidad_regimenes.obtener_reglas_ejercicio(regimen, fecha_extracto.year)
+    perfil_limpio = fiscalidad_regimenes.sanitizar_perfil_fiscal(perfil_fiscal, anio_ref=fecha_extracto.year)
+    limite_legal_ref = reglas["limitePensionIndividual"] or 1500.0
+    marginal_defecto = perfil_limpio.get("tipoMarginalIrpf")
+
     rf_items = []
     for p in productos + ser_otros:
         if (
@@ -1158,9 +1267,9 @@ def calcular_especializados(productos, ser_otros, ser_pasivos, movs_por, fecha_e
                 snaps_prev = [s for s in snaps_p if s[0][:4] < anio_act_str and s[2] is not None]
                 base_prev = float(snaps_prev[-1][2]) if snaps_prev else 0.0
                 ap_anio = max(0.0, float(snaps_anio[-1][2]) - base_prev)
-        lim = float(p["limiteAnual"]) if p.get("limiteAnual") is not None else 1500.0
+        lim = float(p["limiteAnual"]) if p.get("limiteAnual") is not None else float(limite_legal_ref)
         margen = max(0.0, lim - ap_anio)
-        t_marg = float(p["tipoMarginalIrpf"]) if p.get("tipoMarginalIrpf") is not None else None
+        t_marg = float(p["tipoMarginalIrpf"]) if p.get("tipoMarginalIrpf") is not None else marginal_defecto
         ahorro = r2(min(ap_anio, lim) * (t_marg / 100.0)) if t_marg is not None else None
         pen_items.append({
             "id": p["id"],
@@ -1174,6 +1283,8 @@ def calcular_especializados(productos, ser_otros, ser_pasivos, movs_por, fecha_e
         })
     ahorros_pen = [it["ahorroFiscalEstimado"] for it in pen_items if it["ahorroFiscalEstimado"] is not None]
     pensiones_esp = {
+        "etiqueta": reglas["etiquetaPrevision"],
+        "limiteLegalReferencia": float(reglas["limitePensionIndividual"]),
         "items": pen_items,
         "totalAportadoAnio": r2(sum(it["aportadoAnioActual"] for it in pen_items)),
         "totalLimiteAnual": r2(sum(it["limiteAnual"] for it in pen_items)),

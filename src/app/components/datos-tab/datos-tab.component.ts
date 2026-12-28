@@ -1,3 +1,8 @@
+import {
+  LoadErrorCardComponent,
+  SectionSkeletonComponent,
+  TabSkeletonComponent,
+} from '../skeleton/skeleton.component';
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { ProductoModalComponent } from '../modals/producto-modal/producto-modal.component';
@@ -5,10 +10,7 @@ import { MovimientoModalComponent } from '../modals/movimiento-modal/movimiento-
 import { ValoracionModalComponent } from '../modals/valoracion-modal/valoracion-modal.component';
 import { LoteSaldosModalComponent } from '../modals/lote-saldos-modal/lote-saldos-modal.component';
 import { CarteraPosicionesModalComponent } from '../modals/cartera-posiciones-modal/cartera-posiciones-modal.component';
-import {
-  GrupoProductosDatos,
-  ProductosSubtabComponent,
-} from './productos-subtab.component';
+import { GrupoProductosDatos, ProductosSubtabComponent } from './productos-subtab.component';
 import { FiltroMovTipo, MovimientosSubtabComponent } from './movimientos-subtab.component';
 import { SaldosSubtabComponent } from './saldos-subtab.component';
 import { GrupoImportarActivo, ImportarSubtabComponent } from './importar-subtab.component';
@@ -19,6 +21,9 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
   selector: 'cap-datos-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    TabSkeletonComponent,
+    SectionSkeletonComponent,
+    LoadErrorCardComponent,
     ProductoModalComponent,
     MovimientoModalComponent,
     ValoracionModalComponent,
@@ -31,6 +36,13 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
     CopiasSubtabComponent,
   ],
   template: `
+    @if (!store.cartera()) {
+      @if (store.errorCargaInicial(); as err) {
+        <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
+      } @else {
+        <cap-tab-skeleton />
+      }
+    }
     @if (store.cartera(); as c) {
       <!-- SUB-NAVEGACIÓN DE MIS DATOS -->
       <div class="datos-subnav-bar">
@@ -198,66 +210,105 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
       }
 
       @if (store.subTabDatos() === 'movimientos') {
-        <cap-movimientos-subtab
-          [(filtroMovProd)]="filtroMovProd"
-          [(filtroMovTipo)]="filtroMovTipo"
-          [(filtroMovTexto)]="filtroMovTexto"
-          (abrirMovimiento)="abrirModalMovimiento($event)"
-          (duplicarMovimiento)="duplicarMovimiento($event)"
-        />
+        @defer (when store.subTabDatos() === 'movimientos') {
+          <cap-movimientos-subtab
+            [(filtroMovProd)]="filtroMovProd"
+            [(filtroMovTipo)]="filtroMovTipo"
+            [(filtroMovTexto)]="filtroMovTexto"
+            (abrirMovimiento)="abrirModalMovimiento($event)"
+            (duplicarMovimiento)="duplicarMovimiento($event)"
+          />
+        } @loading (after 100ms; minimum 180ms) {
+          <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
+        } @error {
+          <div class="defer-error-card bloque-seccion" role="alert">
+            <span>No se pudo cargar la sección de compras y ventas.</span>
+          </div>
+        }
       }
 
       @if (store.subTabDatos() === 'saldos') {
-        <cap-saldos-subtab
-          [(filtroValProd)]="filtroValProd"
-          (abrirValoracion)="abrirModalValoracion($event)"
-          (abrirLoteSaldos)="abrirModalLoteSaldos()"
-        />
+        @defer (when store.subTabDatos() === 'saldos') {
+          <cap-saldos-subtab
+            [(filtroValProd)]="filtroValProd"
+            (abrirValoracion)="abrirModalValoracion($event)"
+            (abrirLoteSaldos)="abrirModalLoteSaldos()"
+          />
+        } @loading (after 100ms; minimum 180ms) {
+          <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
+        } @error {
+          <div class="defer-error-card bloque-seccion" role="alert">
+            <span>No se pudo cargar la sección de saldos y valores.</span>
+          </div>
+        }
       }
 
       @if (store.subTabDatos() === 'importar') {
-        <cap-importar-subtab
-          [productos]="c.productos"
-          [(importarGrupo)]="importarGrupoActivo"
-        />
+        @defer (when store.subTabDatos() === 'importar') {
+          <cap-importar-subtab [productos]="c.productos" [(importarGrupo)]="importarGrupoActivo" />
+        } @loading (after 100ms; minimum 180ms) {
+          <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="320" />
+        } @error {
+          <div class="defer-error-card bloque-seccion" role="alert">
+            <span>No se pudo cargar el importador de datos.</span>
+          </div>
+        }
       }
 
       @if (store.subTabDatos() === 'copias') {
-        <cap-copias-subtab />
+        @defer (when store.subTabDatos() === 'copias') {
+          <cap-copias-subtab />
+        } @loading (after 100ms; minimum 180ms) {
+          <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
+        } @error {
+          <div class="defer-error-card bloque-seccion" role="alert">
+            <span>No se pudo cargar la sección de copias y web.</span>
+          </div>
+        }
       }
 
       <!-- MODALES -->
-      <cap-producto-modal
-        [abierto]="modalProductoAbierto()"
-        [productoEditar]="prodEditando()"
-        (cerrar)="modalProductoAbierto.set(false)"
-        (creadoYAbrir)="onProductoCreadoYAbrir($event)"
-        (carteraCreada)="onCarteraCreada($event)"
-      />
-      <cap-cartera-posiciones-modal
-        [abierto]="modalPosicionesAbierto()"
-        [grupoId]="modalPosicionesGrupo()?.id ?? null"
-        [grupoNombre]="modalPosicionesGrupo()?.nombre ?? ''"
-        (cerrar)="modalPosicionesAbierto.set(false)"
-        (irAImportar)="onIrAImportarDesdePosiciones($event)"
-      />
-      <cap-movimiento-modal
-        [abierto]="modalMovimientoAbierto()"
-        [movimientoEditar]="movEditando()"
-        [movimientoDuplicar]="movDuplicando()"
-        [productoPreseleccionado]="movProductoPreseleccionado()"
-        (cerrar)="modalMovimientoAbierto.set(false)"
-      />
-      <cap-valoracion-modal
-        [abierto]="modalValoracionAbierto()"
-        [valoracionEditar]="valEditando()"
-        [productoPreseleccionado]="valProductoPreseleccionado()"
-        (cerrar)="modalValoracionAbierto.set(false)"
-      />
-      <cap-lote-saldos-modal
-        [abierto]="modalLoteSaldosAbierto()"
-        (cerrar)="modalLoteSaldosAbierto.set(false)"
-      />
+      @defer (when modalProductoAbierto()) {
+        <cap-producto-modal
+          [abierto]="modalProductoAbierto()"
+          [productoEditar]="prodEditando()"
+          (cerrar)="modalProductoAbierto.set(false)"
+          (creadoYAbrir)="onProductoCreadoYAbrir($event)"
+          (carteraCreada)="onCarteraCreada($event)"
+        />
+      }
+      @defer (when modalPosicionesAbierto()) {
+        <cap-cartera-posiciones-modal
+          [abierto]="modalPosicionesAbierto()"
+          [grupoId]="modalPosicionesGrupo()?.id ?? null"
+          [grupoNombre]="modalPosicionesGrupo()?.nombre ?? ''"
+          (cerrar)="modalPosicionesAbierto.set(false)"
+          (irAImportar)="onIrAImportarDesdePosiciones($event)"
+        />
+      }
+      @defer (when modalMovimientoAbierto()) {
+        <cap-movimiento-modal
+          [abierto]="modalMovimientoAbierto()"
+          [movimientoEditar]="movEditando()"
+          [movimientoDuplicar]="movDuplicando()"
+          [productoPreseleccionado]="movProductoPreseleccionado()"
+          (cerrar)="modalMovimientoAbierto.set(false)"
+        />
+      }
+      @defer (when modalValoracionAbierto()) {
+        <cap-valoracion-modal
+          [abierto]="modalValoracionAbierto()"
+          [valoracionEditar]="valEditando()"
+          [productoPreseleccionado]="valProductoPreseleccionado()"
+          (cerrar)="modalValoracionAbierto.set(false)"
+        />
+      }
+      @defer (when modalLoteSaldosAbierto()) {
+        <cap-lote-saldos-modal
+          [abierto]="modalLoteSaldosAbierto()"
+          (cerrar)="modalLoteSaldosAbierto.set(false)"
+        />
+      }
     }
   `,
 })
@@ -395,7 +446,7 @@ export class DatosTabComponent {
     this.store.pedirConfirmacion({
       titulo: 'Vaciar toda la cartera',
       mensaje:
-        '¿Estás seguro de que quieres vaciar todos los productos, movimientos y saldos? Se creará automáticamente una copia de seguridad en PostgreSQL por si deseas deshacerlo.',
+        '¿Estás seguro de que quieres vaciar todos los productos, movimientos y saldos? Se creará automáticamente una copia de seguridad en nuestra base de datos por si deseas deshacerlo.',
       textoConfirmar: 'Sí, vaciar cartera',
       peligro: true,
       accion: async () => {

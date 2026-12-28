@@ -1,11 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, model, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { FormatService } from '../../services/format.service';
 import { IconComponent } from '../icon/icon.component';
 import { CapTooltipDirective } from '../../directives/tooltip.directive';
 import { ProductoCalculado, ProductoCfg } from '../../models/portfolio.model';
+import { ProductThemeService } from '../../services/product-theme.service';
 
 export interface GrupoProductosDatos {
   tipo: 'grupo';
@@ -31,7 +41,7 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
 @Component({
   selector: 'cap-productos-subtab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, FormsModule, IconComponent, CapTooltipDirective],
+  imports: [NgTemplateOutlet, FormsModule, RouterLink, IconComponent, CapTooltipDirective],
   template: `
     @if (store.cartera(); as c) {
       <section class="panel-card bloque-seccion">
@@ -39,17 +49,18 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
           <div>
             <h2 class="card-title">Productos, cuentas, inmuebles y deudas</h2>
             <p class="card-sub">
-              Configura cada activo de tu patrimonio. Los fondos, ETFs, acciones y cripto
-              actualizan su cotización automáticamente.
+              Configura cada activo de tu patrimonio. Los fondos, ETFs, acciones y cripto actualizan
+              su cotización automáticamente.
             </p>
           </div>
           <div class="header-btns">
+            @if (!store.esPro()) {
+              <span class="usage-pill" [class.usage-pill--limit]="c.productos.length >= 8">
+                {{ c.productos.length }} / 8 productos
+              </span>
+            }
             @if (c.productos.length > 1) {
-              <button
-                type="button"
-                class="btn-fantasma btn-sm"
-                (click)="store.repartirColores()"
-              >
+              <button type="button" class="btn-fantasma btn-sm" (click)="store.repartirColores()">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -65,7 +76,11 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
                 <span>Repartir colores</span>
               </button>
             }
-            <button type="button" class="btn-primario" (click)="abrirProducto.emit(undefined)">
+            <button
+              type="button"
+              class="btn-primario"
+              (click)="onIntentarAnadirProducto(c.productos.length)"
+            >
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -80,6 +95,26 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
             </button>
           </div>
         </div>
+
+        @if (!store.esPro() && c.productos.length >= 8) {
+          <div class="banner-trial" role="note" style="margin-bottom: 1rem">
+            <span class="banner-trial-txt">
+              <cap-icon name="lock" [size]="15" />
+              <span>
+                Has alcanzado el límite de 8 productos del plan Gratis. Puedes seguir editando los
+                existentes o pasar a Capitalia Pro para productos ilimitados.
+              </span>
+            </span>
+            <a
+              [routerLink]="['/planes']"
+              [queryParams]="{ feature: 'max_productos' }"
+              class="btn-primario btn-sm"
+              style="text-decoration: none"
+            >
+              Ver planes
+            </a>
+          </div>
+        }
 
         @if (c.productos.length) {
           <div class="datos-kpi-strip">
@@ -168,7 +203,8 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
             @let calc = infoCalculadaProducto(p.id);
             @let logo = logoEntidad(p.entidad);
             <article
-              class="datos-prod-row"
+              class="datos-prod-row themed-product"
+              [style.--p-accent]="colorProducto(p.id)"
               [class.datos-group-child]="enGrupo"
             >
               <div class="datos-prod-main">
@@ -336,7 +372,7 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
             track el.tipo === 'grupo' ? 'grp-' + el.grupoId : el.producto.id
           ) {
             @if (el.tipo === 'grupo') {
-              <article class="datos-group-card">
+              <article class="datos-group-card themed-product" [style.--p-accent]="el.color">
                 <div class="datos-group-head">
                   <button
                     type="button"
@@ -474,11 +510,7 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
                   Aún no has añadido ningún producto. Pulsa «Añadir producto» para configurar tu
                   primer activo, cuenta o inmueble.
                 </p>
-                <button
-                  type="button"
-                  class="btn-primario"
-                  (click)="abrirProducto.emit(undefined)"
-                >
+                <button type="button" class="btn-primario" (click)="abrirProducto.emit(undefined)">
                   <cap-icon name="plus" [size]="15" />
                   <span>Añadir mi primer producto</span>
                 </button>
@@ -502,6 +534,7 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
 export class ProductosSubtabComponent {
   readonly store = inject(PortfolioStoreService);
   readonly fmt = inject(FormatService);
+  private readonly prodTheme = inject(ProductThemeService);
 
   readonly gruposExpandidos = model<Set<string>>(new Set());
 
@@ -680,8 +713,11 @@ export class ProductosSubtabComponent {
   }
 
   colorProducto(id: string): string {
-    const color = this.infoCalculadaProducto(id)?.color;
-    return Array.isArray(color) ? color[0] : this.fmt.colorDeSlot(1)[0];
+    const oscuro = this.store.tema() === 'oscuro';
+    const calc = this.infoCalculadaProducto(id);
+    if (calc) return this.prodTheme.colorDeProducto(calc, oscuro);
+    const cfg = (this.store.cartera()?.productos || []).find((p) => p.id === id);
+    return this.prodTheme.colorDeProducto(cfg, oscuro);
   }
 
   esGrupoExpandido(grupoId: string): boolean {
@@ -695,6 +731,17 @@ export class ProductosSubtabComponent {
       else next.add(grupoId);
       return next;
     });
+  }
+
+  onIntentarAnadirProducto(totalActual: number): void {
+    if (!this.store.esPro() && totalActual >= 8) {
+      this.store.notificarError(
+        'Has alcanzado el límite de 8 productos del plan Gratis. Pasa a Capitalia Pro para productos ilimitados.',
+        { feature: 'max_productos' },
+      );
+      return;
+    }
+    this.abrirProducto.emit(undefined);
   }
 
   confirmarBorrarProducto(p: ProductoCfg): void {

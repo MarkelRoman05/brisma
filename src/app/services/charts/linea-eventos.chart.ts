@@ -57,7 +57,7 @@ export function renderLineaConEventosChart(
       minV = Math.min(minV, ...o);
     }
   }
-  const esc = escalaBonita(maxV, cfg.desdeCero === false ? minV - (maxV - minV) * 0.12 : 0);
+  const esc = escalaBonita(maxV, cfg.desdeCero === false ? minV - (maxV - minV) * 0.12 : Math.min(0, minV));
   const x = (i: number) => P.l + (n === 1 ? iw / 2 : (i * iw) / (n - 1));
   const y = (v: number) => P.t + ih - ((v - esc.min) / (esc.max - esc.min)) * ih;
   const colorMain = colorCssSeguro(cfg.color, '#10b981');

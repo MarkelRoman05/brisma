@@ -14,12 +14,10 @@ import { ValoracionCfg } from '../../models/portfolio.model';
       <section class="panel-card bloque-seccion">
         <div class="card-header">
           <div>
-            <h2 class="card-title">
-              Saldos de cuentas, inmuebles, deudas y valoraciones manuales
-            </h2>
+            <h2 class="card-title">Saldos de cuentas, inmuebles, deudas y valoraciones manuales</h2>
             <p class="card-sub">
-              Anota el saldo de tus cuentas bancarias, el valor tasado de tus inmuebles o el
-              capital pendiente de tus préstamos.
+              Anota el saldo de tus cuentas bancarias, el valor tasado de tus inmuebles o el capital
+              pendiente de tus préstamos.
             </p>
           </div>
           <div class="header-btns">
@@ -57,7 +55,12 @@ import { ValoracionCfg } from '../../models/portfolio.model';
           <span class="tag mono">{{ valoracionesFiltradas().length }} registros</span>
         </div>
 
-        <div class="tabla-scroll">
+        <div
+          class="tabla-scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Listado de saldos y valoraciones manuales"
+        >
           <table class="tabla-datos">
             <thead>
               <tr>
@@ -81,9 +84,7 @@ import { ValoracionCfg } from '../../models/portfolio.model';
                   <td class="num mono valor-privado">{{ fmt.eur(v.valor, 2) }}</td>
                   <td class="num mono valor-privado">
                     {{
-                      v.aportado !== null && v.aportado !== undefined
-                        ? fmt.eur(v.aportado, 2)
-                        : '—'
+                      v.aportado !== null && v.aportado !== undefined ? fmt.eur(v.aportado, 2) : '—'
                     }}
                   </td>
                   <td class="num celda-acciones">

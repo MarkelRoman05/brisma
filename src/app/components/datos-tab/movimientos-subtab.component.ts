@@ -160,7 +160,12 @@ export type FiltroMovTipo = 'todos' | 'compra' | 'venta' | 'dividendo' | 'comisi
           </div>
         </div>
 
-        <div class="tabla-scroll">
+        <div
+          class="tabla-scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Listado de movimientos y operaciones"
+        >
           <table class="tabla-datos">
             <thead>
               <tr>
@@ -223,7 +228,7 @@ export type FiltroMovTipo = 'todos' | 'compra' | 'venta' | 'dividendo' | 'comisi
                       </small>
                     }
                   </td>
-                  <td class="muted">{{ m.nota || '—' }}</td>
+                  <td class="muted celda-nota">{{ m.nota || '—' }}</td>
                   <td class="num celda-acciones">
                     <button
                       type="button"
@@ -302,7 +307,8 @@ export class MovimientosSubtabComponent {
         if (filtroTipo !== 'todos' && m.tipo !== filtroTipo) return false;
         if (!q) return true;
         const dest = m.productoDestino ? this.nombreProducto(m.productoDestino) : '';
-        const texto = `${this.nombreProducto(m.producto)} ${dest} ${m.nota || ''} ${m.tipo}`.toLowerCase();
+        const texto =
+          `${this.nombreProducto(m.producto)} ${dest} ${m.nota || ''} ${m.tipo}`.toLowerCase();
         return texto.includes(q);
       })
       .slice()

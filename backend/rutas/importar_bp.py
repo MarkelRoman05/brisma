@@ -33,6 +33,14 @@ def api_importar_previsualizar():
         producto_por_defecto = request.form.get("productoPorDefecto")
 
     uid_lock = srv.uid_actual()
+    if origen == "myinvestor":
+        from .. import planes
+        sub = srv.suscripcion_actual(uid_lock)
+        if not sub["esPro"]:
+            return planes.respuesta_requiere_pro(
+                "importador_myinvestor",
+                "El importador automático de extractos CSV de MyInvestor está incluido en Capitalia Pro.",
+            )
     carpeta_motor = srv.dir_trabajo_motor()
     with srv._obtener_cerrojo(uid_lock):
         _, cfg, _, _ = srv.obtener_estado_usuario()
@@ -62,13 +70,31 @@ def api_importar_previsualizar():
 
 @importar_bp.post("/api/importar/confirmar")
 def api_importar_confirmar():
-    from .. import servidor as srv
+    from .. import planes, servidor as srv
 
     uid = srv.uid_actual() or 0
     token = (request.get_json(silent=True) or {}).get("token")
-    plan = srv.PLANES.pop((uid, token), None) if token else srv.PLANES.pop((uid, "ultimo"), None)
+    plan = srv.PLANES.get((uid, token)) if token else srv.PLANES.get((uid, "ultimo"))
     if plan is None:
         return jsonify(ok=False, error="La vista previa ha caducado: vuelve a revisar el archivo.", errores=["La vista previa ha caducado: vuelve a revisar el archivo."]), 400
+
+    sub = srv.suscripcion_actual(srv.uid_actual())
+    if not sub["esPro"]:
+        _, cfg_actual, _, _ = srv.obtener_estado_usuario()
+        num_actuales = len((cfg_actual or {}).get("productos") or [])
+        informe_prev = srv.importar.vista_previa(cfg_actual, plan)
+        num_nuevos = len(informe_prev.get("productosNuevos") or [])
+        max_p = planes.LIMITES_FREE["maxProductos"]
+        if num_actuales + num_nuevos > max_p:
+            return planes.respuesta_requiere_pro(
+                "max_productos",
+                f"Esta importación superaría el límite de {max_p} productos del plan Gratis. Pasa a Capitalia Pro para productos ilimitados.",
+            )
+
+    if token:
+        srv.PLANES.pop((uid, token), None)
+    else:
+        srv.PLANES.pop((uid, "ultimo"), None)
     informe = {}
 
     def fn(cfg):

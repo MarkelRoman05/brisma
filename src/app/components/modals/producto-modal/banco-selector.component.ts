@@ -32,12 +32,14 @@ function normalizarTexto(s: string): string {
     '(document:keydown.escape)': 'alEscape($event)',
   },
   template: `
-    <div class="banco-sel" [class.abierto]="abierto()">
+    <div class="banco-sel" [class.abierto]="abierto()" [class.invalido]="invalido()">
       <div class="banco-sel-trigger-wrap">
         <button
           type="button"
           class="banco-sel-trigger"
           [attr.aria-expanded]="abierto()"
+          [attr.aria-required]="requerido() ? 'true' : null"
+          [attr.aria-invalid]="invalido() ? 'true' : null"
           aria-haspopup="listbox"
           (click)="alternar()"
         >
@@ -300,6 +302,8 @@ export class BancoSelectorComponent implements OnDestroy {
 
   readonly valor = model<string>('');
   readonly entidadesCartera = input<string[]>([]);
+  readonly requerido = input<boolean>(false);
+  readonly invalido = input<boolean>(false);
   readonly entidadSeleccionada = output<EntidadBanco | null>();
 
   readonly abierto = signal(false);

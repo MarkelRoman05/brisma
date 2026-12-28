@@ -68,7 +68,11 @@ export class SvgChartComponent implements OnInit, OnDestroy {
     const el = this.contenedor().nativeElement;
     if (typeof ResizeObserver !== 'undefined') {
       this.ro = new ResizeObserver(() => {
-        if (this.destroyed || el.clientWidth <= 0 || Math.abs(el.clientWidth - this.lastWidth) < 2) {
+        if (
+          this.destroyed ||
+          el.clientWidth <= 0 ||
+          Math.abs(el.clientWidth - this.lastWidth) < 2
+        ) {
           return;
         }
         if (this.rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
@@ -80,7 +84,11 @@ export class SvgChartComponent implements OnInit, OnDestroy {
         }
         this.rafId = requestAnimationFrame(() => {
           this.rafId = null;
-          if (this.destroyed || el.clientWidth <= 0 || Math.abs(el.clientWidth - this.lastWidth) < 2) {
+          if (
+            this.destroyed ||
+            el.clientWidth <= 0 ||
+            Math.abs(el.clientWidth - this.lastWidth) < 2
+          ) {
             return;
           }
           this.dibujar(el, this.renderFn(), this.config(), this.ariaLabel());
@@ -104,7 +112,7 @@ export class SvgChartComponent implements OnInit, OnDestroy {
     el: HTMLElement,
     fn: ChartRenderFn | null,
     cfg: ChartConfig | null,
-    label: string | null
+    label: string | null,
   ): void {
     if (fn) {
       fn(el);
@@ -120,7 +128,7 @@ export class SvgChartComponent implements OnInit, OnDestroy {
   private aplicarAccesibilidad(
     el: HTMLElement,
     cfg: ChartConfig | null,
-    customLabel: string | null
+    customLabel: string | null,
   ): void {
     const svg = el.querySelector('svg');
     if (!svg) return;

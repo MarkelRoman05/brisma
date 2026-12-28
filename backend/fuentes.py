@@ -11,6 +11,8 @@ import html as html_lib
 import json
 import os
 import re
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -19,6 +21,22 @@ from concurrent.futures import ThreadPoolExecutor
 CACHE = "cache"
 SIN_RED = False
 SOLO_FALTAN = False
+LIVE_TTL_YAHOO = 20.0
+LIVE_TTL_COINGECKO = 20.0
+LIVE_TTL_MORNINGSTAR = 300.0
+LIVE_STALE_MAX = 600.0
+BINANCE_FALLBACK_SYMBOLS = {
+    "bitcoin": "BTCEUR",
+    "ethereum": "ETHEUR",
+    "solana": "SOLEUR",
+    "cardano": "ADAEUR",
+    "ripple": "XRPEUR",
+}
+_CACHE_LOCK = threading.Lock()
+_LIVE_CACHE_LOCK = threading.Lock()
+_CG_FETCH_LOCK = threading.Lock()
+_LIVE_CACHE = {}
+_LIVE_INFLIGHT = {}
 UA = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -60,8 +78,71 @@ _COTIZACIONES = {}
 
 
 def aviso(txt):
-    AVISOS.append(txt)
+    with _CACHE_LOCK:
+        AVISOS.append(txt)
     print("  [!] " + txt)
+
+
+def limpiar_cache_vivo():
+    """Limpia la caché en memoria de precios intradía y estado singleflight."""
+    with _LIVE_CACHE_LOCK:
+        _LIVE_CACHE.clear()
+        _LIVE_INFLIGHT.clear()
+
+
+def _live_get_cached(clave, max_age):
+    ahora = time.monotonic()
+    with _LIVE_CACHE_LOCK:
+        entry = _LIVE_CACHE.get(clave)
+        if entry is not None and (ahora - entry["ts"]) < max_age:
+            return entry["val"], True
+    return None, False
+
+
+def _live_set_cached(clave, val):
+    with _LIVE_CACHE_LOCK:
+        _LIVE_CACHE[clave] = {"val": val, "ts": time.monotonic()}
+
+
+def _live_cached(clave, ttl, fetcher, max_wait=6.0):
+    """Caché TTL en memoria con coalescing (singleflight) y fallback stale-while-error."""
+    val, hit = _live_get_cached(clave, ttl)
+    if hit:
+        return val
+
+    lider = False
+    with _LIVE_CACHE_LOCK:
+        ahora = time.monotonic()
+        entry = _LIVE_CACHE.get(clave)
+        if entry is not None and (ahora - entry["ts"]) < ttl:
+            return entry["val"]
+        evento = _LIVE_INFLIGHT.get(clave)
+        if evento is None:
+            evento = threading.Event()
+            _LIVE_INFLIGHT[clave] = evento
+            lider = True
+
+    if not lider:
+        evento.wait(timeout=max_wait)
+        val, hit = _live_get_cached(clave, LIVE_STALE_MAX)
+        return val if hit else None
+
+    resultado = None
+    try:
+        resultado = fetcher()
+    except Exception:
+        resultado = None
+    finally:
+        with _LIVE_CACHE_LOCK:
+            if resultado is not None:
+                _LIVE_CACHE[clave] = {"val": resultado, "ts": time.monotonic()}
+            _LIVE_INFLIGHT.pop(clave, None)
+            evento.set()
+
+    if resultado is not None:
+        return resultado
+    stale, hit = _live_get_cached(clave, LIVE_STALE_MAX)
+    return stale if hit else None
 
 
 def configurar_entorno(cache_dir, sin_red=False, solo_faltan=False, limpiar=True):
@@ -72,8 +153,10 @@ def configurar_entorno(cache_dir, sin_red=False, solo_faltan=False, limpiar=True
     if limpiar:
         _MS_SERIES_CAIDA = False
         _MS_CLAVE_ACTIVA = None
-        AVISOS.clear()
-        _COTIZACIONES.clear()
+        with _CACHE_LOCK:
+            AVISOS.clear()
+            _COTIZACIONES.clear()
+        limpiar_cache_vivo()
 
 
 def _d(s):
@@ -85,18 +168,25 @@ def _r4(x):
 
 
 def lee_cache(ruta):
-    if os.path.exists(ruta):
-        try:
-            with open(ruta, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            pass
+    with _CACHE_LOCK:
+        if os.path.exists(ruta):
+            try:
+                with open(ruta, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception:
+                pass
     return {}
 
 
 def guarda_cache(ruta, serie):
-    with open(ruta, "w", encoding="utf-8") as f:
-        json.dump(serie, f)
+    with _CACHE_LOCK:
+        directorio = os.path.dirname(ruta)
+        if directorio:
+            os.makedirs(directorio, exist_ok=True)
+        tmp = f"{ruta}.{os.getpid()}.{threading.get_ident()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(serie, f)
+        os.replace(tmp, ruta)
 
 
 def clave_serie(p):
@@ -385,7 +475,7 @@ def consultar_morningstar_ts(secid, universo, fecha_inicio, fecha_fin, timeout=3
     return "auth_failed", ultimo_err
 
 
-def _ms_ultimo_vl_detalle(secid, previo=None):
+def _ms_ultimo_vl_detalle(secid, previo=None, timeout=20):
     """Último VL vía screener de Morningstar. Devuelve (fecha, valor, universo, moneda) o None."""
     if not _SECID_MS_RE.fullmatch(secid or ""):
         return None
@@ -397,7 +487,7 @@ def _ms_ultimo_vl_detalle(secid, previo=None):
     url = "https://lt.morningstar.com/api/rest.svc/9vehuxllxs/security/screener?" + urllib.parse.urlencode(q, safe="|$")
     try:
         req = urllib.request.Request(url, headers=UA)
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             filas = json.loads(resp.read().decode("utf-8", "replace")).get("rows", [])
         for r in filas:
             if r.get("SecId") == secid and r.get("ClosePrice") and r.get("ClosePriceDate"):
@@ -680,65 +770,130 @@ def descargar_coingecko(coin, dias=365):
     return previo
 
 
-def precio_yahoo_vivo(simbolo):
-    """Obtiene el último precio de mercado intradía de Yahoo Finance para un símbolo."""
+def precio_yahoo_vivo(simbolo, timeout=5):
+    """Obtiene el último precio de mercado intradía de Yahoo Finance con caché TTL y stale fallback."""
     if not simbolo:
         return None
-    url = (
-        "https://query1.finance.yahoo.com/v8/finance/chart/"
-        f"{urllib.parse.quote(simbolo)}?range=1d&interval=1m"
-    )
-    try:
+
+    def _fetch():
+        url = (
+            "https://query1.finance.yahoo.com/v8/finance/chart/"
+            f"{urllib.parse.quote(simbolo)}?range=1d&interval=1m"
+        )
         req = urllib.request.Request(url, headers=UA)
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             bruto = json.loads(resp.read().decode("utf-8", "replace"))
         meta = bruto["chart"]["result"][0]["meta"]
         precio = meta.get("regularMarketPrice")
         if precio is not None and float(precio) > 0:
             return float(precio)
-    except Exception:
         return None
-    return None
+
+    return _live_cached("yh:" + simbolo, LIVE_TTL_YAHOO, _fetch, max_wait=timeout + 1.0)
 
 
-def precios_coingecko_vivo(coins):
-    """Obtiene precios en EUR en tiempo real de CoinGecko (con respaldo Binance para BTC)."""
+def precio_morningstar_vivo(secid, timeout=5):
+    """Obtiene (precio, moneda) del último VL de Morningstar con caché TTL y stale fallback."""
+    if not secid:
+        return None
+
+    def _fetch():
+        det = _ms_ultimo_vl_detalle(secid, timeout=timeout)
+        if not det:
+            return None
+        val = det[1]
+        mon = (det[3] if len(det) > 3 else "EUR") or "EUR"
+        if val is not None and float(val) > 0:
+            return (float(val), mon.strip())
+        return None
+
+    return _live_cached("ms:" + secid, LIVE_TTL_MORNINGSTAR, _fetch, max_wait=timeout + 1.0)
+
+
+def _precio_binance_vivo(simbolo_binance, timeout=4):
+    if not simbolo_binance:
+        return None
+    req = urllib.request.Request(
+        f"https://api.binance.com/api/v3/ticker/price?symbol={urllib.parse.quote(simbolo_binance)}",
+        headers=UA,
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        j = json.loads(resp.read().decode("utf-8", "replace"))
+    val = float(j.get("price") or 0)
+    return val if val > 0 else None
+
+
+def precios_coingecko_vivo(coins, timeout=5):
+    """Obtiene precios en EUR de CoinGecko con caché TTL, lote único, fallback Binance y stale fallback."""
     unicos = sorted({c for c in coins if c})
     if not unicos:
         return {}
     out = {}
-    try:
-        ids = urllib.parse.quote(",".join(unicos))
-        url = f"https://api.coingecko.com/api/v3/simple/price?ids={ids}&vs_currencies=eur"
-        req = urllib.request.Request(url, headers=UA)
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            datos = json.loads(resp.read().decode("utf-8", "replace"))
-        for c in unicos:
-            val = (datos.get(c) or {}).get("eur")
-            if val is not None and float(val) > 0:
-                out[c] = float(val)
-    except Exception:
-        pass
-    if "bitcoin" in unicos and "bitcoin" not in out:
-        try:
-            req = urllib.request.Request(
-                "https://api.binance.com/api/v3/ticker/price?symbol=BTCEUR",
-                headers=UA,
-            )
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                j = json.loads(resp.read().decode("utf-8", "replace"))
-            val = float(j.get("price") or 0)
-            if val > 0:
-                out["bitcoin"] = val
-        except Exception:
-            pass
+    pendientes = []
+    for c in unicos:
+        val, hit = _live_get_cached("cg:" + c, LIVE_TTL_COINGECKO)
+        if hit and val is not None:
+            out[c] = val
+        else:
+            pendientes.append(c)
+
+    if not pendientes:
+        return out
+
+    with _CG_FETCH_LOCK:
+        # Re-comprobar caché tras adquirir el lock (evita peticiones duplicadas concurrentes)
+        aun_pendientes = []
+        for c in pendientes:
+            val, hit = _live_get_cached("cg:" + c, LIVE_TTL_COINGECKO)
+            if hit and val is not None:
+                out[c] = val
+            else:
+                aun_pendientes.append(c)
+
+        if aun_pendientes:
+            try:
+                ids = urllib.parse.quote(",".join(aun_pendientes))
+                url = f"https://api.coingecko.com/api/v3/simple/price?ids={ids}&vs_currencies=eur"
+                req = urllib.request.Request(url, headers=UA)
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    datos = json.loads(resp.read().decode("utf-8", "replace"))
+                for c in aun_pendientes:
+                    val = (datos.get(c) or {}).get("eur")
+                    if val is not None and float(val) > 0:
+                        fval = float(val)
+                        out[c] = fval
+                        _live_set_cached("cg:" + c, fval)
+            except Exception:
+                pass
+
+            for c in aun_pendientes:
+                if c in out:
+                    continue
+                par_binance = BINANCE_FALLBACK_SYMBOLS.get(c)
+                if par_binance:
+                    try:
+                        val = _precio_binance_vivo(par_binance, timeout=min(4, timeout))
+                        if val is not None and val > 0:
+                            out[c] = val
+                            _live_set_cached("cg:" + c, val)
+                    except Exception:
+                        pass
+
+            # Stale-while-error si siguen faltando monedas
+            for c in aun_pendientes:
+                if c in out:
+                    continue
+                stale, hit = _live_get_cached("cg:" + c, LIVE_STALE_MAX)
+                if hit and stale is not None:
+                    out[c] = stale
     return out
 
 
 def obtener_precios_vivo(productos_cfg):
-    """Devuelve {producto_id: precio_eur_vivo} en paralelo para acciones, ETFs y cripto."""
+    """Devuelve {producto_id: precio_eur_vivo} en paralelo para acciones, ETFs, cripto y fondos Morningstar."""
     simbolos_yh = set()
     coins_cg = set()
+    secids_ms = set()
     for p in productos_cfg or []:
         f = p.get("fuente")
         cod = p.get("codigo")
@@ -754,17 +909,25 @@ def obtener_precios_vivo(productos_cfg):
                     simbolos_yh.add(fx_resp)
         elif f == "coingecko" and cod:
             coins_cg.add(cod)
+        elif f == "morningstar" and cod:
+            secids_ms.add(cod)
+            fx_sim, _ = simbolo_fx(p.get("moneda"))
+            if fx_sim:
+                simbolos_yh.add(fx_sim)
         if p.get("vivo"):
             coins_cg.add(p["vivo"])
 
-    if not simbolos_yh and not coins_cg:
+    if not simbolos_yh and not coins_cg and not secids_ms:
         return {}
 
     precios_yh = {}
     precios_cg = {}
-    max_workers = min(8, max(1, len(simbolos_yh) + (1 if coins_cg else 0)))
+    precios_ms = {}
+    total_tareas = len(simbolos_yh) + len(secids_ms) + (1 if coins_cg else 0)
+    max_workers = min(10, max(1, total_tareas))
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         fut_yh = {s: pool.submit(precio_yahoo_vivo, s) for s in simbolos_yh}
+        fut_ms = {s: pool.submit(precio_morningstar_vivo, s) for s in secids_ms}
         fut_cg = pool.submit(precios_coingecko_vivo, coins_cg) if coins_cg else None
         for s, fut in fut_yh.items():
             try:
@@ -773,12 +936,33 @@ def obtener_precios_vivo(productos_cfg):
                     precios_yh[s] = val
             except Exception:
                 pass
+        for s, fut in fut_ms.items():
+            try:
+                val = fut.result()
+                if val is not None:
+                    precios_ms[s] = val
+            except Exception:
+                pass
         if fut_cg is not None:
             try:
                 precios_cg = fut_cg.result() or {}
             except Exception:
                 precios_cg = {}
 
+    def _convertir_eur(px, mon):
+        fx_sim, factor = simbolo_fx(mon)
+        if not fx_sim:
+            return _r4(px * factor)
+        fx_val = precios_yh.get(fx_sim)
+        if fx_val is None:
+            fx_val = precio_yahoo_vivo(fx_sim)
+            if fx_val is not None:
+                precios_yh[fx_sim] = fx_val
+        if fx_val:
+            return _r4(px * factor * fx_val)
+        return None
+
+    mapa_isin_yh = None
     resultado = {}
     for p in productos_cfg or []:
         pid = p.get("id")
@@ -793,17 +977,42 @@ def obtener_precios_vivo(productos_cfg):
                 px = precios_yh.get(p["respaldo"])
                 mon = p.get("respaldoMoneda")
             if px is not None:
-                fx_sim, factor = simbolo_fx(mon)
-                if fx_sim:
-                    fx_val = precios_yh.get(fx_sim)
-                    if fx_val:
-                        resultado[pid] = _r4(px * factor * fx_val)
-                else:
-                    resultado[pid] = _r4(px * factor)
+                eur = _convertir_eur(px, mon)
+                if eur is not None:
+                    resultado[pid] = eur
         elif f == "coingecko" and cod:
             px = precios_cg.get(cod)
             if px is not None:
                 resultado[pid] = _r4(px)
+        elif f == "morningstar" and cod:
+            ms_dato = precios_ms.get(cod)
+            if ms_dato is not None:
+                px, mon_ms = ms_dato
+                eur = _convertir_eur(px, mon_ms)
+                if eur is not None:
+                    resultado[pid] = eur
+                    continue
+            # Fallback a ticker Yahoo cacheado si Morningstar no responde
+            tk = None
+            if cod.startswith("0P"):
+                tk = cod + ".F"
+            else:
+                if mapa_isin_yh is None:
+                    mapa_isin_yh = lee_cache(os.path.join(CACHE, "_isin_yahoo.json"))
+                tk = mapa_isin_yh.get(cod)
+            if tk:
+                px_yh = precios_yh.get(tk)
+                if px_yh is None:
+                    px_yh = precio_yahoo_vivo(tk)
+                    if px_yh is not None:
+                        precios_yh[tk] = px_yh
+                if px_yh is not None:
+                    mon_yh = _moneda_yahoo(tk, fallback=None)
+                    if not mon_yh:
+                        mon_yh = "EUR" if tk.endswith(".F") else p.get("moneda")
+                    eur = _convertir_eur(px_yh, mon_yh)
+                    if eur is not None:
+                        resultado[pid] = eur
     return resultado
 
 

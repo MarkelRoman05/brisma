@@ -20,8 +20,8 @@ svg.spark {
 }
 
 .grafico .rejilla {
-  stroke: var(--border);
-  stroke-dasharray: 3 3;
+  stroke: var(--border-subtle);
+  stroke-dasharray: 2 3;
   stroke-width: 1;
 }
 
@@ -114,9 +114,9 @@ svg.spark {
 .grafico .donutEtiqueta {
   fill: var(--muted);
   font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .grafico .donutValor {
@@ -134,10 +134,10 @@ svg.spark {
   z-index: 60;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   padding: 0.55rem 0.75rem;
   font-size: 0.76rem;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
+  box-shadow: var(--shadow-popover);
   min-width: 185px;
   max-width: min(320px, calc(100vw - 24px));
   opacity: 0;

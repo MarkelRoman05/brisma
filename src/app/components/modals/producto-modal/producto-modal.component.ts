@@ -12,6 +12,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { PortfolioStoreService } from '../../../services/portfolio-store.service';
 import { FormatService } from '../../../services/format.service';
+import { ProductThemeService } from '../../../services/product-theme.service';
 import {
   EntidadBanco,
   ProductoCfg,
@@ -57,208 +58,279 @@ import {
 
           <div class="pm-body">
             <!-- Selector de tipo de seguimiento -->
-            <div class="pm-mode-grid" role="group" aria-label="Tipo de seguimiento del producto">
-              <button
-                type="button"
-                class="pm-mode-card"
-                [class.on]="modoModalProd() === 'cotizado'"
-                (click)="cambiarModoModalProd('cotizado')"
-              >
-                <span class="pm-mode-ico" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-                    <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
-                  </svg>
-                </span>
-                <span class="pm-mode-txt">
-                  <strong>Activo cotizado</strong>
-                  <small>Fondo, ETF, acción o cripto</small>
-                </span>
-              </button>
+            @if (!productoEditar()) {
+              <div class="pm-mode-grid" role="group" aria-label="Tipo de seguimiento del producto">
+                <button
+                  type="button"
+                  class="pm-mode-card"
+                  [class.on]="modoModalProd() === 'cotizado'"
+                  (click)="cambiarModoModalProd('cotizado')"
+                >
+                  <span class="pm-mode-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                      <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
+                    </svg>
+                  </span>
+                  <span class="pm-mode-txt">
+                    <strong>Activo cotizado</strong>
+                    <small>Fondo, ETF, acción o cripto</small>
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                class="pm-mode-card"
-                [class.on]="modoModalProd() === 'manual'"
-                (click)="cambiarModoModalProd('manual')"
-              >
-                <span class="pm-mode-ico" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-                    <path
-                      d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"
-                    />
-                    <path d="M16 12h5v4h-5a2 2 0 0 1 0-4Z" />
-                  </svg>
-                </span>
-                <span class="pm-mode-txt">
-                  <strong>Saldo manual</strong>
-                  <small>Cuenta, efectivo, inmueble o deuda</small>
-                </span>
-              </button>
-            </div>
-
-            <!-- Buscador automático para activos cotizados -->
-            @if (modoModalProd() === 'cotizado') {
-              <cap-producto-buscador
-                [entidadActual]="formProd.entidad || ''"
-                [bancoSeleccionado]="bancoSeleccionado()"
-                [resetToken]="resetBuscadorToken()"
-                [(activoSeleccionado)]="activoSeleccionado"
-                (resultadoSeleccionado)="onResultadoSeleccionado($event)"
-                (carteraImportada)="onCarteraImportada($event)"
-              />
+                <button
+                  type="button"
+                  class="pm-mode-card"
+                  [class.on]="modoModalProd() === 'manual'"
+                  (click)="cambiarModoModalProd('manual')"
+                >
+                  <span class="pm-mode-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                      <path
+                        d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"
+                      />
+                      <path d="M16 12h5v4h-5a2 2 0 0 1 0-4Z" />
+                    </svg>
+                  </span>
+                  <span class="pm-mode-txt">
+                    <strong>Saldo manual</strong>
+                    <small>Cuenta, efectivo, inmueble o deuda</small>
+                  </span>
+                </button>
+              </div>
             }
 
-            <form id="form-producto" (ngSubmit)="guardar()" class="pm-sections">
-              <!-- SECCIÓN 1: BANCO Y DATOS PRINCIPALES -->
-              <section class="pm-section">
-                <h4 class="pm-section-title">Entidad y datos principales</h4>
-                <div class="form-grid-2">
-                  <div class="campo campo-full">
-                    <label>Banco, bróker o entidad donde lo tienes contratado</label>
-                    <cap-banco-selector
-                      [valor]="formProd.entidad || ''"
-                      (valorChange)="formProd.entidad = $event"
-                      (entidadSeleccionada)="bancoSeleccionado.set($event)"
-                      [entidadesCartera]="entidadesCartera()"
-                    />
+            <!-- Buscador automático o ficha oficial bloqueada para activos cotizados -->
+            @if (modoModalProd() === 'cotizado') {
+              @if (esEdicionCotizado()) {
+                <section class="pm-search-card" aria-label="Datos oficiales del activo">
+                  <div class="pm-linked-card pm-linked-card-readonly">
+                    <div class="pm-linked-main">
+                      <div class="pm-linked-badges">
+                        <span [class]="claseBadgeTipo(formProd.tipo)">
+                          {{ etiquetaTipo(formProd.tipo) }}
+                        </span>
+                        @if (formProd.identificador) {
+                          <span class="tag pm-tag-isin mono">{{ formProd.identificador }}</span>
+                        }
+                        @if (formProd.moneda) {
+                          <span
+                            class="tag"
+                            [class.pm-tag-eur]="formProd.moneda === 'EUR'"
+                            [class.pm-tag-fx]="formProd.moneda !== 'EUR'"
+                          >
+                            {{ formProd.moneda }}
+                          </span>
+                        }
+                        @if (formProd.fuente) {
+                          <span class="tag">{{ etiquetaFuente(formProd.fuente) }}</span>
+                        }
+                        <span class="tag pm-tag-locked">
+                          <cap-icon name="lock" [size]="11" />
+                          <span>Datos oficiales</span>
+                        </span>
+                      </div>
+                      <strong class="pm-linked-name">{{ formProd.nombre }}</strong>
+                      @if (
+                        formProd.gestora ||
+                        formProd.clase ||
+                        formProd.ter !== null && formProd.ter !== undefined ||
+                        formProd.riesgo
+                      ) {
+                        <span class="pm-linked-sub">
+                          @if (formProd.gestora) {
+                            <strong>{{ formProd.gestora }}</strong>
+                          }
+                          @if (formProd.gestora && formProd.clase) {
+                            ·
+                          }
+                          {{ formProd.clase }}
+                          @if (formProd.ter !== null && formProd.ter !== undefined) {
+                            @if (formProd.gestora || formProd.clase) {
+                              ·
+                            }
+                            TER {{ fmt.num(formProd.ter, 2) }}%
+                          }
+                          @if (formProd.riesgo) {
+                            @if (
+                              formProd.gestora ||
+                              formProd.clase ||
+                              (formProd.ter !== null && formProd.ter !== undefined)
+                            ) {
+                              ·
+                            }
+                            SRRI {{ formProd.riesgo }}/7
+                          }
+                        </span>
+                      }
+                    </div>
                   </div>
+                </section>
+              } @else {
+                <cap-producto-buscador
+                  [entidadActual]="formProd.entidad || ''"
+                  [bancoSeleccionado]="bancoSeleccionado()"
+                  [resetToken]="resetBuscadorToken()"
+                  [activoSeleccionado]="activoSeleccionado()"
+                  (activoSeleccionadoChange)="onActivoSeleccionadoChange($event)"
+                  (resultadoSeleccionado)="onResultadoSeleccionado($event)"
+                  (carteraImportada)="onCarteraImportada($event)"
+                  (usarSaldoManual)="cambiarModoModalProd('manual')"
+                />
+              }
+            }
 
-                  <div class="campo">
-                    <label for="pr-nombre">Nombre completo</label>
-                    <input
-                      id="pr-nombre"
-                      type="text"
-                      [(ngModel)]="formProd.nombre"
-                      name="nombre"
-                      required
-                      placeholder="Ej. Vanguard Global Stock Index"
-                    />
-                  </div>
-
-                  <div class="campo">
-                    <label for="pr-corto">Nombre corto (para gráficos)</label>
-                    <input
-                      id="pr-corto"
-                      type="text"
-                      [(ngModel)]="formProd.corto"
-                      name="corto"
-                      placeholder="Ej. MSCI World"
-                    />
-                  </div>
-
-                  <div class="campo">
-                    <label for="pr-tipo">Tipo de activo</label>
-                    <select id="pr-tipo" class="input-select" [(ngModel)]="formProd.tipo" name="tipo">
-                      <option value="fondo">Fondo de inversión</option>
-                      <option value="etf">ETF</option>
-                      <option value="pension">Plan de pensiones</option>
-                      <option value="bono">Bono / Renta fija / Depósito</option>
-                      <option value="accion">Acción</option>
-                      <option value="cripto">Criptomoneda</option>
-                      <option value="commodity">Materia prima</option>
-                      <option value="efectivo">Efectivo y cuentas</option>
-                      <option value="inmueble">Inmueble</option>
-                      <option value="deuda">Deuda / Préstamo (resta al patrimonio)</option>
-                      <option value="otro">Otro activo</option>
-                    </select>
-                  </div>
-
-                  <div class="campo">
-                    <label for="pr-clase">Clase de activo (para distribución)</label>
-                    <input
-                      id="pr-clase"
-                      type="text"
-                      list="clases-sugeridas"
-                      [(ngModel)]="formProd.clase"
-                      name="clase"
-                      placeholder="Ej. Renta variable global, Liquidez, Cripto…"
-                    />
-                    <datalist id="clases-sugeridas">
-                      <option value="Renta variable global"></option>
-                      <option value="Renta variable EE. UU."></option>
-                      <option value="Renta variable Europa"></option>
-                      <option value="Renta variable emergente"></option>
-                      <option value="Renta fija"></option>
-                      <option value="Monetario"></option>
-                      <option value="Liquidez"></option>
-                      <option value="Criptomonedas"></option>
-                      <option value="Materias primas"></option>
-                      <option value="Inmobiliario"></option>
-                      <option value="Deuda y préstamos"></option>
-                    </datalist>
-                  </div>
-                </div>
-              </section>
-
-              <!-- SECCIÓN 2: IDENTIFICACIÓN Y MÉTRICAS -->
-              <section class="pm-section">
-                <h4 class="pm-section-title">Identificación y métricas</h4>
-                <div class="form-grid-2">
-                  <div class="campo" [class.campo-full]="modoModalProd() === 'manual'">
-                    <label for="pr-ident">ISIN, Ticker o referencia</label>
-                    <input
-                      id="pr-ident"
-                      type="text"
-                      [(ngModel)]="formProd.identificador"
-                      name="identificador"
-                      placeholder="Ej. IE00B03HCZ61"
-                    />
-                  </div>
-
-                  @if (modoModalProd() === 'cotizado') {
-                    <div class="campo">
-                      <label for="pr-gestora">Gestora o emisor</label>
-                      <input
-                        id="pr-gestora"
-                        type="text"
-                        [(ngModel)]="formProd.gestora"
-                        name="gestora"
-                        placeholder="Ej. Vanguard, BlackRock, Fidelity…"
+            @if (mostrarFormulario()) {
+              <form id="form-producto" (ngSubmit)="guardar()" class="pm-sections">
+                <!-- SECCIÓN 1: BANCO Y DATOS PRINCIPALES -->
+                <section class="pm-section">
+                  <h4 class="pm-section-title">
+                    {{
+                      datosOficialesBloqueados()
+                        ? 'Entidad y nombre para mostrar'
+                        : 'Entidad y datos principales'
+                    }}
+                  </h4>
+                  <div class="form-grid-2">
+                    <div class="campo campo-full">
+                      <label class="pm-label-req">
+                        <span>Banco, bróker o entidad donde lo tienes contratado</span>
+                        <span class="pm-req-badge">Obligatorio</span>
+                      </label>
+                      <cap-banco-selector
+                        [valor]="formProd.entidad || ''"
+                        (valorChange)="onEntidadChange($event)"
+                        (entidadSeleccionada)="bancoSeleccionado.set($event)"
+                        [entidadesCartera]="entidadesCartera()"
+                        [requerido]="true"
+                        [invalido]="errorEntidad()"
                       />
+                      @if (errorEntidad()) {
+                        <p class="pm-field-error" role="alert">
+                          <cap-icon name="alert" [size]="14" />
+                          <span>Selecciona el banco, bróker o entidad donde lo tienes contratado.</span>
+                        </p>
+                      }
                     </div>
 
-                    <div class="campo">
-                      <label for="pr-ter">Comisión anual TER (%)</label>
-                      <input
-                        id="pr-ter"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        [(ngModel)]="formProd.ter"
-                        name="ter"
-                        placeholder="Ej. 0.12"
-                      />
-                    </div>
+                    @if (datosOficialesBloqueados()) {
+                      <div class="campo campo-full">
+                        <label for="pr-corto">Nombre para mostrar (opcional)</label>
+                        <input
+                          id="pr-corto"
+                          type="text"
+                          [(ngModel)]="formProd.corto"
+                          name="corto"
+                          placeholder="Ej. S&P 500, MSCI World…"
+                        />
+                        <small class="pm-field-hint">
+                          Se usa en tarjetas y gráficos. Los datos oficiales del producto se
+                          mantienen bloqueados.
+                        </small>
+                      </div>
+                    } @else {
+                      <div class="campo">
+                        <label for="pr-nombre">Nombre completo</label>
+                        <input
+                          id="pr-nombre"
+                          type="text"
+                          [(ngModel)]="formProd.nombre"
+                          name="nombre"
+                          required
+                          placeholder="Ej. Vanguard Global Stock Index"
+                        />
+                      </div>
 
-                    <div class="campo">
-                      <label for="pr-riesgo">Nivel de riesgo SRRI (1 a 7)</label>
-                      <input
-                        id="pr-riesgo"
-                        type="number"
-                        step="1"
-                        min="1"
-                        max="7"
-                        [(ngModel)]="formProd.riesgo"
-                        name="riesgo"
-                        placeholder="Ej. 5"
-                      />
+                      <div class="campo">
+                        <label for="pr-corto">Nombre corto (para gráficos)</label>
+                        <input
+                          id="pr-corto"
+                          type="text"
+                          [(ngModel)]="formProd.corto"
+                          name="corto"
+                          placeholder="Ej. MSCI World"
+                        />
+                      </div>
+
+                      <div class="campo">
+                        <label for="pr-tipo">Tipo de activo</label>
+                        <select
+                          id="pr-tipo"
+                          class="input-select"
+                          [ngModel]="formProd.tipo"
+                          (ngModelChange)="onTipoProductoChange($event)"
+                          name="tipo"
+                        >
+                          <option value="efectivo">Efectivo y cuentas</option>
+                          <option value="bono">Depósito / Bono / Renta fija</option>
+                          <option value="inmueble">Inmueble</option>
+                          <option value="deuda">Deuda / Préstamo (resta al patrimonio)</option>
+                          <option value="otro">Otro activo</option>
+                          @if (esTipoLegacyManual(formProd.tipo)) {
+                            <option [value]="formProd.tipo">{{ etiquetaTipo(formProd.tipo) }}</option>
+                          }
+                        </select>
+                      </div>
+
+                      <div class="campo">
+                        <label for="pr-clase">Clase de activo (para distribución)</label>
+                        <input
+                          id="pr-clase"
+                          type="text"
+                          list="clases-sugeridas"
+                          [(ngModel)]="formProd.clase"
+                          name="clase"
+                          placeholder="Ej. Renta variable global, Liquidez, Cripto…"
+                        />
+                        <datalist id="clases-sugeridas">
+                          <option value="Renta variable global"></option>
+                          <option value="Renta variable EE. UU."></option>
+                          <option value="Renta variable Europa"></option>
+                          <option value="Renta variable emergente"></option>
+                          <option value="Renta fija"></option>
+                          <option value="Monetario"></option>
+                          <option value="Liquidez"></option>
+                          <option value="Criptomonedas"></option>
+                          <option value="Materias primas"></option>
+                          <option value="Inmobiliario"></option>
+                          <option value="Deuda y préstamos"></option>
+                        </datalist>
+                      </div>
+                    }
+                  </div>
+                </section>
+
+                <!-- SECCIÓN 2: IDENTIFICACIÓN (solo en saldo manual) -->
+                @if (!datosOficialesBloqueados()) {
+                  <section class="pm-section">
+                    <h4 class="pm-section-title">Identificación</h4>
+                    <div class="form-grid-2">
+                      <div class="campo campo-full">
+                        <label for="pr-ident">Referencia o identificador (opcional)</label>
+                        <input
+                          id="pr-ident"
+                          type="text"
+                          [(ngModel)]="formProd.identificador"
+                          name="identificador"
+                          placeholder="Ej. IBAN parcial, referencia de contrato…"
+                        />
+                      </div>
                     </div>
-                  }
-                </div>
-              </section>
+                  </section>
+                }
 
               <!-- SECCIÓN 3: PERSONALIZACIÓN -->
               <section class="pm-section">
                 <div class="pm-section-head">
                   <h4 class="pm-section-title">Personalización visual</h4>
-                  <span class="pm-preview-chip">
+                  <span
+                    class="pm-preview-chip themed-product"
+                    [style.--p-accent]="colorActual()[0]"
+                  >
                     <span class="dot" [style.background]="colorActual()[0]"></span>
                     <span>{{
                       formProd.corto?.trim() || formProd.nombre?.trim() || 'Tu producto'
                     }}</span>
-                    @if (formProd.entidad?.trim()) {
-                      <small>· {{ formProd.entidad?.trim() }}</small>
-                    }
+                    <small>· {{ prodTheme.nombreDeSlot(formProd.slot) }}</small>
                   </span>
                 </div>
 
@@ -268,9 +340,10 @@ import {
                       type="button"
                       class="color-swatch"
                       [class.on]="formProd.slot === i + 1"
-                      [style.background]="par[0]"
-                      (click)="formProd.slot = i + 1"
-                      [attr.aria-label]="'Color ' + (i + 1)"
+                      [style.background]="store.tema() === 'oscuro' ? par[0] : par[1]"
+                      (click)="seleccionarColorManual(i + 1)"
+                      [title]="prodTheme.nombreDeSlot(i + 1)"
+                      [attr.aria-label]="'Paleta ' + prodTheme.nombreDeSlot(i + 1)"
                     ></button>
                   }
                 </div>
@@ -528,80 +601,8 @@ import {
                 </section>
               }
 
-              <!-- SECCIÓN 4: CONFIGURACIÓN TÉCNICA -->
-              <div class="pm-adv-wrap">
-                <button
-                  type="button"
-                  class="pm-adv-toggle"
-                  [attr.aria-expanded]="mostrarAvanzadoProd()"
-                  (click)="mostrarAvanzadoProd.set(!mostrarAvanzadoProd())"
-                >
-                  <span>Configuración técnica de fuente de precios</span>
-                  <span class="pm-adv-state">
-                    <cap-icon
-                      [name]="mostrarAvanzadoProd() ? 'chevron-down' : 'chevron-right'"
-                      [size]="14"
-                    />
-                    <span>{{ mostrarAvanzadoProd() ? 'Ocultar' : 'Mostrar' }}</span>
-                  </span>
-                </button>
-
-                @if (mostrarAvanzadoProd()) {
-                  <div class="pm-adv-box form-grid-2">
-                    <div class="campo">
-                      <label for="pr-fuente">Fuente de cotización</label>
-                      <select
-                        id="pr-fuente"
-                        class="input-select"
-                        [(ngModel)]="formProd.fuente"
-                        name="fuente"
-                      >
-                        <option value="morningstar">Morningstar (Fondos/ETFs)</option>
-                        <option value="yahoo">Yahoo Finance (Acciones/ETFs/Cripto)</option>
-                        <option value="coingecko">CoinGecko (Cripto)</option>
-                        <option value="manual">Manual (Saldos)</option>
-                      </select>
-                    </div>
-
-                    <div class="campo">
-                      <label for="pr-codigo">Código interno en la fuente</label>
-                      <input
-                        id="pr-codigo"
-                        type="text"
-                        [(ngModel)]="formProd.codigo"
-                        name="codigo"
-                        placeholder="SecId de Morningstar, ticker de Yahoo o ID CoinGecko"
-                      />
-                    </div>
-
-                    <div class="campo">
-                      <label for="pr-moneda">Divisa de cotización</label>
-                      <select
-                        id="pr-moneda"
-                        class="input-select"
-                        [(ngModel)]="formProd.moneda"
-                        name="moneda"
-                      >
-                        <option value="EUR">EUR (€)</option>
-                        <option value="USD">USD ($ - conversión automática a EUR)</option>
-                        <option value="GBP">GBP (£)</option>
-                      </select>
-                    </div>
-
-                    <div class="campo">
-                      <label for="pr-vivo">ID CoinGecko en vivo (opcional)</label>
-                      <input
-                        id="pr-vivo"
-                        type="text"
-                        [(ngModel)]="formProd.vivo"
-                        name="vivo"
-                        placeholder="Ej. bitcoin, ethereum"
-                      />
-                    </div>
-                  </div>
-                }
-              </div>
-            </form>
+              </form>
+            }
           </div>
 
           <div class="modal-footer pm-footer">
@@ -610,7 +611,7 @@ import {
               <button
                 type="button"
                 class="btn-secundario"
-                [disabled]="guardando() || !formProd.nombre?.trim()"
+                [disabled]="!puedeEnviarFormulario()"
                 (click)="guardarYAbrir()"
               >
                 {{
@@ -624,7 +625,7 @@ import {
               type="submit"
               form="form-producto"
               class="btn-primario"
-              [disabled]="guardando() || !formProd.nombre?.trim()"
+              [disabled]="!puedeEnviarFormulario()"
             >
               @if (guardando()) {
                 <cap-icon name="spinner" [size]="15" [spin]="true" />
@@ -642,7 +643,9 @@ import {
 export class ProductoModalComponent {
   readonly store = inject(PortfolioStoreService);
   readonly fmt = inject(FormatService);
+  readonly prodTheme = inject(ProductThemeService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private slotManualTocado = false;
 
   readonly abierto = input.required<boolean>();
   readonly productoEditar = input<ProductoCfg | null>(null);
@@ -651,11 +654,25 @@ export class ProductoModalComponent {
   readonly carteraCreada = output<{ grupoId: string; grupoNombre: string }>();
 
   readonly modoModalProd = signal<'cotizado' | 'manual'>('cotizado');
-  readonly mostrarAvanzadoProd = signal<boolean>(false);
+  readonly errorEntidad = signal<boolean>(false);
   readonly guardando = signal<boolean>(false);
   readonly activoSeleccionado = signal<ResultadoBusqueda | null>(null);
   readonly bancoSeleccionado = signal<EntidadBanco | null>(null);
   readonly resetBuscadorToken = signal<number>(0);
+
+  readonly esEdicion = computed<boolean>(() => Boolean(this.productoEditar()));
+  readonly esEdicionCotizado = computed<boolean>(() => {
+    const p = this.productoEditar();
+    return Boolean(p && p.fuente !== 'manual');
+  });
+  readonly datosOficialesBloqueados = computed<boolean>(
+    () =>
+      this.modoModalProd() === 'cotizado' &&
+      (Boolean(this.activoSeleccionado()) || this.esEdicionCotizado()),
+  );
+  readonly mostrarFormulario = computed<boolean>(
+    () => this.modoModalProd() === 'manual' || this.datosOficialesBloqueados(),
+  );
 
   readonly entidadesCartera = computed<string[]>(() => {
     const prods = this.store.cartera()?.productos || [];
@@ -686,8 +703,9 @@ export class ProductoModalComponent {
         const p = this.productoEditar();
         this.activoSeleccionado.set(null);
         this.bancoSeleccionado.set(null);
-        this.mostrarAvanzadoProd.set(false);
+        this.errorEntidad.set(false);
         this.guardando.set(false);
+        this.slotManualTocado = Boolean(p);
         this.resetBuscadorToken.update((n) => n + 1);
         if (p) {
           this.formProd = { ...p };
@@ -708,8 +726,23 @@ export class ProductoModalComponent {
   }
 
   colorActual(): [string, string] {
-    const idx = Math.max(0, Math.min(this.fmt.paleta.length - 1, (this.formProd.slot || 1) - 1));
-    return this.fmt.paleta[idx];
+    const slot = this.formProd.slot || 1;
+    return [
+      this.prodTheme.colorDeSlot(slot, this.store.tema() === 'oscuro'),
+      this.prodTheme.colorDeSlot(slot, false),
+    ];
+  }
+
+  seleccionarColorManual(slot: number): void {
+    this.slotManualTocado = true;
+    this.formProd.slot = slot;
+  }
+
+  onTipoProductoChange(tipo: string): void {
+    this.formProd.tipo = tipo;
+    if (!this.productoEditar() && !this.slotManualTocado) {
+      this.formProd.slot = this.prodTheme.slotPorDefectoTipo(tipo);
+    }
   }
 
   private esTipoInversion(tipo: string): boolean {
@@ -758,9 +791,73 @@ export class ProductoModalComponent {
     };
   }
 
+  puedeEnviarFormulario(): boolean {
+    if (this.guardando() || !this.mostrarFormulario()) return false;
+    return Boolean(this.formProd.nombre?.trim());
+  }
+
+  etiquetaTipo(tipo?: string): string {
+    const mapa: Record<string, string> = {
+      fondo: 'Fondo',
+      etf: 'ETF',
+      pension: 'Plan de pensiones',
+      bono: 'Bono / Renta fija',
+      accion: 'Acción',
+      cripto: 'Cripto',
+      commodity: 'Materia prima',
+    };
+    return (tipo && mapa[tipo]) || tipo || 'Activo';
+  }
+
+  claseBadgeTipo(tipo?: string): string {
+    return `pm-type-badge pm-type-${tipo || 'otro'}`;
+  }
+
+  etiquetaFuente(fuente?: string): string {
+    const mapa: Record<string, string> = {
+      morningstar: 'Morningstar',
+      yahoo: 'Yahoo Finance',
+      coingecko: 'CoinGecko',
+      manual: 'Manual',
+    };
+    return (fuente && mapa[fuente]) || fuente || '';
+  }
+
+  onEntidadChange(valor: string): void {
+    this.formProd.entidad = valor;
+    if ((valor || '').trim()) {
+      this.errorEntidad.set(false);
+    }
+  }
+
+  esTipoLegacyManual(tipo?: string): boolean {
+    return Boolean(tipo && !['efectivo', 'bono', 'inmueble', 'deuda', 'otro'].includes(tipo));
+  }
+
+  onActivoSeleccionadoChange(sel: ResultadoBusqueda | null): void {
+    this.activoSeleccionado.set(sel);
+    if (sel === null && !this.productoEditar()) {
+      this.formProd.nombre = '';
+      this.formProd.corto = '';
+      this.formProd.identificador = '';
+      this.formProd.codigo = '';
+      this.formProd.gestora = '';
+      this.formProd.clase = '';
+      this.formProd.ter = null;
+      this.formProd.riesgo = null;
+      this.formProd.vivo = '';
+      this.formProd.fuente = 'morningstar';
+      this.formProd.moneda = 'EUR';
+      this.formProd.tipo = 'fondo';
+      this.errorEntidad.set(false);
+    }
+  }
+
   cambiarModoModalProd(modo: 'cotizado' | 'manual'): void {
     this.modoModalProd.set(modo);
+    this.errorEntidad.set(false);
     if (modo === 'manual') {
+      this.activoSeleccionado.set(null);
       this.formProd.fuente = 'manual';
       if (this.esTipoInversion(this.formProd.tipo || 'fondo')) {
         this.formProd.tipo = 'efectivo';
@@ -789,7 +886,13 @@ export class ProductoModalComponent {
     if (r.entidadSugerida && !(this.formProd.entidad || '').trim()) {
       this.formProd.entidad = r.entidadSugerida;
     }
+    if ((this.formProd.entidad || '').trim()) {
+      this.errorEntidad.set(false);
+    }
 
+    this.formProd.ter = null;
+    this.formProd.riesgo = null;
+    this.formProd.gestora = '';
     if (r.ficha) {
       if (r.ficha.ter !== undefined && r.ficha.ter !== null) {
         this.formProd.ter = Math.round(r.ficha.ter * 100) / 100;
@@ -805,6 +908,9 @@ export class ProductoModalComponent {
     const claseInferida = r.ficha?.clase?.trim() || inferirClaseProducto(r.tipo, r.nombre);
     this.formProd.clase = claseInferida;
     this.formProd.largoPlazo = inferirLargoPlazoProducto(r.tipo, claseInferida);
+    if (!this.productoEditar() && !this.slotManualTocado) {
+      this.formProd.slot = this.prodTheme.slotPorDefectoTipo(r.tipo);
+    }
     this.cdr.markForCheck();
   }
 
@@ -826,7 +932,13 @@ export class ProductoModalComponent {
   }
 
   private async ejecutarGuardado(abrirDespues: boolean): Promise<void> {
-    if (this.guardando() || !this.formProd.nombre?.trim()) return;
+    if (this.guardando() || !this.mostrarFormulario() || !this.formProd.nombre?.trim()) return;
+    if (!this.formProd.entidad?.trim()) {
+      this.errorEntidad.set(true);
+      this.cdr.markForCheck();
+      return;
+    }
+    this.errorEntidad.set(false);
     this.guardando.set(true);
     try {
       const idExistente = this.productoEditar()?.id;

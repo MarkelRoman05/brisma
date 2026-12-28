@@ -267,18 +267,38 @@ describe('PortfolioStoreService', () => {
     });
   });
 
-  describe('inicializarApp()', () => {
-    it('mantiene cargandoInicial en true hasta que termina POST /api/actualizar', async () => {
+  describe('inicializarApp() y actualización en vivo', () => {
+    it('libera cargandoDatos tras GET /api/panel sin bloquearse por POST /api/actualizar', async () => {
       const httpMock = TestBed.inject(HttpTestingController);
       const router = TestBed.inject(Router);
       const origNavigate = router.navigate.bind(router);
       router.navigate = () => Promise.resolve(true);
       const esperar = () => new Promise<void>((r) => setTimeout(r, 0));
       const panelInicial = crearPanelBase(['2026-12-23'], [
-        crearProductoBase({ id: 'p1', valor: 1000, serie: [1000] }),
+        crearProductoBase({
+          id: 'p1',
+          valor: 1000,
+          aportado: 800,
+          plusvalia: 200,
+          rentabilidad: 0.25,
+          participaciones: 10,
+          nav: 100,
+          fuentePrecio: 'Morningstar',
+          serie: [1000],
+        }),
       ]);
       const panelActualizado = crearPanelBase(['2026-12-24'], [
-        crearProductoBase({ id: 'p1', valor: 1050, serie: [1050] }),
+        crearProductoBase({
+          id: 'p1',
+          valor: 1050,
+          aportado: 800,
+          plusvalia: 250,
+          rentabilidad: 0.3125,
+          participaciones: 10,
+          nav: 105,
+          fuentePrecio: 'Morningstar',
+          serie: [1050],
+        }),
       ]);
 
       try {
@@ -290,52 +310,259 @@ describe('PortfolioStoreService', () => {
           ok: true,
           autenticado: true,
           modo: 'nube',
-          usuario: { id: 1, email: 'ana@ejemplo.com', nombre: 'Ana' },
+          usuario: {
+            id: 1,
+            email: 'ana@ejemplo.com',
+            nombre: 'Ana',
+            suscripcion: {
+              plan: 'founding',
+              estado: 'active',
+              proveedor: 'poc',
+              esPro: true,
+              enTrial: false,
+              diasTrialRestantes: 0,
+              esFundador: true,
+              trialFin: null,
+              periodoInicio: null,
+              periodoFin: null,
+              cancelarAlFinal: false,
+              modoBilling: 'poc',
+            },
+          },
         });
-        await esperar();
-
-        const reqPanel = httpMock.expectOne('/api/panel');
-        const reqCartera1 = httpMock.expectOne('/api/cartera');
-        reqPanel.flush({ ok: true, datos: panelInicial });
-        reqCartera1.flush({
-          ok: true,
-          cartera: { titular: 'Ana', productos: [{ id: 'p1', fuente: 'morningstar' }], movimientos: [], valoraciones: [] },
-          tipos: {},
-          fuentes: [],
-          tiposMovimiento: [],
-        });
-
-        await esperar();
-
-        // Mientras POST /api/actualizar sigue pendiente, la pantalla de carga debe permanecer visible
-        const reqAct = httpMock.expectOne('/api/actualizar');
-        expect(store.cargandoInicial()).toBe(true);
-        expect(store.mensajeCarga()).toBe('Actualizando cotizaciones de mercado…');
-        expect(store.progresoCarga()).toBeGreaterThanOrEqual(50);
-        expect(store.progresoCarga()).toBeLessThanOrEqual(92);
-
-        reqAct.flush({ ok: true, panel: panelActualizado });
-        await esperar();
-
-        const reqCartera2 = httpMock.expectOne('/api/cartera');
-        reqCartera2.flush({
-          ok: true,
-          cartera: { titular: 'Ana', productos: [{ id: 'p1', fuente: 'morningstar' }], movimientos: [], valoraciones: [] },
-          tipos: {},
-          fuentes: [],
-          tiposMovimiento: [],
-        });
-
         await initPromise;
         expect(store.cargandoInicial()).toBe(false);
-        expect(store.progresoCarga()).toBe(100);
+        await esperar();
+
+        expect(store.cargandoDatos()).toBe(true);
+        const reqPanel = httpMock.expectOne('/api/panel');
+        reqPanel.flush({
+          ok: true,
+          datos: panelInicial,
+          cartera: {
+            titular: 'Ana',
+            productos: [{ id: 'p1', fuente: 'morningstar' }],
+            movimientos: [],
+            valoraciones: [],
+          },
+        });
+        await esperar();
+
+        // Al llegar /api/panel (con cartera incluida), skeletons se quitan de inmediato
+        // y no debe pedirse un GET /api/cartera redundante.
+        httpMock.expectNone('/api/cartera');
+        expect(store.cargandoDatos()).toBe(false);
+        expect(store.datos()?.productos[0].valor).toBe(1000);
+        expect(store.actualizandoPrecios()).toBe(true);
+        expect(store.hayActivosEnVivo()).toBe(true);
+
+        // Tanto /api/actualizar como /api/precios-vivo corren en segundo plano en paralelo
+        const reqAct = httpMock.expectOne('/api/actualizar');
+        const reqVivo = httpMock.expectOne('/api/precios-vivo');
+        reqVivo.flush({ ok: true, actualizado: '2026-12-28T19:00:00Z', precios: { p1: 108 } });
+        reqAct.flush({
+          ok: true,
+          panel: panelActualizado,
+          cartera: {
+            titular: 'Ana',
+            productos: [{ id: 'p1', fuente: 'morningstar' }],
+            movimientos: [],
+            valoraciones: [],
+          },
+        });
+        await esperar();
+
+        // No debe haber GET /api/cartera redundante si POST /api/actualizar devolvió cartera
+        httpMock.expectNone('/api/cartera');
+        expect(store.actualizandoPrecios()).toBe(false);
         expect(store.datos()?.productos[0].valor).toBe(1050);
+        expect(store.preciosVivo()).toEqual({ p1: 108 });
 
         const logoutPromise = store.logout();
         httpMock.expectOne('/api/auth/logout').flush({ ok: true });
         await logoutPromise;
       } finally {
         router.navigate = origNavigate;
+        httpMock.verify();
+      }
+    });
+
+    it('detecta morningstar, yahoo y coingecko en hayActivosEnVivo() y excluye manual/Free', () => {
+      const auth = TestBed.inject(AuthService);
+      auth.establecerSesion(
+        {
+          id: 1,
+          email: 'pro@ejemplo.com',
+          nombre: 'Pro',
+          suscripcion: {
+            plan: 'founding',
+            estado: 'active',
+            proveedor: 'poc',
+            esPro: true,
+            enTrial: false,
+            diasTrialRestantes: 0,
+            esFundador: true,
+            trialFin: null,
+            periodoInicio: null,
+            periodoFin: null,
+            cancelarAlFinal: false,
+            modoBilling: 'poc',
+          },
+        },
+        true,
+        'nube'
+      );
+
+      for (const fuentePrecio of ['Morningstar', 'Yahoo Finance', 'CoinGecko']) {
+        store.datos.set(
+          crearPanelBase(['2026-12-28'], [
+            crearProductoBase({ id: 'p1', participaciones: 5, fuentePrecio }),
+          ])
+        );
+        expect(store.hayActivosEnVivo()).toBe(true);
+      }
+
+      store.datos.set(
+        crearPanelBase(['2026-12-28'], [
+          crearProductoBase({ id: 'm1', participaciones: 5, fuentePrecio: 'Valor anotado a mano' }),
+        ])
+      );
+      expect(store.hayActivosEnVivo()).toBe(false);
+
+      // En plan Gratis no debe activar precios en vivo
+      auth.establecerSesion(
+        {
+          id: 1,
+          email: 'free@ejemplo.com',
+          nombre: 'Free',
+          suscripcion: {
+            plan: 'free',
+            estado: 'expired',
+            proveedor: 'poc',
+            esPro: false,
+            enTrial: false,
+            diasTrialRestantes: 0,
+            esFundador: false,
+            trialFin: null,
+            periodoInicio: null,
+            periodoFin: null,
+            cancelarAlFinal: false,
+            modoBilling: 'poc',
+          },
+        },
+        true,
+        'nube'
+      );
+      store.datos.set(
+        crearPanelBase(['2026-12-28'], [
+          crearProductoBase({ id: 'p1', participaciones: 5, fuentePrecio: 'Morningstar' }),
+        ])
+      );
+      expect(store.hayActivosEnVivo()).toBe(false);
+    });
+
+    it('calcula valor, plusvalía y rentabilidad en vivo de forma coherente', () => {
+      const prod = crearProductoBase({
+        id: 'etf',
+        valor: 1000,
+        aportado: 800,
+        plusvalia: 200,
+        rentabilidad: 0.25,
+        participaciones: 10,
+        nav: 100,
+      });
+      store.preciosVivo.set({ etf: 120 });
+
+      expect(store.valorProductoConVivo(prod)).toBe(1200);
+      expect(store.ajusteVivoProducto(prod)).toBe(200);
+      expect(store.plusvaliaProductoConVivo(prod)).toBe(400);
+      expect(store.rentabilidadProductoConVivo(prod)).toBeCloseTo(0.5, 6);
+    });
+
+    it('fusiona precios parciales sin perder precios válidos, deduplica y se detiene en 402', async () => {
+      const auth = TestBed.inject(AuthService);
+      const httpMock = TestBed.inject(HttpTestingController);
+      try {
+        auth.establecerSesion(
+          {
+            id: 1,
+            email: 'pro@ejemplo.com',
+            nombre: 'Pro',
+            suscripcion: {
+              plan: 'founding',
+              estado: 'active',
+              proveedor: 'poc',
+              esPro: true,
+              enTrial: false,
+              diasTrialRestantes: 0,
+              esFundador: true,
+              trialFin: null,
+              periodoInicio: null,
+              periodoFin: null,
+              cancelarAlFinal: false,
+              modoBilling: 'poc',
+            },
+          },
+          true,
+          'nube'
+        );
+        store.datos.set(
+          crearPanelBase(['2026-12-28'], [
+            crearProductoBase({ id: 'a', participaciones: 1, fuentePrecio: 'Yahoo Finance' }),
+            crearProductoBase({ id: 'b', participaciones: 2, fuentePrecio: 'Morningstar' }),
+          ])
+        );
+        store.preciosVivo.set({ a: 50, b: 20, borrado: 99 });
+
+        // Dos llamadas concurrentes deben compartir una sola petición HTTP
+        const p1 = store.actualizarPrecioVivo();
+        const p2 = store.actualizarPrecioVivo();
+        const req1 = httpMock.expectOne('/api/precios-vivo');
+        req1.flush({ ok: true, actualizado: '2026-12-28T19:01:00Z', precios: { a: 55 } });
+        await Promise.all([p1, p2]);
+
+        expect(store.preciosVivo()).toEqual({ a: 55, b: 20 });
+
+        // Si el backend devuelve 402, se detiene el polling vivo hasta que cambie el plan
+        const p402 = store.actualizarPrecioVivo();
+        httpMock.expectOne('/api/precios-vivo').flush({ ok: false }, { status: 402, statusText: 'Payment Required' });
+        await p402;
+
+        await store.actualizarPrecioVivo();
+        httpMock.expectNone('/api/precios-vivo');
+      } finally {
+        httpMock.verify();
+      }
+    });
+
+    it('expone errorCargaInicial si falla /api/panel y permite reintentar', async () => {
+      const httpMock = TestBed.inject(HttpTestingController);
+      const auth = TestBed.inject(AuthService);
+      try {
+        auth.establecerSesion({ id: 1, email: 'ana@ejemplo.com', nombre: 'Ana' }, true, 'nube');
+
+        const pFail = store.reintentarCargaInicial();
+        httpMock
+          .expectOne('/api/panel')
+          .flush({ error: 'Servidor temporalmente no disponible.' }, { status: 503, statusText: 'Service Unavailable' });
+        await pFail;
+
+        expect(store.cargandoDatos()).toBe(false);
+        expect(store.datos()).toBeNull();
+        expect(store.errorCargaInicial()).toBe('Servidor temporalmente no disponible.');
+
+        const pRetry = store.reintentarCargaInicial();
+        httpMock.expectOne('/api/panel').flush({
+          ok: true,
+          datos: crearPanelBase(['2026-12-28'], []),
+          cartera: { titular: 'Ana', productos: [], movimientos: [], valoraciones: [] },
+        });
+        await pRetry;
+
+        expect(store.errorCargaInicial()).toBeNull();
+        expect(store.datos()).not.toBeNull();
+        expect(store.cargandoDatos()).toBe(false);
+      } finally {
         httpMock.verify();
       }
     });

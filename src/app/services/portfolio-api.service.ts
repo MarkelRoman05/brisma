@@ -59,9 +59,12 @@ export class PortfolioApiService {
     return firstValueFrom(this.http.get<RespuestaPreciosVivo>('/api/precios-vivo'));
   }
 
-  actualizarPrecios(): Promise<{ ok: boolean; panel: DatosPanel | null }> {
+  actualizarPrecios(): Promise<{ ok: boolean; panel: DatosPanel | null; cartera?: CarteraConfig }> {
     return firstValueFrom(
-      this.http.post<{ ok: boolean; panel: DatosPanel | null }>('/api/actualizar', {})
+      this.http.post<{ ok: boolean; panel: DatosPanel | null; cartera?: CarteraConfig }>(
+        '/api/actualizar',
+        {}
+      )
     );
   }
 

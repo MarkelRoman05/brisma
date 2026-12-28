@@ -1,3 +1,8 @@
+import {
+  LoadErrorCardComponent,
+  SectionSkeletonComponent,
+  TabSkeletonComponent,
+} from '../skeleton/skeleton.component';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -8,7 +13,9 @@ import { ChartRenderFn, ChartService } from '../../services/chart.service';
 import { SvgChartComponent } from '../svg-chart/svg-chart.component';
 import { IconComponent } from '../icon/icon.component';
 import { EspecializadosDatos, ProductoCalculado } from '../../models/portfolio.model';
+import { ProductThemeService } from '../../services/product-theme.service';
 import { EspecializadosPanelComponent } from './especializados-panel.component';
+import { ProGateComponent } from '../shared/pro-gate.component';
 import {
   calcularRebalanceoAportacion,
   RebalanceoResultado,
@@ -39,14 +46,25 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
   selector: 'cap-productos-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    TabSkeletonComponent,
+    SectionSkeletonComponent,
+    LoadErrorCardComponent,
     FormsModule,
     NgTemplateOutlet,
     SvgChartComponent,
     IconComponent,
     RouterLink,
     EspecializadosPanelComponent,
+    ProGateComponent,
   ],
   template: `
+    @if (!store.datos()) {
+      @if (store.errorCargaInicial(); as err) {
+        <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
+      } @else {
+        <cap-tab-skeleton variant="productos" />
+      }
+    }
     @if (store.datos(); as d) {
       @if (!d.productos?.length && !hayEspecializados(d.especializados)) {
         <section class="panel-card vacio-bloque">
@@ -58,609 +76,830 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
         </section>
       }
       @if (d.productos?.length) {
-        <!-- SELECTOR DE PRODUCTO Y CARTERAS AGRUPADAS -->
-        <section class="prod-switcher bloque-seccion" aria-label="Seleccionar producto o cartera de inversión">
-          <div class="prod-rail" role="tablist" aria-label="Productos y carteras">
-            @for (el of elementosSelector(); track el.esGrupo ? 'grp-' + el.grupoId : el.comp.id) {
-              @if (el.esGrupo) {
-                @let activoGrp = grupoActivo()?.grupoId === el.grupoId;
-                <button
-                  type="button"
-                  role="tab"
-                  class="prod-tab-card"
-                  [class.on]="activoGrp"
-                  [attr.aria-selected]="activoGrp"
-                  (click)="seleccionarGrupo(el.grupoId)"
-                >
-                  <span class="prod-tab-top">
-                    <span class="dot" [style.background]="el.color"></span>
-                    <span class="prod-tab-name">{{ el.nombre }}</span>
-                    <span class="prod-tab-badge">{{ el.miembros.length }}</span>
+        <div class="prod-master-detail">
+          <!-- COLUMNA IZQUIERDA: SIDEBAR DE POSICIONES (MASTER) -->
+          <div class="prod-nav-col">
+            <button
+              type="button"
+              class="prod-mobile-trigger themed-product"
+              [style.--p-accent]="resumenActivoMovil().color"
+              [attr.aria-expanded]="selectorMovilAbierto()"
+              (click)="selectorMovilAbierto.set(!selectorMovilAbierto())"
+            >
+              <span class="prod-mobile-trigger-left">
+                <span class="dot" [style.background]="resumenActivoMovil().color"></span>
+                <span class="prod-mobile-trigger-name">{{ resumenActivoMovil().nombre }}</span>
+                <span class="prod-mobile-trigger-val mono valor-privado">
+                  {{ fmt.eurCompacto(resumenActivoMovil().valor) }}
+                </span>
+              </span>
+              <span class="prod-mobile-trigger-right">
+                @if (
+                  resumenActivoMovil().rentabilidad !== null &&
+                  resumenActivoMovil().rentabilidad !== undefined
+                ) {
+                  <span
+                    class="prod-nav-rent mono"
+                    [class.pos]="fmt.claseSigno(resumenActivoMovil().rentabilidad) === 'pos'"
+                    [class.neg]="fmt.claseSigno(resumenActivoMovil().rentabilidad) === 'neg'"
+                  >
+                    {{ fmt.pctSigno(resumenActivoMovil().rentabilidad, 1) }}
                   </span>
-                  <span class="prod-tab-bottom">
-                    <strong class="prod-tab-val mono valor-privado">
-                      {{ fmt.eurCompacto(el.valor) }}
-                    </strong>
-                    @if (el.rentabilidad !== null && el.rentabilidad !== undefined) {
-                      <span
-                        class="prod-tab-rent mono"
-                        [class.pos]="fmt.claseSigno(el.rentabilidad) === 'pos'"
-                        [class.neg]="fmt.claseSigno(el.rentabilidad) === 'neg'"
-                      >
-                        {{ fmt.pctSigno(el.rentabilidad, 1) }}
-                      </span>
-                    }
-                  </span>
-                </button>
-              } @else {
-                @let comp = el.comp;
-                @let activoProd = !grupoActivo() && productoActivo()?.id === comp.id;
-                <button
-                  type="button"
-                  role="tab"
-                  class="prod-tab-card"
-                  [class.on]="activoProd"
-                  [attr.aria-selected]="activoProd"
-                  (click)="seleccionarProducto(comp.id)"
-                >
-                  <span class="prod-tab-top">
-                    <span class="dot" [style.background]="colorPrimario(comp)"></span>
-                    <span class="prod-tab-name">{{ comp.corto || comp.nombre }}</span>
-                  </span>
-                  <span class="prod-tab-bottom">
-                    <strong class="prod-tab-val mono valor-privado">
-                      {{ fmt.eurCompacto(store.valorProductoConVivo(comp)) }}
-                    </strong>
-                    @if (comp.rentabilidad !== null && comp.rentabilidad !== undefined) {
-                      <span
-                        class="prod-tab-rent mono"
-                        [class.pos]="fmt.claseSigno(comp.rentabilidad) === 'pos'"
-                        [class.neg]="fmt.claseSigno(comp.rentabilidad) === 'neg'"
-                      >
-                        {{ fmt.pctSigno(comp.rentabilidad, 1) }}
-                      </span>
-                    }
-                  </span>
-                </button>
+                }
+                <cap-icon class="prod-mobile-caret" name="chevron-down" [size]="15" />
+              </span>
+            </button>
+
+            <aside
+              class="prod-sidebar"
+              [class.abierto-movil]="selectorMovilAbierto()"
+              aria-label="Posiciones de inversión"
+            >
+              <div class="prod-sidebar-head">
+                <span>Posiciones</span>
+                <span class="prod-sidebar-count mono">{{ productosConColor().length }}</span>
+              </div>
+
+              @if (productosConColor().length > 6) {
+                <div class="prod-sidebar-search">
+                  <input
+                    type="text"
+                    [ngModel]="filtroSidebar()"
+                    (ngModelChange)="filtroSidebar.set($event)"
+                    placeholder="Buscar posición…"
+                    aria-label="Buscar posición"
+                  />
+                  @if (filtroSidebar()) {
+                    <button
+                      type="button"
+                      class="prod-sidebar-clear"
+                      (click)="filtroSidebar.set('')"
+                      aria-label="Limpiar búsqueda"
+                    >
+                      <cap-icon name="close" [size]="12" />
+                    </button>
+                  }
+                </div>
               }
-            }
+
+              <div class="prod-sidebar-list" role="tablist" aria-label="Productos y carteras">
+                @for (
+                  el of elementosFiltrados();
+                  track el.esGrupo ? 'grp-' + el.grupoId : el.comp.id
+                ) {
+                  @if (el.esGrupo) {
+                    @let activoGrpResumen =
+                      grupoActivo()?.grupoId === el.grupoId && !productoActivo();
+                    <div class="prod-nav-group-wrap">
+                      <button
+                        type="button"
+                        role="tab"
+                        class="prod-nav-item"
+                        [class.on]="activoGrpResumen"
+                        [class.themed-product]="activoGrpResumen"
+                        [style.--p-accent]="el.color"
+                        [attr.aria-selected]="activoGrpResumen"
+                        (click)="seleccionarGrupo(el.grupoId)"
+                      >
+                        <span class="prod-nav-top">
+                          <span class="dot" [style.background]="el.color"></span>
+                          <span class="prod-nav-name">{{ el.nombre }}</span>
+                          <span class="prod-nav-count mono">{{ el.miembros.length }}</span>
+                          <span
+                            class="prod-nav-expand"
+                            role="button"
+                            tabindex="0"
+                            [attr.aria-expanded]="esGrupoExpandido(el.grupoId)"
+                            [attr.aria-label]="
+                              esGrupoExpandido(el.grupoId) ? 'Contraer cartera' : 'Expandir cartera'
+                            "
+                            (click)="toggleGrupoSidebar($event, el.grupoId)"
+                            (keydown.enter)="toggleGrupoSidebar($event, el.grupoId)"
+                            (keydown.space)="toggleGrupoSidebar($event, el.grupoId)"
+                          >
+                            <cap-icon
+                              [name]="
+                                esGrupoExpandido(el.grupoId) ? 'chevron-down' : 'chevron-right'
+                              "
+                              [size]="13"
+                            />
+                          </span>
+                        </span>
+                        <span class="prod-nav-bottom">
+                          <strong class="prod-nav-val mono valor-privado">
+                            {{ fmt.eurCompacto(el.valor) }}
+                          </strong>
+                          @if (el.rentabilidad !== null && el.rentabilidad !== undefined) {
+                            <span
+                              class="prod-nav-rent mono"
+                              [class.pos]="fmt.claseSigno(el.rentabilidad) === 'pos'"
+                              [class.neg]="fmt.claseSigno(el.rentabilidad) === 'neg'"
+                            >
+                              {{ fmt.pctSigno(el.rentabilidad, 1) }}
+                            </span>
+                          }
+                        </span>
+                      </button>
+
+                      @if (esGrupoExpandido(el.grupoId)) {
+                        <div
+                          class="prod-nav-tree"
+                          role="group"
+                          [attr.aria-label]="'Productos de ' + el.nombre"
+                        >
+                          @for (m of el.miembros; track m.id) {
+                            @let activoSub = productoActivo()?.id === m.id;
+                            <button
+                              type="button"
+                              role="tab"
+                              class="prod-nav-subitem"
+                              [class.on]="activoSub"
+                              [class.themed-product]="activoSub"
+                              [style.--p-accent]="colorPrimario(m)"
+                              [attr.aria-selected]="activoSub"
+                              (click)="seleccionarProducto(m.id)"
+                            >
+                              <span class="prod-nav-sub-left">
+                                <span class="dot" [style.background]="colorPrimario(m)"></span>
+                                <span class="prod-nav-sub-name">{{ m.corto || m.nombre }}</span>
+                              </span>
+                              <span class="prod-nav-sub-val mono valor-privado">
+                                {{ fmt.eurCompacto(store.valorProductoConVivo(m)) }}
+                              </span>
+                            </button>
+                          }
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    @let comp = el.comp;
+                    @let activoProd = !grupoActivo() && productoActivo()?.id === comp.id;
+                    <button
+                      type="button"
+                      role="tab"
+                      class="prod-nav-item"
+                      [class.on]="activoProd"
+                      [class.themed-product]="activoProd"
+                      [style.--p-accent]="colorPrimario(comp)"
+                      [attr.aria-selected]="activoProd"
+                      (click)="seleccionarProducto(comp.id)"
+                    >
+                      <span class="prod-nav-top">
+                        <span class="dot" [style.background]="colorPrimario(comp)"></span>
+                        <span class="prod-nav-name">{{ comp.corto || comp.nombre }}</span>
+                      </span>
+                      <span class="prod-nav-bottom">
+                        <strong class="prod-nav-val mono valor-privado">
+                          {{ fmt.eurCompacto(store.valorProductoConVivo(comp)) }}
+                        </strong>
+                        @let rentNav = store.rentabilidadProductoConVivo(comp);
+                        @if (rentNav !== null && rentNav !== undefined) {
+                          <span
+                            class="prod-nav-rent mono"
+                            [class.pos]="fmt.claseSigno(rentNav) === 'pos'"
+                            [class.neg]="fmt.claseSigno(rentNav) === 'neg'"
+                          >
+                            {{ fmt.pctSigno(rentNav, 1) }}
+                          </span>
+                        }
+                      </span>
+                    </button>
+                  }
+                } @empty {
+                  <p class="prod-sidebar-empty">Sin coincidencias</p>
+                }
+              </div>
+            </aside>
           </div>
 
-          @if (grupoActivo(); as grp) {
-            <nav class="prod-subrail" aria-label="Productos incluidos en la cartera">
-              <div class="prod-subrail-list">
-                <button
-                  type="button"
-                  class="prod-sub-chip"
-                  [class.on]="!productoActivo()"
-                  (click)="seleccionarGrupo(grp.grupoId)"
-                >
-                  <span>Resumen cartera</span>
-                </button>
-                @for (m of grp.miembros; track m.id) {
-                  @let valM = store.valorProductoConVivo(m);
-                  <button
-                    type="button"
-                    class="prod-sub-chip"
-                    [class.on]="productoActivo()?.id === m.id"
-                    (click)="seleccionarProducto(m.id)"
-                  >
-                    <span class="dot" [style.background]="colorPrimario(m)"></span>
-                    <span class="prod-sub-chip-name">{{ m.corto || m.nombre }}</span>
-                    <span class="prod-sub-chip-val mono valor-privado">
-                      {{ fmt.eurCompacto(valM) }}
-                    </span>
-                  </button>
-                }
-              </div>
-            </nav>
-          }
-        </section>
-
-        @if (!productoActivo() && grupoActivo(); as grp) {
-          <!-- VISTA CONSOLIDADA DE CARTERA AGRUPADA -->
-          <section class="panel-card bloque-seccion ficha-producto">
-            <div class="ficha-cab">
-              <div>
-                <div class="prod-tags">
-                  <span class="pm-type-badge pm-type-cartera">Cartera indexada agrupada</span>
-                  <span class="tag">{{ grp.miembros.length }} productos incluidos</span>
-                  @if (grp.entidad) {
-                    <span class="tag">{{ grp.entidad }}</span>
-                  }
-                </div>
-                <div class="ficha-titulo-row">
-                  <span class="dot" [style.background]="grp.color"></span>
-                  <h2 class="ficha-titulo">{{ grp.nombre }}</h2>
-                </div>
-              </div>
-
-              <div class="ficha-valor-der">
-                <span class="kpi-label">Valor total de la cartera</span>
-                <div class="ficha-cifra valor-privado">{{ fmt.eur(grp.valor, 2) }}</div>
-                <div class="hero-badges">
-                  @if (grp.plusvalia !== null && grp.plusvalia !== undefined) {
-                    <span
-                      class="chip-rent"
-                      [class.pos]="fmt.claseSigno(grp.plusvalia) === 'pos'"
-                      [class.neg]="fmt.claseSigno(grp.plusvalia) === 'neg'"
-                    >
-                      {{ fmt.eurSigno(grp.plusvalia, 2) }}
-                      @if (grp.rentabilidad !== null && grp.rentabilidad !== undefined) {
-                        ({{ fmt.pctSigno(grp.rentabilidad, 2) }})
-                      }
-                    </span>
-                  }
-                </div>
-              </div>
-            </div>
-
-            <div class="ficha-kpis-grid">
-              <div class="ficha-kpi">
-                <span>Capital invertido total</span>
-                <strong class="mono valor-privado">
-                  {{ grp.aportado !== null ? fmt.eur(grp.aportado, 2) : '—' }}
-                </strong>
-              </div>
-              <div class="ficha-kpi">
-                <span>Fondos activos</span>
-                <strong class="mono">{{ grp.miembros.length }}</strong>
-              </div>
-              <div class="ficha-kpi">
-                <span>Peso sobre patrimonio</span>
-                <strong class="mono">
-                  {{ d.total.patrimonio > 0 ? fmt.pct(grp.valor / d.total.patrimonio, 2) : '—' }}
-                </strong>
-              </div>
-            </div>
-          </section>
-
-          <section class="panel-card bloque-seccion">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">Evolución conjunta de {{ grp.nombre }}</h3>
-                <p class="card-sub">
-                  Suma diaria del valor de todos los fondos de la cartera frente al capital invertido.
-                </p>
-              </div>
-            </div>
-            <cap-svg-chart [renderFn]="renderGraficoGrupoFn()" [minHeight]="330" />
-          </section>
-
-          <section class="panel-card bloque-seccion">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">Productos incluidos y distribución real frente a objetivo</h3>
-                <p class="card-sub">
-                  Pulsa en cualquiera para inspeccionar sus participaciones, cotización y compras.
-                </p>
-              </div>
-              <a routerLink="/datos" class="btn-secundario btn-sm" (click)="irAPonerImportes(grp.grupoId)">
-                Gestionar importes en Mis datos
-              </a>
-            </div>
-
-            <div class="tabla-scroll">
-              <table class="tabla-datos">
-                <thead>
-                  <tr>
-                    <th>Producto</th>
-                    <th class="num">Peso objetivo</th>
-                    <th class="num">Peso real</th>
-                    <th class="num">Desviación (Drift)</th>
-                    <th class="num">Participaciones</th>
-                    <th class="num">Valor actual</th>
-                    <th class="num">Plusvalía</th>
-                    <th class="num">Ficha</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (m of grp.miembros; track m.id) {
-                    @let valM = store.valorProductoConVivo(m);
-                    @let pesoRealM = grp.valor > 0 ? valM / grp.valor : 0;
-                    @let driftM = driftGrupoMapa().get(m.id);
-                    <tr>
-                      <td>
-                        <div class="celda-prod-nombre">
-                          <span class="dot" [style.background]="colorPrimario(m)"></span>
-                          <span>{{ m.nombre }}</span>
-                        </div>
-                      </td>
-                      <td class="num mono">
-                        {{ m.pesoObjetivo !== null && m.pesoObjetivo !== undefined ? fmt.num(m.pesoObjetivo, 1) + '%' : '—' }}
-                      </td>
-                      <td class="num mono">{{ grp.valor > 0 ? fmt.pct(pesoRealM, 1) : '—' }}</td>
-                      <td class="num mono">
-                        @if (driftM && driftM.pesoObjetivo !== null) {
-                          <div class="drift-celda">
-                            <span
-                              [class.pos]="driftM.driftActualPp > 0.05"
-                              [class.neg]="driftM.driftActualPp < -0.05"
-                            >
-                              {{ fmtPpSigno(driftM.driftActualPp) }}
-                            </span>
-                            <small class="muted valor-privado">
-                              ({{ fmt.eurSigno(driftM.driftActualEur, 0) }})
-                            </small>
-                            @if (Math.abs(driftM.driftActualPp) >= 5) {
-                              <span class="tag tag-alerta">≥ 5 pp</span>
-                            }
-                          </div>
-                        } @else {
-                          <span class="muted">—</span>
+          <!-- COLUMNA DERECHA: ESPACIO DE TRABAJO (DETAIL) -->
+          <div class="prod-detail-pane">
+            @if (!productoActivo() && grupoActivo(); as grp) {
+              <!-- VISTA CONSOLIDADA DE CARTERA AGRUPADA -->
+              <div class="producto-workspace themed-product" [style.--p-accent]="grp.color">
+                <section class="panel-card bloque-seccion ficha-producto">
+                  <div class="ficha-cab">
+                    <div>
+                      <div class="prod-tags">
+                        <span class="pm-type-badge prod-type-pill">Cartera indexada agrupada</span>
+                        <span class="tag">{{ grp.miembros.length }} productos incluidos</span>
+                        @if (grp.entidad) {
+                          <span class="tag">{{ grp.entidad }}</span>
                         }
-                      </td>
-                      <td class="num mono">
-                        {{ fmt.num(m.titulos ?? m.participaciones ?? 0, 4) }}
-                      </td>
-                      <td class="num mono valor-privado">
-                        <strong>{{ fmt.eur(valM, 2) }}</strong>
-                      </td>
-                      <td
-                        class="num mono valor-privado"
-                        [class.pos]="fmt.claseSigno(m.plusvalia) === 'pos'"
-                        [class.neg]="fmt.claseSigno(m.plusvalia) === 'neg'"
-                      >
-                        {{ m.plusvalia !== null && m.plusvalia !== undefined ? fmt.eurSigno(m.plusvalia, 2) : '—' }}
-                      </td>
-                      <td class="num">
-                        <button
-                          type="button"
-                          class="btn-tabla"
-                          (click)="seleccionarProducto(m.id)"
-                        >
-                          <span>Ver ficha</span>
-                          <cap-icon name="arrow-right" [size]="12" />
-                        </button>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </section>
+                      </div>
+                      <div class="ficha-titulo-row">
+                        <span class="dot" [style.background]="grp.color"></span>
+                        <h2 class="ficha-titulo">{{ grp.nombre }}</h2>
+                      </div>
+                    </div>
 
-          @if (grupoTieneObjetivos()) {
-            <ng-container
-              [ngTemplateOutlet]="rebalanceoTpl"
-              [ngTemplateOutletContext]="{
-                $implicit: filasRebalanceoGrupo(),
-                titulo: 'Asistente de rebalanceo por aportación (sin vender)',
-                contexto: 'grupo'
-              }"
-            />
-          }
-        }
+                    <div class="ficha-valor-der">
+                      <span class="kpi-label">Valor total de la cartera</span>
+                      <div class="ficha-cifra valor-privado">{{ fmt.eur(grp.valor, 2) }}</div>
+                      <div class="hero-badges">
+                        @if (grp.plusvalia !== null && grp.plusvalia !== undefined) {
+                          <span
+                            class="chip-rent"
+                            [class.pos]="fmt.claseSigno(grp.plusvalia) === 'pos'"
+                            [class.neg]="fmt.claseSigno(grp.plusvalia) === 'neg'"
+                          >
+                            {{ fmt.eurSigno(grp.plusvalia, 2) }}
+                            @if (grp.rentabilidad !== null && grp.rentabilidad !== undefined) {
+                              ({{ fmt.pctSigno(grp.rentabilidad, 2) }})
+                            }
+                          </span>
+                        }
+                      </div>
+                    </div>
+                  </div>
 
-        @if (productoActivo(); as p) {
-          <!-- FICHA TÉCNICA Y MÉTRICAS DEL PRODUCTO -->
-          <section class="panel-card bloque-seccion ficha-producto">
-            <div class="ficha-cab">
-              <div>
-                <div class="prod-tags">
-                  <span class="tag">{{ p.tipo }}</span>
-                  @if (p.identificador || p.isin) {
-                    <span class="tag mono">{{ p.identificador || p.isin }}</span>
-                  }
-                  @if (p.entidad) {
-                    <span class="tag">{{ p.entidad }}</span>
-                  }
-                  @if (p.gestora) {
-                    <span class="tag">{{ p.gestora }}</span>
-                  }
-                  @if (p.clase) {
-                    <span class="tag">{{ p.clase }}</span>
-                  }
-                  @if (p.ter) {
-                    <span class="tag">TER {{ fmt.pct(p.ter, 2) }}</span>
-                  }
-                  @if (p.riesgo) {
-                    <span class="tag">Riesgo {{ p.riesgo }}/7</span>
-                  }
-                </div>
-                <div class="ficha-titulo-row">
-                  <span class="dot" [style.background]="colorPrimario(p)"></span>
-                  <h2 class="ficha-titulo">{{ p.nombre }}</h2>
-                </div>
-                @if (p.papel || p.indiceDetalle) {
-                  <p class="ficha-desc">{{ p.papel || p.indiceDetalle }}</p>
-                }
-              </div>
-
-              <div class="ficha-valor-der">
-                <span class="kpi-label">Valor actual de la posición</span>
-                <div class="ficha-cifra valor-privado">{{ fmt.eur(store.valorProductoConVivo(p), 2) }}</div>
-                <div class="hero-badges">
-                  @if (p.plusvalia !== null && p.plusvalia !== undefined) {
-                    <span
-                      class="chip-rent"
-                      [class.pos]="fmt.claseSigno(p.plusvalia) === 'pos'"
-                      [class.neg]="fmt.claseSigno(p.plusvalia) === 'neg'"
-                    >
-                      {{ fmt.eurSigno(p.plusvalia, 2) }}
-                      @if (p.rentabilidad !== null && p.rentabilidad !== undefined) {
-                        ({{ fmt.pctSigno(p.rentabilidad, 2) }})
-                      }
-                    </span>
-                  }
-                  @if (p.tir !== null && p.tir !== undefined) {
-                    <span class="chip-neutro">TIR {{ fmt.pctSigno(p.tir, 2) }}</span>
-                  }
-                </div>
-              </div>
-            </div>
-
-            <div class="ficha-kpis-grid">
-              <div class="ficha-kpi">
-                <span>Capital invertido</span>
-                <strong class="mono valor-privado">{{ fmt.eur(p.aportado ?? 0, 2) }}</strong>
-              </div>
-              <div class="ficha-kpi">
-                <span>{{ p.etqUnidades || 'Participaciones' }}</span>
-                <strong class="mono">{{ fmt.num(p.titulos ?? p.participaciones ?? 0, 4) }}</strong>
-              </div>
-              <div class="ficha-kpi">
-                <span>Precio medio de compra</span>
-                <strong class="mono valor-privado">
-                  {{ p.precioMedio ? fmt.eur(p.precioMedio, 2) : '—' }}
-                </strong>
-              </div>
-              <div class="ficha-kpi">
-                <span>{{ p.etqPrecio || 'Cotización actual' }}</span>
-                <strong class="mono valor-privado">
-                  {{ store.precioProductoConVivo(p) ? fmt.eur(store.precioProductoConVivo(p), 2) : '—' }}
-                </strong>
-                @if (store.preciosVivo()[p.id]) {
-                  <small class="muted">en tiempo real</small>
-                } @else if (p.navFecha) {
-                  <small class="muted">al {{ fmt.fechaCorta(p.navFecha) }}</small>
-                }
-              </div>
-              <div class="ficha-kpi">
-                <span>Peso en cartera</span>
-                <strong class="mono">{{ fmt.pct(p.peso ?? 0, 2) }}</strong>
-              </div>
-              <div class="ficha-kpi">
-                <span>Fuente de precios</span>
-                <strong>{{ p.fuenteTexto || p.fuentePrecio || 'Manual' }}</strong>
-              </div>
-            </div>
-
-            <!-- VENTANAS DE RENTABILIDAD -->
-            @if (p.ventanas) {
-              <div class="ventanas-box">
-                <span class="ventanas-titulo">
-                  {{ p.etqVentanas || 'Variación de cotización por periodo' }}
-                </span>
-                <div class="ventanas-grid">
-                  @for (v of clavesVentanas; track v.clave) {
-                    <div
-                      class="ventana-celda"
-                      [class.pos-tint]="(p.ventanas[v.clave] ?? 0) > 0.0001"
-                      [class.neg-tint]="(p.ventanas[v.clave] ?? 0) < -0.0001"
-                    >
-                      <span class="ventana-etq">{{ v.etiqueta }}</span>
-                      <strong
-                        class="mono"
-                        [class.pos]="fmt.claseSigno(p.ventanas[v.clave] ?? null) === 'pos'"
-                        [class.neg]="fmt.claseSigno(p.ventanas[v.clave] ?? null) === 'neg'"
-                      >
-                        {{ p.ventanas[v.clave] !== null && p.ventanas[v.clave] !== undefined ? fmt.pctSigno(p.ventanas[v.clave]!, 2) : '—' }}
+                  <div class="ficha-kpis-grid">
+                    <div class="ficha-kpi">
+                      <span>Capital invertido total</span>
+                      <strong class="mono valor-privado">
+                        {{ grp.aportado !== null ? fmt.eur(grp.aportado, 2) : '—' }}
                       </strong>
                     </div>
+                    <div class="ficha-kpi">
+                      <span>Fondos activos</span>
+                      <strong class="mono">{{ grp.miembros.length }}</strong>
+                    </div>
+                    <div class="ficha-kpi">
+                      <span>Peso sobre patrimonio</span>
+                      <strong class="mono">
+                        {{
+                          d.total.patrimonio > 0 ? fmt.pct(grp.valor / d.total.patrimonio, 2) : '—'
+                        }}
+                      </strong>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="panel-card bloque-seccion">
+                  <div class="card-header">
+                    <div>
+                      <h3 class="card-title">Evolución conjunta de {{ grp.nombre }}</h3>
+                      <p class="card-sub">
+                        Suma diaria del valor de todos los fondos de la cartera frente al capital
+                        invertido.
+                      </p>
+                    </div>
+                  </div>
+                  <cap-svg-chart [renderFn]="renderGraficoGrupoFn()" [minHeight]="330" />
+                </section>
+
+                <section class="panel-card bloque-seccion">
+                  <div class="card-header">
+                    <div>
+                      <h3 class="card-title">
+                        Productos incluidos y distribución real frente a objetivo
+                      </h3>
+                      <p class="card-sub">
+                        Pulsa en cualquiera para inspeccionar sus participaciones, cotización y
+                        compras.
+                      </p>
+                    </div>
+                    <a
+                      routerLink="/datos"
+                      class="btn-secundario btn-sm"
+                      (click)="irAPonerImportes(grp.grupoId)"
+                    >
+                      Gestionar importes en Mis datos
+                    </a>
+                  </div>
+
+                  <div
+                    class="tabla-scroll"
+                    tabindex="0"
+                    role="region"
+                    aria-label="Productos incluidos y desviación respecto al peso objetivo"
+                  >
+                    <table class="tabla-datos">
+                      <thead>
+                        <tr>
+                          <th>Producto</th>
+                          <th class="num">Peso objetivo</th>
+                          <th class="num">Peso real</th>
+                          <th class="num">Desviación (Drift)</th>
+                          <th class="num">Participaciones</th>
+                          <th class="num">Valor actual</th>
+                          <th class="num">Plusvalía</th>
+                          <th class="num">Ficha</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (m of grp.miembros; track m.id) {
+                          @let valM = store.valorProductoConVivo(m);
+                          @let pesoRealM = grp.valor > 0 ? valM / grp.valor : 0;
+                          @let driftM = driftGrupoMapa().get(m.id);
+                          <tr>
+                            <td>
+                              <div class="celda-prod-nombre">
+                                <span class="dot" [style.background]="colorPrimario(m)"></span>
+                                <span>{{ m.nombre }}</span>
+                              </div>
+                            </td>
+                            <td class="num mono">
+                              {{
+                                m.pesoObjetivo !== null && m.pesoObjetivo !== undefined
+                                  ? fmt.num(m.pesoObjetivo, 1) + '%'
+                                  : '—'
+                              }}
+                            </td>
+                            <td class="num mono">
+                              {{ grp.valor > 0 ? fmt.pct(pesoRealM, 1) : '—' }}
+                            </td>
+                            <td class="num mono">
+                              @if (driftM && driftM.pesoObjetivo !== null) {
+                                <div class="drift-celda">
+                                  <span
+                                    [class.pos]="driftM.driftActualPp > 0.05"
+                                    [class.neg]="driftM.driftActualPp < -0.05"
+                                  >
+                                    {{ fmtPpSigno(driftM.driftActualPp) }}
+                                  </span>
+                                  <small class="muted valor-privado">
+                                    ({{ fmt.eurSigno(driftM.driftActualEur, 0) }})
+                                  </small>
+                                  @if (Math.abs(driftM.driftActualPp) >= 5) {
+                                    <span class="tag tag-alerta">≥ 5 pp</span>
+                                  }
+                                </div>
+                              } @else {
+                                <span class="muted">—</span>
+                              }
+                            </td>
+                            <td class="num mono">
+                              {{ fmt.num(m.titulos ?? m.participaciones ?? 0, 4) }}
+                            </td>
+                            <td class="num mono valor-privado">
+                              <strong>{{ fmt.eur(valM, 2) }}</strong>
+                            </td>
+                            @let plusM = store.plusvaliaProductoConVivo(m);
+                            <td
+                              class="num mono valor-privado"
+                              [class.pos]="fmt.claseSigno(plusM) === 'pos'"
+                              [class.neg]="fmt.claseSigno(plusM) === 'neg'"
+                            >
+                              {{
+                                plusM !== null && plusM !== undefined
+                                  ? fmt.eurSigno(plusM, 2)
+                                  : '—'
+                              }}
+                            </td>
+                            <td class="num">
+                              <button
+                                type="button"
+                                class="btn-tabla"
+                                (click)="seleccionarProducto(m.id)"
+                              >
+                                <span>Ver ficha</span>
+                                <cap-icon name="arrow-right" [size]="12" />
+                              </button>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                @if (grupoTieneObjetivos()) {
+                  @defer (on viewport; prefetch on idle) {
+                    <ng-container
+                      [ngTemplateOutlet]="rebalanceoTpl"
+                      [ngTemplateOutletContext]="{
+                        $implicit: filasRebalanceoGrupo(),
+                        titulo: 'Asistente de rebalanceo por aportación (sin vender)',
+                        contexto: 'grupo',
+                      }"
+                    />
+                  } @placeholder {
+                    <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="240" />
+                  } @loading (after 100ms; minimum 200ms) {
+                    <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="240" />
+                  } @error {
+                    <div class="defer-error-card bloque-seccion" role="alert">
+                      <span>No se pudo cargar el asistente de rebalanceo.</span>
+                    </div>
                   }
-                </div>
-              </div>
-            }
-
-            <!-- DESGLOSE EFECTO ACTIVO VS. EFECTO DIVISA (FX) -->
-            @if (p.desgloseFx; as fx) {
-              <div class="fx-atrib-box">
-                <div class="fx-atrib-head">
-                  <span class="ventanas-titulo">
-                    Atribución de plusvalía: Efecto activo vs. Efecto divisa ({{ fx.moneda }}/EUR)
-                  </span>
-                  <span class="tag mono">
-                    Cambio medio: {{ fmt.num(fx.fxCompraMedio, 4) }} → Actual: {{ fmt.num(fx.fxActual, 4) }}
-                    ({{ fmt.pctSigno(fx.variacionFxPct, 2) }})
-                  </span>
-                </div>
-                <div class="fx-atrib-grid">
-                  <div class="fx-atrib-item">
-                    <span>Efecto activo ({{ fx.moneda }})</span>
-                    <strong
-                      class="mono valor-privado"
-                      [class.pos]="fmt.claseSigno(fx.efectoActivoEur) === 'pos'"
-                      [class.neg]="fmt.claseSigno(fx.efectoActivoEur) === 'neg'"
-                    >
-                      {{ fmt.eurSigno(fx.efectoActivoEur, 2) }}
-                    </strong>
-                    <small class="muted mono">{{ fmt.pctSigno(fx.efectoActivoPct, 2) }} sobre coste</small>
-                  </div>
-                  <div class="fx-atrib-item">
-                    <span>Efecto divisa (FX)</span>
-                    <strong
-                      class="mono valor-privado"
-                      [class.pos]="fmt.claseSigno(fx.efectoDivisaEur) === 'pos'"
-                      [class.neg]="fmt.claseSigno(fx.efectoDivisaEur) === 'neg'"
-                    >
-                      {{ fmt.eurSigno(fx.efectoDivisaEur, 2) }}
-                    </strong>
-                    <small class="muted mono">{{ fmt.pctSigno(fx.efectoDivisaPct, 2) }} sobre coste</small>
-                  </div>
-                  <div class="fx-atrib-item">
-                    <span>Plusvalía total (EUR)</span>
-                    <strong
-                      class="mono valor-privado"
-                      [class.pos]="fmt.claseSigno(fx.plusvaliaTotalEur) === 'pos'"
-                      [class.neg]="fmt.claseSigno(fx.plusvaliaTotalEur) === 'neg'"
-                    >
-                      {{ fmt.eurSigno(fx.plusvaliaTotalEur, 2) }}
-                    </strong>
-                    <small class="muted">Efecto activo + efecto divisa</small>
-                  </div>
-                </div>
-              </div>
-            }
-          </section>
-
-          <!-- GRÁFICO DEL PRODUCTO: POSICIÓN VS PRECIO CON COMPRAS -->
-          <section class="panel-card bloque-seccion">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">
-                  {{ modoGraficoProd() === 'valor' ? 'Evolución de tu posición (€) frente a capital aportado' : 'Evolución del ' + (p.etqPrecio || 'precio') + ' y momentos de compra' }}
-                </h3>
-                <p class="card-sub">
-                  @if (modoGraficoProd() === 'valor') {
-                    Comparativa diaria entre el valor de mercado de tus participaciones y el coste acumulado.
-                  } @else {
-                    Cada círculo marca una compra sobre la cotización oficial; la línea discontinua indica tu precio medio de adquisición.
-                  }
-                </p>
-              </div>
-
-              <div class="seg-group">
-                <button
-                  type="button"
-                  class="seg-btn"
-                  [class.on]="modoGraficoProd() === 'valor'"
-                  (click)="modoGraficoProd.set('valor')"
-                >
-                  Valor posición (€)
-                </button>
-                <button
-                  type="button"
-                  class="seg-btn"
-                  [class.on]="modoGraficoProd() === 'vl'"
-                  (click)="modoGraficoProd.set('vl')"
-                >
-                  {{ p.etqPrecio || 'Precio' }} y compras
-                </button>
-              </div>
-            </div>
-
-            @if (modoGraficoProd() === 'vl' && p.tramos && p.tramos.n >= 3 && p.tramos.p33 !== null) {
-              <div class="leyenda-tramos">
-                <span>Tamaño de tus compras:</span>
-                <span>
-                  <i class="dot" style="background: #38bdf8"></i>
-                  Pequeña (&le; {{ fmt.eur(p.tramos.p33, 0) }})
-                </span>
-                <span>
-                  <i class="dot" style="background: #10b981"></i>
-                  Habitual ({{ fmt.eur(p.tramos.p33, 0) }} – {{ fmt.eur(p.tramos.p67!, 0) }})
-                </span>
-                <span>
-                  <i class="dot" style="background: #f59e0b"></i>
-                  Extraordinaria (&gt; {{ fmt.eur(p.tramos.p67!, 0) }})
-                </span>
-              </div>
-            }
-
-            <cap-svg-chart [renderFn]="renderGraficoProductoFn()" [minHeight]="330" />
-          </section>
-
-          <!-- EXPOSICIÓN DEL ÍNDICE (SI APLICA) -->
-          @if (p.exposicion; as exp) {
-            <section class="panel-card bloque-seccion">
-              <div class="card-header">
-                <div>
-                  <h3 class="card-title">Radiografía del índice subyacente ({{ p.indiceDetalle || p.nombre }})</h3>
-                  <p class="card-sub">
-                    Fuente: {{ exp.fuente }} · Actualizado en {{ exp.actualizado }}
-                    @if (exp.constituyentes) {
-                      · {{ fmt.entero(exp.constituyentes) }} empresas en cartera
-                    }
-                  </p>
-                </div>
-              </div>
-
-              <div class="exposicion-grid">
-                <div>
-                  <h4 class="sub-bloque-titulo">Distribución geográfica</h4>
-                  <cap-svg-chart [renderFn]="crearBarrasExpoFn(exp.paises, p)" />
-                </div>
-                <div>
-                  <h4 class="sub-bloque-titulo">Distribución sectorial</h4>
-                  <cap-svg-chart [renderFn]="crearBarrasExpoFn(exp.sectores, p)" />
-                </div>
-                @if (exp.top10 && exp.top10.length) {
-                  <div>
-                    <h4 class="sub-bloque-titulo">Principales posiciones (Top 10)</h4>
-                    <cap-svg-chart [renderFn]="crearBarrasExpoFn(exp.top10, p)" />
-                  </div>
                 }
               </div>
-            </section>
-          }
+            }
 
-          <!-- HISTORIAL DE COMPRAS DEL PRODUCTO -->
-          <section class="panel-card bloque-seccion">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">Compras registradas en {{ p.corto || p.nombre }}</h3>
-                <p class="card-sub">
-                  {{ (p.aportaciones || []).length }} aportaciones · Importe medio:
-                  {{ p.tramos?.mediana ? fmt.eur(p.tramos!.mediana, 0) : '—' }}
-                </p>
-              </div>
-            </div>
+            @if (productoActivo(); as p) {
+              <!-- FICHA TÉCNICA Y MÉTRICAS DEL PRODUCTO -->
+              <div class="producto-workspace themed-product" [style.--p-accent]="colorPrimario(p)">
+                <section class="panel-card bloque-seccion ficha-producto">
+                  <div class="ficha-cab">
+                    <div>
+                      <div class="prod-tags">
+                        <span class="pm-type-badge prod-type-pill">{{ p.tipo }}</span>
+                        @if (p.identificador || p.isin) {
+                          <span class="tag mono">{{ p.identificador || p.isin }}</span>
+                        }
+                        @if (p.entidad) {
+                          <span class="tag">{{ p.entidad }}</span>
+                        }
+                        @if (p.gestora) {
+                          <span class="tag">{{ p.gestora }}</span>
+                        }
+                        @if (p.clase) {
+                          <span class="tag">{{ p.clase }}</span>
+                        }
+                        @if (p.ter) {
+                          <span class="tag">TER {{ fmt.pct(p.ter, 2) }}</span>
+                        }
+                        @if (p.riesgo) {
+                          <span class="tag">Riesgo {{ p.riesgo }}/7</span>
+                        }
+                      </div>
+                      <div class="ficha-titulo-row">
+                        <span class="dot" [style.background]="colorPrimario(p)"></span>
+                        <h2 class="ficha-titulo">{{ p.nombre }}</h2>
+                      </div>
+                      @if (p.papel || p.indiceDetalle) {
+                        <p class="ficha-desc">{{ p.papel || p.indiceDetalle }}</p>
+                      }
+                    </div>
 
-            <div class="tabla-scroll">
-              <table class="tabla-datos">
-                <thead>
-                  <tr>
-                    <th>Fecha</th>
-                    <th>Clasificación</th>
-                    <th class="num">{{ p.etqUnidades || 'Participaciones' }}</th>
-                    <th class="num">{{ p.etqPrecio || 'Precio compra' }}</th>
-                    <th class="num">Importe</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (a of aportacionesOrdenadas(p); track $index) {
-                    <tr>
-                      <td class="mono">{{ fmt.fechaCorta(a.fecha) }}</td>
-                      <td>
-                        <span class="tag" [class.tag-lp]="a.nivel === 3">
-                          {{ etiquetaNivelAportacion(a.nivel) }}
-                        </span>
-                      </td>
-                      <td class="num mono">
-                        {{ a.participaciones ? fmt.num(a.participaciones, 4) : '—' }}
-                      </td>
-                      <td class="num mono valor-privado">
-                        {{ a.precio ? fmt.eur(a.precio, 2) : '—' }}
-                      </td>
-                      <td class="num mono valor-privado">{{ fmt.eur(a.importe, 2) }}</td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="5" class="vacio-celda">No hay compras registradas en este producto.</td>
-                    </tr>
+                    <div class="ficha-valor-der">
+                      <span class="kpi-label">Valor actual de la posición</span>
+                      <div class="ficha-cifra valor-privado">
+                        {{ fmt.eur(store.valorProductoConVivo(p), 2) }}
+                      </div>
+                      <div class="hero-badges">
+                        @let plusProd = store.plusvaliaProductoConVivo(p);
+                        @let rentProd = store.rentabilidadProductoConVivo(p);
+                        @if (plusProd !== null && plusProd !== undefined) {
+                          <span
+                            class="chip-rent"
+                            [class.pos]="fmt.claseSigno(plusProd) === 'pos'"
+                            [class.neg]="fmt.claseSigno(plusProd) === 'neg'"
+                          >
+                            {{ fmt.eurSigno(plusProd, 2) }}
+                            @if (rentProd !== null && rentProd !== undefined) {
+                              ({{ fmt.pctSigno(rentProd, 2) }})
+                            }
+                          </span>
+                        }
+                        @if (p.tir !== null && p.tir !== undefined) {
+                          <span class="chip-neutro">TIR {{ fmt.pctSigno(p.tir, 2) }}</span>
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="ficha-kpis-grid">
+                    <div class="ficha-kpi">
+                      <span>Capital invertido</span>
+                      <strong class="mono valor-privado">{{ fmt.eur(p.aportado ?? 0, 2) }}</strong>
+                    </div>
+                    <div class="ficha-kpi">
+                      <span>{{ p.etqUnidades || 'Participaciones' }}</span>
+                      <strong class="mono">{{
+                        fmt.num(p.titulos ?? p.participaciones ?? 0, 4)
+                      }}</strong>
+                    </div>
+                    <div class="ficha-kpi">
+                      <span>Precio medio de compra</span>
+                      <strong class="mono valor-privado">
+                        {{ p.precioMedio ? fmt.eur(p.precioMedio, 2) : '—' }}
+                      </strong>
+                    </div>
+                    <div class="ficha-kpi">
+                      <span>{{ p.etqPrecio || 'Cotización actual' }}</span>
+                      <strong class="mono valor-privado">
+                        {{
+                          store.precioProductoConVivo(p)
+                            ? fmt.eur(store.precioProductoConVivo(p), 2)
+                            : '—'
+                        }}
+                      </strong>
+                      @if (store.preciosVivo()[p.id]) {
+                        <small class="muted">en tiempo real</small>
+                      } @else if (p.navFecha) {
+                        <small class="muted">al {{ fmt.fechaCorta(p.navFecha) }}</small>
+                      }
+                    </div>
+                    <div class="ficha-kpi">
+                      <span>Peso en cartera</span>
+                      <strong class="mono">{{ fmt.pct(p.peso ?? 0, 2) }}</strong>
+                    </div>
+                    <div class="ficha-kpi">
+                      <span>Fuente de precios</span>
+                      <strong>{{ p.fuenteTexto || p.fuentePrecio || 'Manual' }}</strong>
+                    </div>
+                  </div>
+
+                  <!-- VENTANAS DE RENTABILIDAD -->
+                  @if (p.ventanas) {
+                    <div class="ventanas-box">
+                      <span class="ventanas-titulo">
+                        {{ p.etqVentanas || 'Variación de cotización por periodo' }}
+                      </span>
+                      <div class="ventanas-grid">
+                        @for (v of clavesVentanas; track v.clave) {
+                          <div
+                            class="ventana-celda"
+                            [class.pos-tint]="(p.ventanas[v.clave] ?? 0) > 0.0001"
+                            [class.neg-tint]="(p.ventanas[v.clave] ?? 0) < -0.0001"
+                          >
+                            <span class="ventana-etq">{{ v.etiqueta }}</span>
+                            <strong
+                              class="mono"
+                              [class.pos]="fmt.claseSigno(p.ventanas[v.clave] ?? null) === 'pos'"
+                              [class.neg]="fmt.claseSigno(p.ventanas[v.clave] ?? null) === 'neg'"
+                            >
+                              {{
+                                p.ventanas[v.clave] !== null && p.ventanas[v.clave] !== undefined
+                                  ? fmt.pctSigno(p.ventanas[v.clave]!, 2)
+                                  : '—'
+                              }}
+                            </strong>
+                          </div>
+                        }
+                      </div>
+                    </div>
                   }
-                </tbody>
-              </table>
-            </div>
-          </section>
 
-          @if (!p.grupoId && filasRebalanceoSueltos().length) {
-            <ng-container
-              [ngTemplateOutlet]="rebalanceoTpl"
-              [ngTemplateOutletContext]="{
-                $implicit: filasRebalanceoSueltos(),
-                titulo: 'Distribución objetivo y rebalanceo por aportación (sin vender)',
-                contexto: 'sueltos'
-              }"
-            />
-          }
-        }
+                  <!-- DESGLOSE EFECTO ACTIVO VS. EFECTO DIVISA (FX) -->
+                  @if (p.desgloseFx; as fx) {
+                    <div class="fx-atrib-box">
+                      <div class="fx-atrib-head">
+                        <span class="ventanas-titulo">
+                          Atribución de plusvalía: Efecto activo vs. Efecto divisa ({{
+                            fx.moneda
+                          }}/EUR)
+                        </span>
+                        <span class="tag mono">
+                          Cambio medio: {{ fmt.num(fx.fxCompraMedio, 4) }} → Actual:
+                          {{ fmt.num(fx.fxActual, 4) }} ({{ fmt.pctSigno(fx.variacionFxPct, 2) }})
+                        </span>
+                      </div>
+                      <div class="fx-atrib-grid">
+                        <div class="fx-atrib-item">
+                          <span>Efecto activo ({{ fx.moneda }})</span>
+                          <strong
+                            class="mono valor-privado"
+                            [class.pos]="fmt.claseSigno(fx.efectoActivoEur) === 'pos'"
+                            [class.neg]="fmt.claseSigno(fx.efectoActivoEur) === 'neg'"
+                          >
+                            {{ fmt.eurSigno(fx.efectoActivoEur, 2) }}
+                          </strong>
+                          <small class="muted mono"
+                            >{{ fmt.pctSigno(fx.efectoActivoPct, 2) }} sobre coste</small
+                          >
+                        </div>
+                        <div class="fx-atrib-item">
+                          <span>Efecto divisa (FX)</span>
+                          <strong
+                            class="mono valor-privado"
+                            [class.pos]="fmt.claseSigno(fx.efectoDivisaEur) === 'pos'"
+                            [class.neg]="fmt.claseSigno(fx.efectoDivisaEur) === 'neg'"
+                          >
+                            {{ fmt.eurSigno(fx.efectoDivisaEur, 2) }}
+                          </strong>
+                          <small class="muted mono"
+                            >{{ fmt.pctSigno(fx.efectoDivisaPct, 2) }} sobre coste</small
+                          >
+                        </div>
+                        <div class="fx-atrib-item">
+                          <span>Plusvalía total (EUR)</span>
+                          <strong
+                            class="mono valor-privado"
+                            [class.pos]="fmt.claseSigno(fx.plusvaliaTotalEur) === 'pos'"
+                            [class.neg]="fmt.claseSigno(fx.plusvaliaTotalEur) === 'neg'"
+                          >
+                            {{ fmt.eurSigno(fx.plusvaliaTotalEur, 2) }}
+                          </strong>
+                          <small class="muted">Efecto activo + efecto divisa</small>
+                        </div>
+                      </div>
+                    </div>
+                  }
+                </section>
+
+                <!-- GRÁFICO DEL PRODUCTO: POSICIÓN VS PRECIO CON COMPRAS -->
+                <section class="panel-card bloque-seccion">
+                  <div class="card-header">
+                    <div>
+                      <h3 class="card-title">
+                        {{
+                          modoGraficoProd() === 'valor'
+                            ? 'Evolución de tu posición (€) frente a capital aportado'
+                            : 'Evolución del ' + (p.etqPrecio || 'precio') + ' y momentos de compra'
+                        }}
+                      </h3>
+                      <p class="card-sub">
+                        @if (modoGraficoProd() === 'valor') {
+                          Comparativa diaria entre el valor de mercado de tus participaciones y el
+                          coste acumulado.
+                        } @else {
+                          Cada círculo marca una compra sobre la cotización oficial; la línea
+                          discontinua indica tu precio medio de adquisición.
+                        }
+                      </p>
+                    </div>
+
+                    <div class="seg-group">
+                      <button
+                        type="button"
+                        class="seg-btn"
+                        [class.on]="modoGraficoProd() === 'valor'"
+                        (click)="modoGraficoProd.set('valor')"
+                      >
+                        Valor posición (€)
+                      </button>
+                      <button
+                        type="button"
+                        class="seg-btn"
+                        [class.on]="modoGraficoProd() === 'vl'"
+                        (click)="modoGraficoProd.set('vl')"
+                      >
+                        {{ p.etqPrecio || 'Precio' }} y compras
+                      </button>
+                    </div>
+                  </div>
+
+                  @if (
+                    modoGraficoProd() === 'vl' &&
+                    p.tramos &&
+                    p.tramos.n >= 3 &&
+                    p.tramos.p33 !== null
+                  ) {
+                    <div class="leyenda-tramos">
+                      <span>Tamaño de tus compras:</span>
+                      <span>
+                        <i class="dot" style="background: #38bdf8"></i>
+                        Pequeña (&le; {{ fmt.eur(p.tramos.p33, 0) }})
+                      </span>
+                      <span>
+                        <i class="dot" style="background: #10b981"></i>
+                        Habitual ({{ fmt.eur(p.tramos.p33, 0) }} – {{ fmt.eur(p.tramos.p67!, 0) }})
+                      </span>
+                      <span>
+                        <i class="dot" style="background: #f59e0b"></i>
+                        Extraordinaria (&gt; {{ fmt.eur(p.tramos.p67!, 0) }})
+                      </span>
+                    </div>
+                  }
+
+                  <cap-svg-chart [renderFn]="renderGraficoProductoFn()" [minHeight]="330" />
+                </section>
+
+                <!-- EXPOSICIÓN DEL ÍNDICE (SI APLICA) -->
+                @if (p.exposicion; as exp) {
+                  @defer (on viewport; prefetch on idle) {
+                    <section class="panel-card bloque-seccion">
+                      <div class="card-header">
+                        <div>
+                          <h3 class="card-title">
+                            Radiografía del índice subyacente ({{ p.indiceDetalle || p.nombre }})
+                          </h3>
+                          <p class="card-sub">
+                            Fuente: {{ exp.fuente }} · Actualizado en {{ exp.actualizado }}
+                            @if (exp.constituyentes) {
+                              · {{ fmt.entero(exp.constituyentes) }} empresas en cartera
+                            }
+                          </p>
+                        </div>
+                      </div>
+
+                      <div class="exposicion-grid">
+                        <div>
+                          <h4 class="sub-bloque-titulo">Distribución geográfica</h4>
+                          <cap-svg-chart [renderFn]="crearBarrasExpoFn(exp.paises, p)" />
+                        </div>
+                        <div>
+                          <h4 class="sub-bloque-titulo">Distribución sectorial</h4>
+                          <cap-svg-chart [renderFn]="crearBarrasExpoFn(exp.sectores, p)" />
+                        </div>
+                        @if (exp.top10 && exp.top10.length) {
+                          <div>
+                            <h4 class="sub-bloque-titulo">Principales posiciones (Top 10)</h4>
+                            <cap-svg-chart [renderFn]="crearBarrasExpoFn(exp.top10, p)" />
+                          </div>
+                        }
+                      </div>
+                    </section>
+                  } @placeholder {
+                    <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="280" />
+                  } @loading (after 100ms; minimum 200ms) {
+                    <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="280" />
+                  } @error {
+                    <div class="defer-error-card bloque-seccion" role="alert">
+                      <span>No se pudo cargar la exposición del índice.</span>
+                    </div>
+                  }
+                }
+
+                <!-- HISTORIAL DE COMPRAS DEL PRODUCTO -->
+                @defer (on viewport; prefetch on idle) {
+                  <section class="panel-card bloque-seccion">
+                    <div class="card-header">
+                      <div>
+                        <h3 class="card-title">Compras registradas en {{ p.corto || p.nombre }}</h3>
+                        <p class="card-sub">
+                          {{ (p.aportaciones || []).length }} aportaciones · Importe medio:
+                          {{ p.tramos?.mediana ? fmt.eur(p.tramos!.mediana, 0) : '—' }}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      class="tabla-scroll"
+                      tabindex="0"
+                      role="region"
+                      aria-label="Historial de compras registradas del producto"
+                    >
+                      <table class="tabla-datos">
+                        <thead>
+                          <tr>
+                            <th>Fecha</th>
+                            <th>Clasificación</th>
+                            <th class="num">{{ p.etqUnidades || 'Participaciones' }}</th>
+                            <th class="num">{{ p.etqPrecio || 'Precio compra' }}</th>
+                            <th class="num">Importe</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (a of aportacionesOrdenadas(p); track $index) {
+                            <tr>
+                              <td class="mono">{{ fmt.fechaCorta(a.fecha) }}</td>
+                              <td>
+                                <span class="tag" [class.tag-lp]="a.nivel === 3">
+                                  {{ etiquetaNivelAportacion(a.nivel) }}
+                                </span>
+                              </td>
+                              <td class="num mono">
+                                {{ a.participaciones ? fmt.num(a.participaciones, 4) : '—' }}
+                              </td>
+                              <td class="num mono valor-privado">
+                                {{ a.precio ? fmt.eur(a.precio, 2) : '—' }}
+                              </td>
+                              <td class="num mono valor-privado">{{ fmt.eur(a.importe, 2) }}</td>
+                            </tr>
+                          } @empty {
+                            <tr>
+                              <td colspan="5" class="vacio-celda">
+                                No hay compras registradas en este producto.
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                } @placeholder {
+                  <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="260" />
+                } @loading (after 100ms; minimum 200ms) {
+                  <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="260" />
+                } @error {
+                  <div class="defer-error-card bloque-seccion" role="alert">
+                    <span>No se pudo cargar el historial de compras.</span>
+                  </div>
+                }
+
+                @if (!p.grupoId && filasRebalanceoSueltos().length) {
+                  @defer (on viewport; prefetch on idle) {
+                    <ng-container
+                      [ngTemplateOutlet]="rebalanceoTpl"
+                      [ngTemplateOutletContext]="{
+                        $implicit: filasRebalanceoSueltos(),
+                        titulo: 'Distribución objetivo y rebalanceo por aportación (sin vender)',
+                        contexto: 'sueltos',
+                      }"
+                    />
+                  } @placeholder {
+                    <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="240" />
+                  } @loading (after 100ms; minimum 200ms) {
+                    <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="240" />
+                  } @error {
+                    <div class="defer-error-card bloque-seccion" role="alert">
+                      <span>No se pudo cargar el asistente de rebalanceo.</span>
+                    </div>
+                  }
+                }
+              </div>
+            }
+          </div>
+        </div>
       }
 
       @if (d.especializados; as esp) {
         @if (hayEspecializados(esp)) {
-          <cap-especializados-panel [especializados]="esp" />
+          @defer (on viewport; prefetch on idle) {
+            <cap-especializados-panel [especializados]="esp" />
+          } @placeholder {
+            <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="320" />
+          } @loading (after 100ms; minimum 200ms) {
+            <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="320" />
+          } @error {
+            <div class="defer-error-card bloque-seccion" role="alert">
+              <span>No se pudieron cargar los módulos especializados.</span>
+            </div>
+          }
         }
       }
     }
@@ -671,88 +910,104 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
           <div>
             <h3 class="card-title">{{ titulo }}</h3>
             <p class="card-sub">
-              Algoritmo water-filling: reparte tu próxima compra para acercarte al peso objetivo sin vender participaciones (0 peaje fiscal).
+              Algoritmo water-filling: reparte tu próxima compra para acercarte al peso objetivo sin
+              vender participaciones (0 peaje fiscal).
             </p>
           </div>
-          <div class="reb-control">
-            <label [for]="'reb-importe-' + contexto">Importe a aportar (€)</label>
-            <input
-              [id]="'reb-importe-' + contexto"
-              type="number"
-              min="0"
-              step="50"
-              [ngModel]="importeRebalanceo()"
-              (ngModelChange)="actualizarImporteRebalanceo($event)"
-            />
-          </div>
+          @if (store.esPro()) {
+            <div class="reb-control">
+              <label [for]="'reb-importe-' + contexto">Importe a aportar (€)</label>
+              <input
+                [id]="'reb-importe-' + contexto"
+                type="number"
+                min="0"
+                step="50"
+                [ngModel]="importeRebalanceo()"
+                (ngModelChange)="actualizarImporteRebalanceo($event)"
+              />
+            </div>
+          }
         </div>
 
-        <div class="tabla-scroll">
-          <table class="tabla-datos">
-            <thead>
-              <tr>
-                <th>Producto</th>
-                <th class="num">Objetivo</th>
-                <th class="num">Peso actual</th>
-                <th class="num">Drift actual</th>
-                <th class="num">Aportar (€)</th>
-                <th class="num">Nuevo peso</th>
-                <th class="num">Drift resultante</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (f of filas; track f.id) {
+        <cap-pro-gate
+          feature="especializados_pro"
+          titulo="Asistente de rebalanceo por aportación"
+          descripcion="Calcula cuánto aportar a cada fondo para corregir desviaciones respecto a tu peso objetivo sin generar peaje fiscal."
+          [ocultarPreview]="true"
+          [compacto]="true"
+        >
+          <div
+            class="tabla-scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Asistente de rebalanceo por aportación"
+          >
+            <table class="tabla-datos">
+              <thead>
                 <tr>
-                  <td>
-                    <div class="celda-prod-nombre">
-                      <span class="dot" [style.background]="f.color"></span>
-                      <span>{{ f.nombre }}</span>
-                    </div>
-                  </td>
-                  <td class="num mono">
-                    {{ f.pesoObjetivo !== null ? fmt.num(f.pesoObjetivo, 1) + '%' : '—' }}
-                  </td>
-                  <td class="num mono">{{ fmt.num(f.pesoActualPct, 1) }}%</td>
-                  <td class="num mono">
-                    @if (f.pesoObjetivo !== null) {
-                      <div class="drift-celda">
-                        <span
-                          [class.pos]="f.driftActualPp > 0.05"
-                          [class.neg]="f.driftActualPp < -0.05"
-                        >
-                          {{ fmtPpSigno(f.driftActualPp) }}
-                        </span>
-                        <small class="muted valor-privado">
-                          ({{ fmt.eurSigno(f.driftActualEur, 0) }})
-                        </small>
-                        @if (Math.abs(f.driftActualPp) >= 5) {
-                          <span class="tag tag-alerta">≥ 5 pp</span>
-                        }
-                      </div>
-                    } @else {
-                      <span class="muted">—</span>
-                    }
-                  </td>
-                  <td class="num mono valor-privado">
-                    <strong [class.pos]="f.aportar > 0">{{ fmt.eur(f.aportar, 2) }}</strong>
-                  </td>
-                  <td class="num mono">{{ fmt.num(f.nuevoPesoPct, 1) }}%</td>
-                  <td class="num mono">
-                    @if (f.pesoObjetivo !== null) {
-                      <span
-                        [class.pos]="Math.abs(f.driftResultantePp) < Math.abs(f.driftActualPp)"
-                      >
-                        {{ fmtPpSigno(f.driftResultantePp) }}
-                      </span>
-                    } @else {
-                      <span class="muted">—</span>
-                    }
-                  </td>
+                  <th>Producto</th>
+                  <th class="num">Objetivo</th>
+                  <th class="num">Peso actual</th>
+                  <th class="num">Drift actual</th>
+                  <th class="num">Aportar (€)</th>
+                  <th class="num">Nuevo peso</th>
+                  <th class="num">Drift resultante</th>
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                @for (f of filas; track f.id) {
+                  <tr>
+                    <td>
+                      <div class="celda-prod-nombre">
+                        <span class="dot" [style.background]="f.color"></span>
+                        <span>{{ f.nombre }}</span>
+                      </div>
+                    </td>
+                    <td class="num mono">
+                      {{ f.pesoObjetivo !== null ? fmt.num(f.pesoObjetivo, 1) + '%' : '—' }}
+                    </td>
+                    <td class="num mono">{{ fmt.num(f.pesoActualPct, 1) }}%</td>
+                    <td class="num mono">
+                      @if (f.pesoObjetivo !== null) {
+                        <div class="drift-celda">
+                          <span
+                            [class.pos]="f.driftActualPp > 0.05"
+                            [class.neg]="f.driftActualPp < -0.05"
+                          >
+                            {{ fmtPpSigno(f.driftActualPp) }}
+                          </span>
+                          <small class="muted valor-privado">
+                            ({{ fmt.eurSigno(f.driftActualEur, 0) }})
+                          </small>
+                          @if (Math.abs(f.driftActualPp) >= 5) {
+                            <span class="tag tag-alerta">≥ 5 pp</span>
+                          }
+                        </div>
+                      } @else {
+                        <span class="muted">—</span>
+                      }
+                    </td>
+                    <td class="num mono valor-privado">
+                      <strong [class.pos]="f.aportar > 0">{{ fmt.eur(f.aportar, 2) }}</strong>
+                    </td>
+                    <td class="num mono">{{ fmt.num(f.nuevoPesoPct, 1) }}%</td>
+                    <td class="num mono">
+                      @if (f.pesoObjetivo !== null) {
+                        <span
+                          [class.pos]="Math.abs(f.driftResultantePp) < Math.abs(f.driftActualPp)"
+                        >
+                          {{ fmtPpSigno(f.driftResultantePp) }}
+                        </span>
+                      } @else {
+                        <span class="muted">—</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </cap-pro-gate>
       </section>
     </ng-template>
   `,
@@ -760,11 +1015,15 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
 export class ProductosTabComponent {
   readonly store = inject(PortfolioStoreService);
   readonly fmt = inject(FormatService);
+  private readonly prodTheme = inject(ProductThemeService);
   private readonly chart = inject(ChartService);
   protected readonly Math = Math;
 
   readonly modoGraficoProd = signal<'valor' | 'vl'>('valor');
   readonly importeRebalanceo = signal<number>(1000);
+  readonly filtroSidebar = signal<string>('');
+  readonly selectorMovilAbierto = signal<boolean>(false);
+  readonly gruposExpandidos = signal<Set<string>>(new Set());
 
   readonly clavesVentanas = [
     { clave: '1m', etiqueta: '1 mes' },
@@ -777,16 +1036,21 @@ export class ProductosTabComponent {
 
   readonly productosConColor = computed<ProductoCalculado[]>(() => {
     const prods = this.store.datos()?.productos || [];
-    return prods.map((p, idx) => ({
-      ...p,
-      color: p.slotColor || p.color || this.fmt.colorDeSlot(p.slot ?? idx),
-    }));
+    return prods.map((p) => {
+      const dark = this.prodTheme.colorDeProducto(p, true);
+      const light = this.prodTheme.colorDeProducto(p, false);
+      return {
+        ...p,
+        color: [dark, light] as [string, string],
+      };
+    });
   });
 
   readonly elementosSelector = computed<SelectorElementoProductos[]>(() => {
     const prods = this.productosConColor();
     const grupos = new Map<string, ProductoCalculado[]>();
-    const orden: ({ esGrupo: true; gid: string } | { esGrupo: false; comp: ProductoCalculado })[] = [];
+    const orden: ({ esGrupo: true; gid: string } | { esGrupo: false; comp: ProductoCalculado })[] =
+      [];
 
     for (const p of prods) {
       const gid = (p.grupoId || '').trim().toLowerCase();
@@ -810,27 +1074,27 @@ export class ProductosTabComponent {
       const primero = miembros[0];
       const valor = miembros.reduce((s, m) => s + this.store.valorProductoConVivo(m), 0);
       const conAport = miembros.filter((m) => m.aportado !== null && m.aportado !== undefined);
-      const aportado = conAport.length
-        ? conAport.reduce((s, m) => s + (m.aportado || 0), 0)
-        : null;
+      const aportado = conAport.length ? conAport.reduce((s, m) => s + (m.aportado || 0), 0) : null;
       const conPlus = miembros.filter((m) => m.plusvalia !== null && m.plusvalia !== undefined);
       const plusvalia = conPlus.length
-        ? conPlus.reduce(
-            (s, m) => s + (m.plusvalia || 0) + this.store.ajusteVivoProducto(m),
-            0,
-          )
+        ? conPlus.reduce((s, m) => s + (m.plusvalia || 0) + this.store.ajusteVivoProducto(m), 0)
         : null;
       const rentabilidad =
         aportado && aportado > 0 && plusvalia !== null ? plusvalia / aportado : null;
-      const colorPar = (primero.color ||
-        primero.slotColor ||
-        this.fmt.colorDeSlot(primero.slot || 0)) as [string, string];
+      const oscuro = this.store.tema() === 'oscuro';
+      const color = primero.slot
+        ? this.prodTheme.colorDeSlot(primero.slot, oscuro)
+        : this.prodTheme.colorDeTipo('cartera', oscuro);
+      const colorPar = [
+        this.prodTheme.colorDeSlot(primero.slot ?? 11, true),
+        this.prodTheme.colorDeSlot(primero.slot ?? 11, false),
+      ] as [string, string];
       return {
         esGrupo: true,
         grupoId: entry.gid,
         nombre: primero.grupoNombre || entry.gid,
         entidad: primero.entidad,
-        color: Array.isArray(colorPar) ? colorPar[0] : '#10b981',
+        color,
         colorPar,
         miembros,
         valor,
@@ -850,9 +1114,7 @@ export class ProductosTabComponent {
     }
     const prodSel = this.store.productoSeleccionadoId();
     if (prodSel) {
-      const parent = els.find(
-        (e) => e.esGrupo && e.miembros.some((m) => m.id === prodSel),
-      );
+      const parent = els.find((e) => e.esGrupo && e.miembros.some((m) => m.id === prodSel));
       if (parent && parent.esGrupo) return parent;
     }
     if (!prodSel && els[0]?.esGrupo) {
@@ -872,9 +1134,78 @@ export class ProductosTabComponent {
     return lista[0];
   });
 
+  readonly elementosFiltrados = computed<SelectorElementoProductos[]>(() => {
+    const q = this.filtroSidebar().trim().toLowerCase();
+    const todos = this.elementosSelector();
+    if (!q) return todos;
+    return todos
+      .map((el): SelectorElementoProductos | null => {
+        if (!el.esGrupo) {
+          const texto =
+            `${el.comp.corto || ''} ${el.comp.nombre} ${el.comp.entidad || ''} ${el.comp.tipo || ''}`.toLowerCase();
+          return texto.includes(q) ? el : null;
+        }
+        const matchGrupo = `${el.nombre} ${el.entidad || ''}`.toLowerCase().includes(q);
+        if (matchGrupo) return el;
+        const miembrosMatch = el.miembros.filter((m) =>
+          `${m.corto || ''} ${m.nombre} ${m.entidad || ''}`.toLowerCase().includes(q),
+        );
+        if (!miembrosMatch.length) return null;
+        return { ...el, miembros: miembrosMatch };
+      })
+      .filter((x): x is SelectorElementoProductos => x !== null);
+  });
+
+  readonly resumenActivoMovil = computed(() => {
+    const p = this.productoActivo();
+    if (p) {
+      return {
+        nombre: p.corto || p.nombre,
+        color: this.colorPrimario(p),
+        valor: this.store.valorProductoConVivo(p),
+        rentabilidad: this.store.rentabilidadProductoConVivo(p) ?? null,
+      };
+    }
+    const g = this.grupoActivo();
+    if (g) {
+      return {
+        nombre: g.nombre,
+        color: g.color,
+        valor: g.valor,
+        rentabilidad: g.rentabilidad ?? null,
+      };
+    }
+    return {
+      nombre: 'Seleccionar posición',
+      color: this.prodTheme.colorDeTipo('fondo', this.store.tema() === 'oscuro'),
+      valor: 0,
+      rentabilidad: null as number | null,
+    };
+  });
+
+  esGrupoExpandido(gid: string): boolean {
+    return (
+      this.grupoActivo()?.grupoId === gid ||
+      this.gruposExpandidos().has(gid) ||
+      Boolean(this.filtroSidebar().trim())
+    );
+  }
+
+  toggleGrupoSidebar(ev: Event, gid: string): void {
+    ev.stopPropagation();
+    ev.preventDefault();
+    this.gruposExpandidos.update((prev) => {
+      const next = new Set(prev);
+      if (next.has(gid)) next.delete(gid);
+      else next.add(gid);
+      return next;
+    });
+  }
+
   seleccionarGrupo(gid: string): void {
     this.store.grupoSeleccionadoId.set(gid);
     this.store.productoSeleccionadoId.set(null);
+    this.selectorMovilAbierto.set(false);
   }
 
   seleccionarProducto(id: string): void {
@@ -882,6 +1213,7 @@ export class ProductosTabComponent {
     const gid = (p?.grupoId || '').trim().toLowerCase() || null;
     this.store.grupoSeleccionadoId.set(gid);
     this.store.productoSeleccionadoId.set(id);
+    this.selectorMovilAbierto.set(false);
   }
 
   irAPonerImportes(grupoId: string): void {
@@ -939,7 +1271,7 @@ export class ProductosTabComponent {
   });
 
   colorPrimario(p: ProductoCalculado): string {
-    return Array.isArray(p.color) ? p.color[0] : '#10b981';
+    return this.prodTheme.colorDeProducto(p, this.store.tema() === 'oscuro');
   }
 
   readonly renderGraficoProductoFn = computed<ChartRenderFn>(() => {
@@ -951,7 +1283,10 @@ export class ProductosTabComponent {
 
     return (el: HTMLElement) => {
       if (!d || !p || !d.fechas.length) return;
-      const colorPar = (p.color || ['#10b981', '#059669']) as [string, string];
+      const colorPar = [
+        this.prodTheme.colorDeProducto(p, true),
+        this.prodTheme.colorDeProducto(p, false),
+      ] as [string, string];
 
       // Cut leading zeros so the chart starts when the product or series starts
       const serieBase = modo === 'vl' && p.navSerie ? p.navSerie : p.serie;
@@ -1019,10 +1354,7 @@ export class ProductosTabComponent {
     };
   });
 
-  crearBarrasExpoFn(
-    items: [string, number][],
-    p: ProductoCalculado
-  ): ChartRenderFn {
+  crearBarrasExpoFn(items: [string, number][], p: ProductoCalculado): ChartRenderFn {
     const color = this.colorPrimario(p);
     return (el: HTMLElement) => {
       this.chart.barrasHorizontales(el, items, color);
@@ -1030,9 +1362,7 @@ export class ProductosTabComponent {
   }
 
   aportacionesOrdenadas(p: ProductoCalculado) {
-    return [...(p.aportaciones || [])].sort((a, b) =>
-      b.fecha.localeCompare(a.fecha)
-    );
+    return [...(p.aportaciones || [])].sort((a, b) => b.fecha.localeCompare(a.fecha));
   }
 
   etiquetaNivelAportacion(nivel?: number): string {
@@ -1060,7 +1390,7 @@ export class ProductosTabComponent {
         valorActual: this.store.valorProductoConVivo(m),
         pesoObjetivo: m.pesoObjetivo,
       })),
-      this.importeRebalanceo()
+      this.importeRebalanceo(),
     );
   }
 
@@ -1091,9 +1421,13 @@ export class ProductosTabComponent {
     if (!esp) return false;
     return Boolean(
       esp.rentaFija?.length ||
-        esp.pensiones?.items?.length ||
-        esp.inmobiliario?.inmuebles?.length ||
-        esp.inmobiliario?.hipotecasSueltas?.length,
+      esp.pensiones?.items?.length ||
+      esp.inmobiliario?.inmuebles?.length ||
+      esp.inmobiliario?.hipotecasSueltas?.length ||
+      (esp.bloqueadoPro &&
+        ((esp.numRentaFija ?? 0) > 0 ||
+          (esp.numPensiones ?? 0) > 0 ||
+          (esp.numInmuebles ?? 0) > 0)),
     );
   }
 }

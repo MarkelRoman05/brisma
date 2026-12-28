@@ -52,14 +52,18 @@ export function renderAreaApiladaChart(
   }
   const totales = acum[acum.length - 1];
   let maxV = Math.max(...totales);
+  let minV = Math.min(0, ...acum.flat());
   if (cfg.overlay) {
     const ovVals = cfg.overlay.valores.filter((v): v is number => v != null);
-    if (ovVals.length) maxV = Math.max(maxV, ...ovVals);
+    if (ovVals.length) {
+      maxV = Math.max(maxV, ...ovVals);
+      minV = Math.min(minV, ...ovVals);
+    }
   }
 
   const esc = cfg.maxForzado
     ? { min: 0, max: cfg.maxForzado, paso: cfg.maxForzado / 4 }
-    : escalaBonita(maxV, 0);
+    : escalaBonita(maxV, minV);
 
   const x = (i: number) => P.l + (n === 1 ? iw / 2 : (i * iw) / (n - 1));
   const y = (v: number) => P.t + ih - ((v - esc.min) / (esc.max - esc.min)) * ih;

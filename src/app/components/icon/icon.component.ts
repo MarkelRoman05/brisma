@@ -14,7 +14,10 @@ export type IconName =
   | 'alert'
   | 'sparkle'
   | 'target'
-  | 'star';
+  | 'star'
+  | 'lock'
+  | 'crown'
+  | 'shield';
 
 @Component({
   selector: 'cap-icon',
@@ -90,6 +93,17 @@ export type IconName =
             points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
             fill="currentColor"
           />
+        }
+        @case ('lock') {
+          <rect x="4" y="11" width="16" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        }
+        @case ('crown') {
+          <path d="m2 18 2-11 5 4 3-6 3 6 5-4 2 11H2Z" />
+          <path d="M4 21h16" />
+        }
+        @case ('shield') {
+          <path d="M12 3 4 6v6c0 5 3.5 8.5 8 9.5 4.5-1 8-4.5 8-9.5V6l-8-3Z" />
         }
       }
     </svg>

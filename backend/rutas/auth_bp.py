@@ -92,19 +92,27 @@ def _enviar_webhook_n8n_reset(webhook_url, webhook_secret, email, nombre, enlace
             raise urllib.error.HTTPError(webhook_url, resp.status, "Error del webhook", resp.headers, None)
 
 
+@auth_bp.get("/api/auth/provincias")
+def auth_provincias():
+    from .. import fiscalidad_regimenes
+
+    return jsonify(ok=True, provincias=fiscalidad_regimenes.listar_provincias())
+
+
 @auth_bp.post("/api/auth/registro")
 def auth_registro():
     from .. import servidor as srv
 
     if not srv.db.activo():
-        return jsonify(ok=False, errores=["El registro no está disponible sin PostgreSQL."]), 400
+        return jsonify(ok=False, errores=["El registro no está disponible sin conexión con nuestra base de datos."]), 400
     ip = request.remote_addr or "local"
     if not srv._comprobar_rate_limit(f"reg:{ip}"):
         return jsonify(ok=False, errores=["Demasiados intentos seguidos. Espera un minuto."]), 429
     datos = request.get_json(silent=True) or {}
     clave = datos.get("password") or datos.get("clave")
+    provincia = datos.get("provincia") or ""
     try:
-        u = srv.db.crear_usuario(datos.get("email"), datos.get("nombre"), clave)
+        u = srv.db.crear_usuario(datos.get("email"), datos.get("nombre"), clave, provincia=provincia)
     except srv.db.ErrorUsuario as e:
         msg = e.errores[0] if e.errores else "Datos no válidos."
         return jsonify(ok=False, error=msg, errores=e.errores), 400
@@ -122,7 +130,7 @@ def auth_login():
     from .. import servidor as srv
 
     if not srv.db.activo():
-        return jsonify(ok=False, error="El login no está disponible sin PostgreSQL.", errores=["El login no está disponible sin PostgreSQL."]), 400
+        return jsonify(ok=False, error="El inicio de sesión no está disponible sin conexión con nuestra base de datos.", errores=["El inicio de sesión no está disponible sin conexión con nuestra base de datos."]), 400
     ip = request.remote_addr or "local"
     if not srv._comprobar_rate_limit(f"login:{ip}"):
         return jsonify(ok=False, error="Demasiados intentos de acceso. Espera un minuto.", errores=["Demasiados intentos de acceso. Espera un minuto."]), 429
@@ -162,10 +170,10 @@ def auth_yo():
 
 @auth_bp.post("/api/auth/perfil")
 def auth_perfil():
-    from .. import servidor as srv
+    from .. import planes, servidor as srv
 
     if not srv.db.activo():
-        return jsonify(ok=False, errores=["El perfil no está disponible sin PostgreSQL."]), 400
+        return jsonify(ok=False, errores=["El perfil no está disponible sin conexión con nuestra base de datos."]), 400
     ip = request.remote_addr or "local"
     if not srv._comprobar_rate_limit(f"perfil:{ip}"):
         return jsonify(ok=False, errores=["Demasiados intentos seguidos. Espera un minuto."]), 429
@@ -173,6 +181,13 @@ def auth_perfil():
     if not uid:
         return jsonify(ok=False, errores=["Tu sesión ha caducado. Inicia sesión de nuevo."]), 401
     datos = request.get_json(silent=True) or {}
+    provincia = datos["provincia"] if "provincia" in datos else None
+    perfil_fiscal = None
+    if "perfilFiscal" in datos:
+        perfil_fiscal = datos["perfilFiscal"]
+    elif "perfil_fiscal" in datos:
+        perfil_fiscal = datos["perfil_fiscal"]
+    cambia_fiscal = (provincia is not None) or (perfil_fiscal is not None)
     try:
         u = srv.db.actualizar_usuario(
             uid,
@@ -180,13 +195,29 @@ def auth_perfil():
             email=datos.get("email"),
             password_actual=datos.get("passwordActual") or datos.get("password_actual"),
             password_nueva=datos.get("passwordNueva") or datos.get("password_nueva"),
+            provincia=provincia,
+            perfil_fiscal=perfil_fiscal,
         )
     except srv.db.ErrorUsuario as e:
         return jsonify(ok=False, errores=e.errores), 400
     except Exception:
         logging.exception("Fallo al actualizar el perfil del usuario %s", uid)
         return jsonify(ok=False, errores=["No se ha podido actualizar el perfil en este momento."]), 500
-    return jsonify(ok=True, usuario=u)
+
+    datos_panel = None
+    if cambia_fiscal:
+        try:
+            _, cfg, _, _ = srv.obtener_estado_usuario()
+            if cfg and (cfg.get("productos") or cfg.get("movimientos") or cfg.get("valoraciones")):
+                calc = srv.recalcula(descargar=False)
+                datos_panel = planes.aplicar_gating_panel(calc, srv.suscripcion_actual(uid))
+        except Exception:
+            logging.exception("No se pudo recalcular el panel tras cambiar fiscalidad del usuario %s", uid)
+
+    resp = {"ok": True, "usuario": u}
+    if datos_panel is not None:
+        resp["datos"] = datos_panel
+    return jsonify(resp)
 
 
 @auth_bp.post("/api/auth/recuperar")
@@ -194,7 +225,7 @@ def auth_recuperar():
     from .. import servidor as srv
 
     if not srv.db.activo():
-        return jsonify(ok=False, errores=["La recuperación de contraseña requiere PostgreSQL activo."]), 400
+        return jsonify(ok=False, errores=["La recuperación de contraseña requiere conexión activa con nuestra base de datos."]), 400
 
     ip = request.remote_addr or "local"
     if not srv._comprobar_rate_limit(f"reset-ip:{ip}", srv.MAX_INTENTOS_RESET, srv.VENTANA_RESET_SEGUNDOS):
@@ -273,7 +304,7 @@ def auth_restablecer_validar():
     from .. import servidor as srv
 
     if not srv.db.activo():
-        return jsonify(ok=False, errores=["El restablecimiento requiere PostgreSQL activo."]), 400
+        return jsonify(ok=False, errores=["El restablecimiento requiere conexión activa con nuestra base de datos."]), 400
 
     ip = request.remote_addr or "local"
     if not srv._comprobar_rate_limit(f"reset-validate:{ip}"):
@@ -302,7 +333,7 @@ def auth_restablecer():
     from .. import servidor as srv
 
     if not srv.db.activo():
-        return jsonify(ok=False, errores=["El restablecimiento requiere PostgreSQL activo."]), 400
+        return jsonify(ok=False, errores=["El restablecimiento requiere conexión activa con nuestra base de datos."]), 400
 
     ip = request.remote_addr or "local"
     if not srv._comprobar_rate_limit(f"reset-confirm:{ip}", srv.MAX_INTENTOS_RESET, srv.VENTANA_RESET_SEGUNDOS):

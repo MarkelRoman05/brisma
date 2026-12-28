@@ -12,15 +12,16 @@ panel_bp = Blueprint("panel", __name__)
 
 @panel_bp.get("/api/panel")
 def api_panel():
-    from .. import servidor as srv
+    from .. import planes, servidor as srv
 
     modo_actual, cfg, calc, _ = srv.obtener_estado_usuario()
     if calc is None and (cfg.get("productos") or cfg.get("movimientos") or cfg.get("valoraciones")):
         calc = srv.recalcula(descargar="faltan")
+    calc_resp = planes.aplicar_gating_panel(calc, srv.suscripcion_actual())
     return jsonify(
         ok=True,
         modo=modo_actual,
-        datos=calc,
+        datos=calc_resp,
         cartera=cfg,
         tipos=srv.motor.TIPOS,
         fuentes=srv.motor.FUENTES,
@@ -31,34 +32,43 @@ def api_panel():
 
 @panel_bp.get("/datos.js")
 def datos_js():
-    from .. import servidor as srv
+    from .. import planes, servidor as srv
 
     _, cfg, calc, _ = srv.obtener_estado_usuario()
     if calc is None and (cfg.get("productos") or cfg.get("movimientos") or cfg.get("valoraciones")):
         calc = srv.recalcula(descargar="faltan")
-    cuerpo = "window.DATOS = " + json.dumps(calc, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    calc_resp = planes.aplicar_gating_panel(calc, srv.suscripcion_actual())
+    cuerpo = "window.DATOS = " + json.dumps(calc_resp, ensure_ascii=False, separators=(",", ":")) + ";\n"
     return Response(cuerpo, mimetype="application/javascript", headers={"Cache-Control": "no-store"})
 
 
 @panel_bp.post("/api/actualizar")
 def api_actualizar():
-    from .. import servidor as srv
+    from .. import planes, servidor as srv
 
     try:
         datos = srv.recalcula(descargar=True)
     except Exception as e:
         logging.exception("Fallo al actualizar precios")
         return jsonify(ok=False, error=f"No he podido actualizar los precios: {e}", errores=[f"No he podido actualizar los precios: {e}"]), 500
+    datos_resp = planes.aplicar_gating_panel(datos, srv.suscripcion_actual())
     _, cfg, _, _ = srv.obtener_estado_usuario()
-    return jsonify(ok=True, datos=datos, panel=datos, cartera=cfg, avisos=(datos or {}).get("avisos", []))
+    return jsonify(ok=True, datos=datos_resp, panel=datos_resp, cartera=cfg, avisos=(datos_resp or {}).get("avisos", []))
 
 
 @panel_bp.get("/api/precios-vivo")
 def api_precios_vivo():
-    from .. import servidor as srv
+    from .. import planes, servidor as srv
 
+    sub = srv.suscripcion_actual()
+    if not sub["esPro"]:
+        return planes.respuesta_requiere_pro(
+            "precios_vivo",
+            "Los precios en tiempo real están incluidos en Capitalia Pro.",
+        )
     _, cfg, _, _ = srv.obtener_estado_usuario()
     try:
+        srv.motor.fuentes.CACHE = os.path.join(srv.dir_trabajo_motor(), "cache")
         precios = srv.motor.obtener_precios_vivo(cfg.get("productos", []))
     except Exception:
         logging.exception("Fallo al obtener precios en tiempo real")
@@ -72,8 +82,14 @@ def api_precios_vivo():
 
 @panel_bp.get("/api/exportar-web")
 def api_exportar_web():
-    from .. import servidor as srv
+    from .. import planes, servidor as srv
 
+    sub = srv.suscripcion_actual()
+    if not sub["esPro"]:
+        return planes.respuesta_requiere_pro(
+            "exportar_web",
+            "La exportación a informe web HTML interactivo está incluida en Capitalia Pro.",
+        )
     _, cfg, calc, _ = srv.obtener_estado_usuario()
     if calc is None and (cfg.get("productos") or cfg.get("movimientos") or cfg.get("valoraciones")):
         calc = srv.recalcula(descargar="faltan")

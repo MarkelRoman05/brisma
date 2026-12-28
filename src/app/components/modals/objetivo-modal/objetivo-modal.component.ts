@@ -35,7 +35,6 @@ import { IconComponent } from '../../icon/icon.component';
               <label for="obj-titular">Nombre o alias del titular</label>
               <input
                 id="obj-titular"
-                autofocus
                 type="text"
                 [(ngModel)]="objTitular"
                 name="titular"

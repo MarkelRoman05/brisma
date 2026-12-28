@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { AuthService } from '../../../services/auth.service';
 import { PortfolioStoreService } from '../../../services/portfolio-store.service';
+import { ProvinciaItem } from '../../../models/portfolio.model';
 import { IconComponent } from '../../icon/icon.component';
 
 @Component({
@@ -39,7 +42,6 @@ import { IconComponent } from '../../icon/icon.component';
               <label for="pf-nombre">Nombre</label>
               <input
                 id="pf-nombre"
-                autofocus
                 type="text"
                 [(ngModel)]="nombre"
                 name="nombre"
@@ -87,6 +89,79 @@ import { IconComponent } from '../../icon/icon.component';
               Se pide la contraseña actual solo si cambias el correo o la contraseña.
             </p>
 
+            <div class="perfil-section">
+              <h4 class="perfil-section-title">Residencia y configuración fiscal</h4>
+              <div class="campo">
+                <label for="pf-provincia">Provincia de residencia fiscal</label>
+                <select
+                  id="pf-provincia"
+                  class="input-select"
+                  [(ngModel)]="provincia"
+                  name="provincia"
+                >
+                  <option value="">Sin especificar (Territorio Común por defecto)</option>
+                  @for (p of provincias(); track p.codigo) {
+                    <option [value]="p.codigo">{{ p.nombre }} ({{ p.comunidad }})</option>
+                  }
+                </select>
+                <p class="auth-microcopy">
+                  Determina los tramos IRPF del ahorro, la exención de dividendos de acciones en País Vasco (1.500 €) y el límite legal EPSV/pensiones.
+                </p>
+              </div>
+
+              <div class="campo">
+                <label for="pf-marginal">Tipo marginal IRPF (%) — opcional</label>
+                <input
+                  id="pf-marginal"
+                  type="number"
+                  min="0"
+                  max="60"
+                  step="0.5"
+                  [(ngModel)]="tipoMarginal"
+                  name="tipoMarginal"
+                  placeholder="Ej. 37"
+                />
+              </div>
+
+              <div class="campo">
+                <label>Pérdidas pendientes de ejercicios anteriores (€) — opcional</label>
+                <div class="perfil-perdidas-grid">
+                  @for (anio of aniosPerdidas; track anio) {
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      [(ngModel)]="perdidas[anio]"
+                      [name]="'perd_' + anio"
+                      [attr.aria-label]="'Pérdidas pendientes de ' + anio"
+                      [placeholder]="anio + ' (€)'"
+                    />
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="perfil-section">
+              <h4 class="perfil-section-title">Tu plan actual</h4>
+              <div class="perfil-plan-row">
+                <span
+                  class="plan-badge"
+                  [class.plan-badge--fundador]="store.esFundador()"
+                  [class.plan-badge--pro]="store.esPro() && !store.enTrial() && !store.esFundador()"
+                  [class.plan-badge--trial]="store.enTrial()"
+                  [class.plan-badge--free]="!store.esPro()"
+                >
+                  @if (store.esPro()) {
+                    <cap-icon name="crown" [size]="12" />
+                  }
+                  <span>{{ etiquetaPlanActual() }}</span>
+                </span>
+                <button type="button" class="btn-secundario btn-sm" (click)="irAPlanes()">
+                  Ver planes / Gestionar
+                </button>
+              </div>
+            </div>
+
             <div class="modal-footer">
               <button type="button" class="btn-fantasma" (click)="cerrar()">Cancelar</button>
               <button type="submit" class="btn-primario" [disabled]="guardando">
@@ -106,12 +181,23 @@ import { IconComponent } from '../../icon/icon.component';
 })
 export class PerfilModalComponent {
   readonly store = inject(PortfolioStoreService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly provincias = signal<ProvinciaItem[]>([]);
+  readonly aniosPerdidas: string[] = (() => {
+    const actual = new Date().getFullYear();
+    return [actual - 4, actual - 3, actual - 2, actual - 1].map(String);
+  })();
 
   nombre = '';
   email = '';
   claveActual = '';
   claveNueva = '';
+  provincia = '';
+  tipoMarginal: number | string | null = '';
+  perdidas: Record<string, number | string> = {};
   error: string | null = null;
   guardando = false;
 
@@ -123,10 +209,38 @@ export class PerfilModalComponent {
         this.email = u?.email || '';
         this.claveActual = '';
         this.claveNueva = '';
+        this.provincia = u?.provincia || '';
+        this.tipoMarginal = u?.perfilFiscal?.tipoMarginalIrpf ?? '';
+        const prev = u?.perfilFiscal?.perdidasAnteriores || {};
+        const mapa: Record<string, number | string> = {};
+        for (const a of this.aniosPerdidas) {
+          mapa[a] = prev[a] ? prev[a] : '';
+        }
+        this.perdidas = mapa;
         this.error = null;
+        if (!this.provincias().length) {
+          void this.auth.obtenerProvincias().then((lista) => {
+            this.provincias.set(lista);
+            this.cdr.markForCheck();
+          });
+        }
         this.cdr.markForCheck();
       }
     });
+  }
+
+  etiquetaPlanActual(): string {
+    const sub = this.store.suscripcion();
+    if (!sub) return 'Gratis';
+    if (sub.enTrial) return `Trial Pro (${sub.diasTrialRestantes} d)`;
+    if (sub.esFundador) return 'Plan Fundador';
+    if (sub.esPro) return sub.plan === 'pro_mensual' ? 'Pro Mensual' : 'Pro';
+    return 'Gratis';
+  }
+
+  irAPlanes(): void {
+    this.cerrar();
+    void this.router.navigate(['/planes']);
   }
 
   cerrar(): void {
@@ -152,12 +266,30 @@ export class PerfilModalComponent {
       return;
     }
 
+    const perdidasLimpias: Record<string, number> = {};
+    for (const a of this.aniosPerdidas) {
+      const raw = this.perdidas[a];
+      const num = raw !== '' && raw !== null && raw !== undefined ? Number(raw) : 0;
+      if (Number.isFinite(num) && num > 0) {
+        perdidasLimpias[a] = num;
+      }
+    }
+    const margNum =
+      this.tipoMarginal !== '' && this.tipoMarginal !== null && this.tipoMarginal !== undefined
+        ? Number(this.tipoMarginal)
+        : null;
+
     this.guardando = true;
     const fallo = await this.store.actualizarPerfil({
       nombre: this.nombre.trim(),
       email,
       passwordActual: this.claveActual || undefined,
       passwordNueva: this.claveNueva || undefined,
+      provincia: this.provincia,
+      perfilFiscal: {
+        tipoMarginalIrpf: margNum !== null && Number.isFinite(margNum) ? margNum : null,
+        perdidasAnteriores: perdidasLimpias,
+      },
     });
     this.guardando = false;
     if (fallo === null) {

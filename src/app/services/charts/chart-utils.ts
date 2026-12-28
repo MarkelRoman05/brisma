@@ -42,7 +42,7 @@ const COLOR_CSS_SEGURO =
   /^(#[0-9a-fA-F]{3,8}|rgba?\(\s*[0-9.,%\s]+\)|hsla?\(\s*[0-9.,%\sdeg]+\)|var\(--[a-zA-Z0-9_-]+\)|[a-zA-Z]{3,24})$/;
 
 /** Valida un color CSS básico para evitar inyección en propiedades de estilo. */
-export function colorCssSeguro(color: string | null | undefined, fallback = '#2b44cc'): string {
+export function colorCssSeguro(color: string | null | undefined, fallback = '#5E9BFF'): string {
   const c = String(color ?? '').trim();
   return COLOR_CSS_SEGURO.test(c) ? c : fallback;
 }
@@ -87,6 +87,7 @@ export function creaSvgBase(W: number, H: number, cls: string, ariaLabel: string
     width: W,
     height: H,
     class: cls,
+    style: 'overflow:hidden',
     role: 'img',
     'aria-label': ariaLabel,
   });

@@ -409,5 +409,147 @@ class BuscarProbarMorningstarTests(unittest.TestCase):
         )
 
 
+class PreciosVivoTests(unittest.TestCase):
+    def test_obtener_precios_vivo_todos_los_tipos_y_fx(self):
+        llamadas = []
+
+        def fake_urlopen(req, timeout=5):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            llamadas.append(url)
+            if "finance.yahoo.com/v8/finance/chart/VWCE.DE" in url:
+                return _FakeResponse(json.dumps({
+                    "chart": {"result": [{"meta": {"regularMarketPrice": 125.5}}]}
+                }))
+            if "finance.yahoo.com/v8/finance/chart/AAPL" in url:
+                return _FakeResponse(json.dumps({
+                    "chart": {"result": [{"meta": {"regularMarketPrice": 200.0}}]}
+                }))
+            if "finance.yahoo.com/v8/finance/chart/USDEUR%3DX" in url or "USDEUR=X" in url:
+                return _FakeResponse(json.dumps({
+                    "chart": {"result": [{"meta": {"regularMarketPrice": 0.9}}]}
+                }))
+            if "api.coingecko.com/api/v3/simple/price" in url:
+                return _FakeResponse(json.dumps({"bitcoin": {"eur": 85000.0}}))
+            if "security/screener" in url and "F00001EUR" in url:
+                return _FakeResponse(json.dumps({
+                    "rows": [{
+                        "SecId": "F00001EUR",
+                        "ClosePrice": 14.25,
+                        "ClosePriceDate": "2026-12-27",
+                        "Universe": "FOESP$$ALL",
+                        "PriceCurrency": "EUR",
+                    }]
+                }))
+            if "security/screener" in url and "F00001USD" in url:
+                return _FakeResponse(json.dumps({
+                    "rows": [{
+                        "SecId": "F00001USD",
+                        "ClosePrice": 100.0,
+                        "ClosePriceDate": "2026-12-27",
+                        "Universe": "FOESP$$ALL",
+                        "PriceCurrency": "USD",
+                    }]
+                }))
+            raise AssertionError(f"URL inesperada: {url}")
+
+        productos = [
+            {"id": "yh_eur", "fuente": "yahoo", "codigo": "VWCE.DE", "moneda": "EUR"},
+            {"id": "yh_usd", "fuente": "yahoo", "codigo": "AAPL", "moneda": "USD"},
+            {"id": "cg_btc", "fuente": "coingecko", "codigo": "bitcoin", "moneda": "EUR"},
+            {"id": "ms_eur", "fuente": "morningstar", "codigo": "F00001EUR", "moneda": "EUR"},
+            {"id": "ms_usd", "fuente": "morningstar", "codigo": "F00001USD", "moneda": "EUR"},
+            {"id": "manual_1", "fuente": "manual", "codigo": "", "moneda": "EUR"},
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fuentes.configurar_entorno(tmp, sin_red=False, solo_faltan=False, limpiar=True)
+            with patch.object(fuentes.urllib.request, "urlopen", side_effect=fake_urlopen):
+                precios = fuentes.obtener_precios_vivo(productos)
+
+        self.assertEqual(precios["yh_eur"], 125.5)
+        self.assertEqual(precios["yh_usd"], 180.0)
+        self.assertEqual(precios["cg_btc"], 85000.0)
+        self.assertEqual(precios["ms_eur"], 14.25)
+        # El fondo Morningstar que reporta USD debe convertirse siempre con USDEUR=X
+        self.assertEqual(precios["ms_usd"], 90.0)
+        self.assertNotIn("manual_1", precios)
+
+    def test_obtener_precios_vivo_cache_ttl_y_stale_fallback(self):
+        contador = {"yh": 0}
+        reloj = {"t": 1000.0}
+
+        def fake_urlopen(req, timeout=5):
+            contador["yh"] += 1
+            if contador["yh"] == 1:
+                return _FakeResponse(json.dumps({
+                    "chart": {"result": [{"meta": {"regularMarketPrice": 111.25}}]}
+                }))
+            raise OSError("network down")
+
+        productos = [{"id": "yh1", "fuente": "yahoo", "codigo": "IWDA.AS", "moneda": "EUR"}]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fuentes.configurar_entorno(tmp, sin_red=False, solo_faltan=False, limpiar=True)
+            with (
+                patch.object(fuentes.time, "monotonic", side_effect=lambda: reloj["t"]),
+                patch.object(fuentes.urllib.request, "urlopen", side_effect=fake_urlopen),
+            ):
+                p1 = fuentes.obtener_precios_vivo(productos)
+                self.assertEqual(p1, {"yh1": 111.25})
+                self.assertEqual(contador["yh"], 1)
+
+                # Dentro del TTL no debe golpear la red
+                reloj["t"] = 1005.0
+                p2 = fuentes.obtener_precios_vivo(productos)
+                self.assertEqual(p2, {"yh1": 111.25})
+                self.assertEqual(contador["yh"], 1)
+
+                # Expirado el TTL y con red caída, conserva último valor válido (stale-while-error)
+                reloj["t"] = 1000.0 + fuentes.LIVE_TTL_YAHOO + 5.0
+                p3 = fuentes.obtener_precios_vivo(productos)
+                self.assertEqual(p3, {"yh1": 111.25})
+                self.assertEqual(contador["yh"], 2)
+
+    def test_coingecko_fallback_binance_en_error(self):
+        def fake_urlopen(req, timeout=5):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            if "api.coingecko.com" in url:
+                raise OSError("HTTP 429")
+            if "api.binance.com" in url and "BTCEUR" in url:
+                return _FakeResponse(json.dumps({"symbol": "BTCEUR", "price": "88000.50"}))
+            if "api.binance.com" in url and "ETHEUR" in url:
+                return _FakeResponse(json.dumps({"symbol": "ETHEUR", "price": "3200.25"}))
+            raise AssertionError(f"URL inesperada: {url}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fuentes.configurar_entorno(tmp, sin_red=False, solo_faltan=False, limpiar=True)
+            with patch.object(fuentes.urllib.request, "urlopen", side_effect=fake_urlopen):
+                precios = fuentes.precios_coingecko_vivo(["bitcoin", "ethereum"])
+
+        self.assertEqual(precios, {"bitcoin": 88000.5, "ethereum": 3200.25})
+
+    def test_endpoint_precios_vivo_incluye_morningstar_para_pro(self):
+        from . import servidor as srv
+
+        cfg_mock = {
+            "productos": [
+                {"id": "ms1", "fuente": "morningstar", "codigo": "F00001EUR", "moneda": "EUR"},
+                {"id": "yh1", "fuente": "yahoo", "codigo": "VWCE.DE", "moneda": "EUR"},
+            ]
+        }
+        client = srv.app.test_client()
+        with (
+            patch.object(srv.db, "activo", return_value=False),
+            patch.object(srv, "obtener_estado_usuario", return_value=("propio", cfg_mock, None, {})),
+            patch.object(srv.motor, "obtener_precios_vivo", return_value={"ms1": 14.25, "yh1": 125.5}) as m_vivo,
+        ):
+            r = client.get("/api/precios-vivo")
+        self.assertEqual(r.status_code, 200)
+        body = r.get_json()
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["precios"], {"ms1": 14.25, "yh1": 125.5})
+        m_vivo.assert_called_once_with(cfg_mock["productos"])
+
+
 if __name__ == "__main__":
     unittest.main()

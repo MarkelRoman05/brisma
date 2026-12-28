@@ -1,8 +1,81 @@
+export interface ProvinciaItem {
+  codigo: string;
+  nombre: string;
+  comunidad: string;
+  regimen: string;
+}
+
+export interface PerfilFiscalUsuario {
+  tipoMarginalIrpf: number | null;
+  tienePlanEmpleo?: boolean;
+  perdidasAnteriores: Record<string, number>;
+}
+
+export interface SuscripcionEstado {
+  plan: string;
+  estado: 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired' | string;
+  proveedor: string;
+  esPro: boolean;
+  enTrial: boolean;
+  diasTrialRestantes: number;
+  esFundador: boolean;
+  trialFin: string | null;
+  periodoInicio: string | null;
+  periodoFin: string | null;
+  cancelarAlFinal: boolean;
+  actualizado?: string | null;
+  limites?: Record<string, unknown> | null;
+  modoBilling?: 'poc' | 'stripe' | 'disabled' | string;
+}
+
+export interface PlanCatalogo {
+  id: 'free' | 'founding' | 'pro_mensual' | string;
+  nombre: string;
+  precio: number;
+  precioTexto: string;
+  periodicidad: string;
+  equivalente: string | null;
+  badge: string | null;
+  destacado: boolean;
+  descripcion: string;
+  prestaciones: string[];
+}
+
+export interface PlanAccesoPanel {
+  esPro: boolean;
+  plan: string;
+  estado: string;
+  enTrial: boolean;
+  diasTrialRestantes: number;
+  esFundador: boolean;
+  limites?: {
+    maxProductos: number;
+    maxMesesCierre: number;
+    maxCopiasRestaurables: number;
+  } | null;
+}
+
+export interface RespuestaBillingEstado {
+  ok: boolean;
+  suscripcion: SuscripcionEstado;
+  planes: PlanCatalogo[];
+  uso: {
+    productosActuales: number;
+    maxProductos: number | null;
+  };
+  modoBilling: 'poc' | 'stripe' | 'disabled' | string;
+}
+
 export interface Usuario {
   id: number;
   email: string;
   nombre: string;
   creado?: string | null;
+  provincia?: string;
+  regimenFiscal?: string;
+  regimenNombre?: string;
+  perfilFiscal?: PerfilFiscalUsuario;
+  suscripcion?: SuscripcionEstado | null;
 }
 
 export interface RespuestaAuthYo {
@@ -175,9 +248,10 @@ export interface ComisionesDatos {
   base: number;
   terPonderado: number | null;
   compraventaPagada: number;
-  impacto10a?: number;
-  impacto20a?: number;
+  impacto10a?: number | null;
+  impacto20a?: number | null;
   tasaReferencia?: number;
+  bloqueadoPro?: boolean;
 }
 
 export interface RentabilidadAnual {
@@ -274,7 +348,10 @@ export interface XRayDatos {
   coberturaExpoPct: number;
   divisas: [string, number][];
   alertas: string[];
-  desgloseFxTotal?: DesgloseFxTotal;
+  desgloseFxTotal?: DesgloseFxTotal | null;
+  totalEmpresasDetectadas?: number;
+  numSolapamientos?: number;
+  bloqueadoPro?: boolean;
 }
 
 export interface SaludFinanciera {
@@ -328,24 +405,50 @@ export interface OperacionFiscal {
   diasTenencia: number | null;
 }
 
+export interface RegimenFiscalInfo {
+  codigo: string;
+  provincia: string;
+  nombre: string;
+  hacienda: string;
+  programaOficial: string;
+  soportado: boolean;
+  esForal: boolean;
+  exencionDividendosAcciones: number;
+  pctCompensacionDividendos: number;
+  limitePensionIndividual: number;
+  sinConfigurar: boolean;
+}
+
+export interface TlhTeaser {
+  cantidad: number;
+  ahorroEstimadoTotal: number | null;
+}
+
 export interface ResumenFiscalAnual {
   anio: string;
-  ganancias: number;
-  perdidas: number;
-  saldoGananciasPerdidas: number;
-  dividendosBrutos: number;
-  retenciones: number;
-  compensacionAplicada: number;
-  baseAhorroNeta: number;
-  impuestoEstimado: number;
-  cuotaDiferencial: number;
+  ganancias: number | null;
+  perdidas: number | null;
+  saldoGananciasPerdidas: number | null;
+  dividendosBrutos: number | null;
+  exencionDividendosAplicada?: number;
+  dividendosTributables?: number;
+  retenciones: number | null;
+  perdidasAnterioresAplicadas?: number;
+  compensacionAplicada: number | null;
+  perdidaArrastrable4Anios?: number;
+  baseAhorroNeta: number | null;
+  impuestoEstimado: number | null;
+  cuotaDiferencial: number | null;
+  tramosAplicados?: [number | null, number][];
   operaciones: OperacionFiscal[];
+  numOperaciones?: number;
+  tieneDatos?: boolean;
 }
 
 export interface PlusvaliaLatenteFiscal {
   bruta: number;
-  impuestoSiLiquidaHoy: number;
-  patrimonioNetoFiscal: number;
+  impuestoSiLiquidaHoy: number | null;
+  patrimonioNetoFiscal: number | null;
 }
 
 export interface OportunidadTLH {
@@ -354,14 +457,18 @@ export interface OportunidadTLH {
   valor: number;
   aportado: number;
   minusvaliaLatente: number;
-  ahorroFiscalEstimado: number;
+  ahorroFiscalEstimado: number | null;
+  soloCompensaGanancias?: boolean;
   avisoRegla2Meses: boolean;
 }
 
 export interface FiscalidadDatos {
+  regimen?: RegimenFiscalInfo;
   porAnio: ResumenFiscalAnual[];
   plusvaliaLatente: PlusvaliaLatenteFiscal;
   taxLossHarvesting: OportunidadTLH[];
+  tlhTeaser?: TlhTeaser;
+  bloqueadoPro?: boolean;
 }
 
 export interface DividendoMes {
@@ -427,6 +534,7 @@ export interface DividendosDatos {
   ingresosPasivos?: IngresosPasivosResumen;
   proximosCobros?: ProximoCobro[];
   proximosCobrosPorMes?: ProximoCobroMes[];
+  bloqueadoPro?: boolean;
 }
 
 export interface ItemRentaFija {
@@ -455,6 +563,8 @@ export interface ItemPension {
 }
 
 export interface ResumenPensiones {
+  etiqueta?: string;
+  limiteLegalReferencia?: number;
   items: ItemPension[];
   totalAportadoAnio: number;
   totalLimiteAnual: number;
@@ -492,16 +602,22 @@ export interface InmuebleResumen {
 
 export interface EspecializadosDatos {
   rentaFija: ItemRentaFija[];
+  numRentaFija?: number;
   pensiones: ResumenPensiones;
+  numPensiones?: number;
   inmobiliario: {
     inmuebles: InmuebleResumen[];
     hipotecasSueltas: HipotecaResumen[];
   };
+  numInmuebles?: number;
+  bloqueadoPro?: boolean;
 }
 
 export interface DatosPanel {
   generado: string;
   modo?: 'propio' | 'demo' | 'estatico';
+  planAcceso?: PlanAccesoPanel;
+  resumenMensualOcultos?: number;
   preciosActualizados?: string | null;
   titular: string;
   moneda: string;

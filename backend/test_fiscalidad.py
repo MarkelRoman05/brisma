@@ -22,6 +22,28 @@ class IrpfAhorroTests(unittest.TestCase):
         self.assertEqual(motor.calcular_irpf_ahorro(300000), 71880.0)
         self.assertEqual(motor.calcular_irpf_ahorro(350000), 86880.0)
 
+    def test_tramos_multiregimen_2025_y_2026(self):
+        # Común 2025 (28% >300k) vs 2026 (30% >300k)
+        self.assertEqual(motor.calcular_irpf_ahorro(350000, regimen="comun", anio=2025), 85880.0)
+        self.assertEqual(motor.calcular_irpf_ahorro(350000, regimen="comun", anio=2026), 86880.0)
+
+        # País Vasco <=2025: 2500*20% + 7500*21% + 5000*22% + 15000*23% + 20000*25% = 11625
+        pv_2025 = motor.calcular_irpf_ahorro(50000, regimen="pais_vasco_bizkaia", anio=2025)
+        self.assertEqual(pv_2025, 11625.0)
+        self.assertEqual(motor.calcular_irpf_ahorro(50000, regimen="pais_vasco_gipuzkoa", anio=2025), pv_2025)
+        self.assertEqual(motor.calcular_irpf_ahorro(50000, regimen="pais_vasco_araba", anio=2025), pv_2025)
+
+        # País Vasco >=2026 (reforma 9 tramos): 7500*19% + 7500*20% + 15000*22% + 20000*24% = 11025
+        self.assertEqual(motor.calcular_irpf_ahorro(50000, regimen="pais_vasco_bizkaia", anio=2026), 11025.0)
+        self.assertEqual(motor.calcular_irpf_ahorro(7500, regimen="pais_vasco_araba", anio=2026), 1425.0)
+
+        # Navarra: 6000*20% + 4000*22% + 5000*24% + 35000*26% = 12380
+        self.assertEqual(motor.calcular_irpf_ahorro(50000, regimen="navarra", anio=2025), 12380.0)
+        self.assertEqual(motor.calcular_irpf_ahorro(50000, regimen="navarra", anio=2026), 12380.0)
+
+        # Extranjero: sin cálculo IRPF español
+        self.assertIsNone(motor.calcular_irpf_ahorro(50000, regimen="extranjero", anio=2026))
+
 
 class AlmacenTraspasoYRetencionTests(unittest.TestCase):
     def _cfg_base(self):
@@ -258,6 +280,127 @@ class TraspasosYFiscalidadMotorTests(unittest.TestCase):
             self.assertEqual(div["porProducto"][0]["id"], "p_div")
             self.assertEqual(div["porProducto"][0]["yieldActual"], round(1400.0 / 10000.0, 4))
             self.assertEqual(div["porProducto"][0]["yieldOnCost"], round(1400.0 / 10000.0, 4))
+
+
+class MultiRegimenFiscalTests(unittest.TestCase):
+    def _datos_base(self):
+        productos = [
+            {"id": "acc1", "corto": "Iberdrola", "tipoClave": "accion", "valor": 10000.0, "aportado": 10000.0, "plusvalia": 0.0},
+            {"id": "etf1", "corto": "ETF Dist", "tipoClave": "etf", "valor": 5000.0, "aportado": 5400.0, "plusvalia": -400.0},
+            {"id": "epsv1", "corto": "EPSV Index", "tipoClave": "pension", "valor": 8000.0, "snapshots": []},
+        ]
+        ops_fiscales = [
+            {"fecha": "2026-03-10", "anio": "2026", "productoId": "etf1", "productoNombre": "ETF Dist", "tipoClave": "etf", "unidades": 10, "importeVenta": 1000.0, "costeFifo": 1500.0, "plusvalia": -500.0, "fechaAdquisicionMin": "2024-01-10", "diasTenencia": 790},
+        ]
+        # 2.000 EUR dividendos de acción directa + 600 EUR de ETF (total bruto 2.600 EUR)
+        evs_div = [
+            {"fecha": "2026-04-01", "anio": "2026", "mes": "2026-04", "productoId": "acc1", "productoNombre": "Iberdrola", "importeBruto": 2000.0, "retencion": 380.0, "importeNeto": 1620.0},
+            {"fecha": "2026-05-01", "anio": "2026", "mes": "2026-05", "productoId": "etf1", "productoNombre": "ETF Dist", "importeBruto": 600.0, "retencion": 114.0, "importeNeto": 486.0},
+        ]
+        return productos, ops_fiscales, evs_div
+
+    def test_exencion_1500_solo_acciones_y_compensacion_cero_pais_vasco(self):
+        productos, ops, divs = self._datos_base()
+        res_pv = motor.calcular_fiscalidad(
+            ops, divs, productos, plusvalia_total=-400.0, patrimonio=23000.0,
+            regimen="pais_vasco_bizkaia", anio_actual=2026, provincia="bizkaia",
+        )
+        self.assertTrue(res_pv["regimen"]["esForal"])
+        self.assertTrue(res_pv["regimen"]["soportado"])
+        self.assertFalse(res_pv["regimen"]["sinConfigurar"])
+        f26 = res_pv["porAnio"][0]
+        # Exención 1.500 solo sobre acciones (2.000 EUR) -> tributables = 2.600 - 1.500 = 1.100
+        self.assertEqual(f26["exencionDividendosAplicada"], 1500.0)
+        self.assertEqual(f26["dividendosTributables"], 1100.0)
+        # Compensación pérdidas vs dividendos = 0% en País Vasco
+        self.assertEqual(f26["compensacionAplicada"], 0.0)
+        self.assertEqual(f26["perdidaArrastrable4Anios"], 500.0)
+        self.assertEqual(f26["baseAhorroNeta"], 1100.0)
+        self.assertEqual(f26["impuestoEstimado"], round(1100.0 * 0.19, 2))
+        self.assertTrue(res_pv["taxLossHarvesting"][0]["soloCompensaGanancias"])
+
+        # Verificar que un ETF sin acciones NO obtiene exención de 1.500 EUR en País Vasco
+        solo_etf_div = [divs[1]]
+        res_solo_etf = motor.calcular_fiscalidad(
+            [], solo_etf_div, productos, plusvalia_total=0.0, patrimonio=23000.0,
+            regimen="pais_vasco_gipuzkoa", anio_actual=2026, provincia="gipuzkoa",
+        )
+        self.assertEqual(res_solo_etf["porAnio"][0]["exencionDividendosAplicada"], 0.0)
+        self.assertEqual(res_solo_etf["porAnio"][0]["dividendosTributables"], 600.0)
+
+    def test_comun_y_navarra_compensacion_25_y_arrastre_4_anios(self):
+        productos, ops, divs = self._datos_base()
+        res_comun = motor.calcular_fiscalidad(
+            ops, divs, productos, plusvalia_total=-400.0, patrimonio=23000.0,
+            regimen="comun", anio_actual=2026, provincia="madrid",
+        )
+        f26 = res_comun["porAnio"][0]
+        self.assertEqual(f26["exencionDividendosAplicada"], 0.0)
+        # 25% de 2600 = 650, pero pérdida es 500 -> compensa 500 enteros
+        self.assertEqual(f26["compensacionAplicada"], 500.0)
+        self.assertEqual(f26["perdidaArrastrable4Anios"], 0.0)
+        self.assertEqual(f26["baseAhorroNeta"], 2100.0)
+        self.assertFalse(res_comun["taxLossHarvesting"][0]["soloCompensaGanancias"])
+
+        res_nav = motor.calcular_fiscalidad(
+            ops, divs, productos, plusvalia_total=-400.0, patrimonio=23000.0,
+            regimen="navarra", anio_actual=2026, provincia="navarra",
+        )
+        fn26 = res_nav["porAnio"][0]
+        self.assertEqual(fn26["compensacionAplicada"], 500.0)
+        self.assertEqual(fn26["impuestoEstimado"], round(2100.0 * 0.20, 2))
+
+        # Arrastre de pérdidas anteriores (perfil_fiscal)
+        ops_gan = [
+            {"fecha": "2026-06-01", "anio": "2026", "productoId": "acc1", "productoNombre": "Iberdrola", "tipoClave": "accion", "unidades": 5, "importeVenta": 2000.0, "costeFifo": 1000.0, "plusvalia": 1000.0, "fechaAdquisicionMin": "2023-01-01", "diasTenencia": 1247},
+        ]
+        res_arr = motor.calcular_fiscalidad(
+            ops_gan, [], productos, plusvalia_total=0.0, patrimonio=23000.0,
+            regimen="pais_vasco_bizkaia",
+            perfil_fiscal={"perdidasAnteriores": {"2024": 350.0, "2020": 999.0}},  # 2020 caducada (>4 años)
+            anio_actual=2026, provincia="bizkaia",
+        )
+        self.assertEqual(res_arr["porAnio"][0]["perdidasAnterioresAplicadas"], 350.0)
+        self.assertEqual(res_arr["porAnio"][0]["baseAhorroNeta"], 650.0)
+
+    def test_extranjero_sin_cuota_irpf(self):
+        productos, ops, divs = self._datos_base()
+        res_ext = motor.calcular_fiscalidad(
+            ops, divs, productos, plusvalia_total=5000.0, patrimonio=28000.0,
+            regimen="extranjero", anio_actual=2026, provincia="extranjero",
+        )
+        self.assertFalse(res_ext["regimen"]["soportado"])
+        self.assertIsNone(res_ext["plusvaliaLatente"]["impuestoSiLiquidaHoy"])
+        self.assertIsNone(res_ext["plusvaliaLatente"]["patrimonioNetoFiscal"])
+        f26 = res_ext["porAnio"][0]
+        self.assertEqual(f26["dividendosBrutos"], 2600.0)
+        self.assertEqual(f26["perdidas"], 500.0)
+        self.assertIsNone(f26["impuestoEstimado"])
+        self.assertIsNone(f26["cuotaDiferencial"])
+        self.assertIsNone(res_ext["taxLossHarvesting"][0]["ahorroFiscalEstimado"])
+
+    def test_especializados_epsv_limite_5000_pais_vasco_y_hereda_marginal(self):
+        productos = [{"id": "epsv1", "corto": "EPSV Index", "tipoClave": "pension", "valor": 8000.0, "snapshots": []}]
+        movs_por = {"epsv1": [{"tipo": "compra", "fecha": "2026-03-01", "importe": 2000.0}]}
+        esp_pv = motor.calcular_especializados(
+            productos, [], [], movs_por, dt.date(2026, 6, 1),
+            regimen="pais_vasco_bizkaia", perfil_fiscal={"tipoMarginalIrpf": 40},
+        )
+        self.assertEqual(esp_pv["pensiones"]["etiqueta"], "EPSV y planes de pensiones")
+        self.assertEqual(esp_pv["pensiones"]["limiteLegalReferencia"], 5000.0)
+        self.assertEqual(esp_pv["pensiones"]["totalLimiteAnual"], 5000.0)
+        self.assertEqual(esp_pv["pensiones"]["totalMargenRestante"], 3000.0)
+        self.assertEqual(esp_pv["pensiones"]["totalAhorroEstimado"], 800.0)
+
+        esp_com = motor.calcular_especializados(
+            productos, [], [], movs_por, dt.date(2026, 6, 1),
+            regimen="comun", perfil_fiscal={"tipoMarginalIrpf": 37},
+        )
+        self.assertEqual(esp_com["pensiones"]["etiqueta"], "Planes de pensiones")
+        self.assertEqual(esp_com["pensiones"]["limiteLegalReferencia"], 1500.0)
+        self.assertEqual(esp_com["pensiones"]["totalLimiteAnual"], 1500.0)
+        self.assertEqual(esp_com["pensiones"]["totalMargenRestante"], 0.0)
+        self.assertEqual(esp_com["pensiones"]["totalAhorroEstimado"], 555.0)
 
 
 class DbMigracionTraspasoTests(unittest.TestCase):

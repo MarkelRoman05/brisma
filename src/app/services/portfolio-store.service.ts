@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   CarteraConfig,
@@ -9,6 +9,7 @@ import {
   LineaLoteCartera,
   MetricasCalculadas,
   MovimientoCfg,
+  PerfilFiscalUsuario,
   ProductoCalculado,
   ProductoCfg,
   RespuestaBancos,
@@ -34,8 +35,15 @@ export interface ConfirmacionDialog {
   accion: () => void | Promise<void>;
 }
 
+const INTERVALO_VIVO_MS = 20_000;
+const INTERVALO_VIVO_MAX_BACKOFF_MS = 120_000;
+const INTERVALO_FONDOS_PRO_MS = 10 * 60 * 1000;
+const INTERVALO_FONDOS_FREE_MS = 5 * 60 * 1000;
+const UMBRAL_FRESCURA_VIVO_MS = 15_000;
+const UMBRAL_FRESCURA_FONDOS_MS = 5 * 60 * 1000;
+
 @Injectable({ providedIn: 'root' })
-export class PortfolioStoreService {
+export class PortfolioStoreService implements OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly api = inject(PortfolioApiService);
   private readonly fmt = inject(FormatService);
@@ -44,11 +52,17 @@ export class PortfolioStoreService {
 
   // Auth state (delegated to AuthService)
   readonly cargandoInicial = this.auth.cargandoInicial;
-  readonly mensajeCarga = signal<string>('Conectando con Capitalia…');
-  readonly progresoCarga = signal<number>(0);
+  /** Carga inicial de datos de cartera (la UI muestra skeletons/spinners). */
+  readonly cargandoDatos = signal<boolean>(false);
+  readonly errorCargaInicial = signal<string | null>(null);
   readonly autenticado = this.auth.autenticado;
   readonly modoAuth = this.auth.modoAuth;
   readonly usuario = this.auth.usuario;
+  readonly suscripcion = this.auth.suscripcion;
+  readonly esPro = this.auth.esPro;
+  readonly enTrial = this.auth.enTrial;
+  readonly diasTrialRestantes = this.auth.diasTrialRestantes;
+  readonly esFundador = this.auth.esFundador;
 
   // Data state
   readonly datos = signal<DatosPanel | null>(null);
@@ -60,6 +74,7 @@ export class PortfolioStoreService {
 
   // Notifications & Dialogs (No native alert/confirm)
   readonly errorGlobal = signal<string | null>(null);
+  readonly alertaPro = signal<{ mensaje: string; feature?: string } | null>(null);
   readonly mensajeExito = signal<string | null>(null);
   readonly actualizandoPrecios = signal<boolean>(false);
   readonly confirmacionActiva = signal<ConfirmacionDialog | null>(null);
@@ -87,24 +102,70 @@ export class PortfolioStoreService {
   readonly bancosRecientes = signal<EntidadBanco[]>([]);
 
   private temporizadorMensaje: ReturnType<typeof setTimeout> | null = null;
-  private intervaloVivo: ReturnType<typeof setInterval> | null = null;
-  private intervaloFondos: ReturnType<typeof setInterval> | null = null;
+  private temporizadorVivo: ReturnType<typeof setTimeout> | null = null;
+  private temporizadorFondos: ReturnType<typeof setTimeout> | null = null;
   private promesaVivo: Promise<void> | null = null;
+  private ultimaSyncVivoMs = 0;
   private ultimaSyncFondosMs = 0;
+  private fallosConsecutivosVivo = 0;
+  private vivoBloqueadoPlan = false;
+  private pollingActivo = false;
   private listenerVisibilidadRegistrado = false;
+  private listenersRedRegistrados = false;
   private readonly onVisibilityChange = (): void => {
-    if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+    if (typeof document === 'undefined' || !this.autenticado()) return;
+    if (document.visibilityState === 'visible') {
+      this.fallosConsecutivosVivo = 0;
+      if (this.errorCargaInicial() && !this.datos()) {
+        void this.reintentarCargaInicial();
+        return;
+      }
+      if (
+        this.hayActivosEnVivo() &&
+        !this.vivoBloqueadoPlan &&
+        Date.now() - this.ultimaSyncVivoMs > UMBRAL_FRESCURA_VIVO_MS
+      ) {
+        void this.actualizarPrecioVivo();
+      }
+      if (!this.carteraVacia() && Date.now() - this.ultimaSyncFondosMs > UMBRAL_FRESCURA_FONDOS_MS) {
+        void this.actualizarPrecios({ silencioso: true });
+      }
+      this.programarSiguienteTickVivo();
+      this.programarSiguienteTickFondos();
+    } else {
+      this.limpiarTimersPolling();
+    }
+  };
+  private readonly onOnline = (): void => {
     if (!this.autenticado()) return;
-    if (this.hayActivosEnVivo()) {
+    this.fallosConsecutivosVivo = 0;
+    if (this.errorCargaInicial() && !this.datos()) {
+      void this.reintentarCargaInicial();
+      return;
+    }
+    if (this.hayActivosEnVivo() && !this.vivoBloqueadoPlan) {
       void this.actualizarPrecioVivo();
     }
-    if (!this.carteraVacia() && Date.now() - this.ultimaSyncFondosMs > 5 * 60 * 1000) {
+    if (!this.carteraVacia() && Date.now() - this.ultimaSyncFondosMs > UMBRAL_FRESCURA_FONDOS_MS) {
       void this.actualizarPrecios({ silencioso: true });
     }
+    this.programarSiguienteTickVivo();
+    this.programarSiguienteTickFondos();
+  };
+  private readonly onOffline = (): void => {
+    this.limpiarTimersPolling();
   };
 
   constructor() {
     this.inicializarTema();
+  }
+
+  ngOnDestroy(): void {
+    this.detenerPollingVivo();
+    if (this.temporizadorMensaje) {
+      clearTimeout(this.temporizadorMensaje);
+      this.temporizadorMensaje = null;
+    }
   }
 
   private inicializarTema(): void {
@@ -151,17 +212,20 @@ export class PortfolioStoreService {
   notificarExito(msg: string): void {
     this.mensajeExito.set(msg);
     this.errorGlobal.set(null);
+    this.alertaPro.set(null);
     if (this.temporizadorMensaje) clearTimeout(this.temporizadorMensaje);
     this.temporizadorMensaje = setTimeout(() => {
       this.mensajeExito.set(null);
     }, 4500);
   }
 
-  notificarError(msg: string): void {
+  notificarError(msg: string, proInfo?: { feature?: string }): void {
     this.errorGlobal.set(msg);
+    this.alertaPro.set(proInfo ? { mensaje: msg, feature: proInfo.feature } : null);
     if (this.temporizadorMensaje) clearTimeout(this.temporizadorMensaje);
     this.temporizadorMensaje = setTimeout(() => {
       this.errorGlobal.set(null);
+      this.alertaPro.set(null);
     }, 7000);
   }
 
@@ -217,6 +281,7 @@ export class PortfolioStoreService {
   });
 
   readonly hayActivosEnVivo = computed<boolean>(() => {
+    if (!this.esPro()) return false;
     const d = this.datos();
     if (!d) return false;
     if (d.vivo) return true;
@@ -228,8 +293,10 @@ export class PortfolioStoreService {
       const esVivo =
         f === 'yahoo' ||
         f === 'coingecko' ||
+        f === 'morningstar' ||
         p.fuentePrecio === 'Yahoo Finance' ||
-        p.fuentePrecio === 'CoinGecko';
+        p.fuentePrecio === 'CoinGecko' ||
+        p.fuentePrecio === 'Morningstar';
       return esVivo && (p.participaciones ?? p.titulos ?? 0) > 0;
     });
   });
@@ -258,6 +325,19 @@ export class PortfolioStoreService {
 
   ajusteVivoProducto(p: ProductoCalculado): number {
     return this.valorProductoConVivo(p) - (p.valor || 0);
+  }
+
+  plusvaliaProductoConVivo(p: ProductoCalculado): number | null | undefined {
+    if (p.plusvalia === null || p.plusvalia === undefined) return p.plusvalia;
+    return p.plusvalia + this.ajusteVivoProducto(p);
+  }
+
+  rentabilidadProductoConVivo(p: ProductoCalculado): number | null | undefined {
+    const plus = this.plusvaliaProductoConVivo(p);
+    if (p.aportado === null || p.aportado === undefined || p.aportado <= 0 || plus === null || plus === undefined) {
+      return p.rentabilidad;
+    }
+    return plus / p.aportado;
   }
 
   readonly metricasTodo = computed<MetricasCalculadas>(() => {
@@ -439,30 +519,14 @@ export class PortfolioStoreService {
     return this.initPromise;
   }
 
-  private fijarProgresoCarga(valor: number): void {
-    const acotado = Math.max(0, Math.min(100, Math.round(valor)));
-    this.progresoCarga.set(acotado);
-  }
-
-  private avanzarProgresoCarga(minimo: number): void {
-    const acotado = Math.max(0, Math.min(100, Math.round(minimo)));
-    if (acotado > this.progresoCarga()) {
-      this.progresoCarga.set(acotado);
-    }
-  }
-
   private async _ejecutarInicializarApp(): Promise<void> {
     this.cargandoInicial.set(true);
-    this.fijarProgresoCarga(10);
-    this.mensajeCarga.set('Conectando con Capitalia…');
     try {
       const resp = await this.auth.consultarSesion();
       this.auth.establecerSesion(resp.usuario, resp.autenticado, resp.modo);
 
       if (resp.autenticado) {
-        await this.cargarYActualizarAlEntrar();
-      } else {
-        this.fijarProgresoCarga(100);
+        void this.cargarEnSegundoPlano();
       }
     } catch {
       this.auth.limpiarEstado();
@@ -476,15 +540,11 @@ export class PortfolioStoreService {
       const resp = await this.auth.login(email, clave);
       if (resp.ok) {
         this.auth.establecerSesion(resp.usuario, true);
-        this.fijarProgresoCarga(15);
-        this.cargandoInicial.set(true);
-        try {
-          await this.cargarYActualizarAlEntrar();
-          await this.router.navigate(['/patrimonio']);
-          this.notificarExito(`Bienvenido de nuevo, ${resp.usuario.nombre || resp.usuario.email}`);
-        } finally {
-          this.cargandoInicial.set(false);
-        }
+        this.vivoBloqueadoPlan = false;
+        this.fallosConsecutivosVivo = 0;
+        void this.cargarEnSegundoPlano();
+        await this.router.navigate(['/patrimonio']);
+        this.notificarExito(`Bienvenido de nuevo, ${resp.usuario.nombre || resp.usuario.email}`);
         return true;
       }
       return false;
@@ -498,21 +558,18 @@ export class PortfolioStoreService {
   async registro(
     nombre: string,
     email: string,
-    clave: string
+    clave: string,
+    provincia = ''
   ): Promise<boolean> {
     try {
-      const resp = await this.auth.registro(nombre, email, clave);
+      const resp = await this.auth.registro(nombre, email, clave, provincia);
       if (resp.ok) {
         this.auth.establecerSesion(resp.usuario, true);
-        this.fijarProgresoCarga(15);
-        this.cargandoInicial.set(true);
-        try {
-          await this.cargarYActualizarAlEntrar();
-          await this.router.navigate(['/patrimonio']);
-          this.notificarExito('Cuenta creada correctamente en Capitalia.');
-        } finally {
-          this.cargandoInicial.set(false);
-        }
+        this.vivoBloqueadoPlan = false;
+        this.fallosConsecutivosVivo = 0;
+        void this.cargarEnSegundoPlano();
+        await this.router.navigate(['/patrimonio']);
+        this.notificarExito('Cuenta creada con 14 días de prueba Pro gratis.');
         return true;
       }
       return false;
@@ -528,12 +585,19 @@ export class PortfolioStoreService {
     email?: string;
     passwordActual?: string;
     passwordNueva?: string;
+    provincia?: string;
+    perfilFiscal?: Partial<PerfilFiscalUsuario>;
   }): Promise<string | null> {
     try {
       const resp = await this.auth.actualizarPerfil(datos);
       if (resp.ok) {
         this.usuario.set(resp.usuario);
-        this.notificarExito('Perfil actualizado correctamente.');
+        if (resp.datos) {
+          this.aplicarNuevoPanel(resp.datos);
+        } else if (datos.provincia !== undefined || datos.perfilFiscal !== undefined) {
+          await this.cargarPanel();
+        }
+        this.notificarExito('Perfil y configuración fiscal actualizados.');
         return null;
       }
       return resp.errores?.[0] || 'No se pudo actualizar el perfil.';
@@ -775,73 +839,152 @@ export class PortfolioStoreService {
     return nuevo > actual;
   }
 
+  async reintentarCargaInicial(): Promise<void> {
+    this.errorCargaInicial.set(null);
+    await this.cargarEnSegundoPlano();
+  }
+
+  private async cargarEnSegundoPlano(): Promise<void> {
+    this.cargandoDatos.set(true);
+    this.errorCargaInicial.set(null);
+    try {
+      await this.cargarYActualizarAlEntrar();
+    } catch (err: unknown) {
+      if (!this.datos()) {
+        this.errorCargaInicial.set(
+          this.extraerMensajeError(
+            err,
+            'No se pudo cargar tu cartera en este momento. Comprueba tu conexión e inténtalo de nuevo.'
+          )
+        );
+      }
+    } finally {
+      this.cargandoDatos.set(false);
+    }
+  }
+
   private async cargarYActualizarAlEntrar(): Promise<void> {
-    this.avanzarProgresoCarga(25);
-    this.mensajeCarga.set('Cargando tu cartera…');
-    await Promise.all([
-      this.cargarPanel().then(() => this.avanzarProgresoCarga(40)),
-      this.cargarCarteraConfig().then(() => this.avanzarProgresoCarga(50)),
-    ]);
+    await this.cargarPanel();
+    if (!this.cartera()) {
+      await this.cargarCarteraConfig();
+    }
+    // Liberar skeletons en cuanto el panel y la configuración ya están listos.
+    this.cargandoDatos.set(false);
+
     if (this.autenticado() && !this.carteraVacia()) {
-      this.avanzarProgresoCarga(55);
-      this.mensajeCarga.set('Actualizando cotizaciones de mercado…');
-      const timer = setInterval(() => {
-        const actual = this.progresoCarga();
-        if (actual < 92) {
-          this.progresoCarga.set(Math.min(92, actual + Math.max(1, Math.round((92 - actual) * 0.12))));
-        }
-      }, 220);
-      try {
-        await Promise.all([
-          this.actualizarPrecios({ silencioso: true }),
-          this.hayActivosEnVivo()
-            ? this.actualizarPrecioVivo().then(() => this.avanzarProgresoCarga(65))
-            : Promise.resolve(),
-        ]);
-      } finally {
-        clearInterval(timer);
+      // Sincronización de mercado en segundo plano sin bloquear la UI.
+      void this.actualizarPrecios({ silencioso: true });
+      if (this.hayActivosEnVivo() && !this.vivoBloqueadoPlan) {
+        void this.actualizarPrecioVivo();
       }
     }
-    this.fijarProgresoCarga(100);
-    this.mensajeCarga.set('Cartera lista');
-    await new Promise<void>((r) => setTimeout(r, 160));
+  }
+
+  private pestanaVisibleYOnline(): boolean {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    return true;
+  }
+
+  private limpiarTimersPolling(): void {
+    if (this.temporizadorVivo) {
+      clearTimeout(this.temporizadorVivo);
+      this.temporizadorVivo = null;
+    }
+    if (this.temporizadorFondos) {
+      clearTimeout(this.temporizadorFondos);
+      this.temporizadorFondos = null;
+    }
+  }
+
+  private calcularRetrasoVivoMs(): number {
+    if (this.fallosConsecutivosVivo <= 0) return INTERVALO_VIVO_MS;
+    const factor = Math.pow(2, Math.min(this.fallosConsecutivosVivo, 4));
+    return Math.min(INTERVALO_VIVO_MAX_BACKOFF_MS, INTERVALO_VIVO_MS * factor);
+  }
+
+  private programarSiguienteTickVivo(): void {
+    if (this.temporizadorVivo) {
+      clearTimeout(this.temporizadorVivo);
+      this.temporizadorVivo = null;
+    }
+    if (!this.pollingActivo || !this.hayActivosEnVivo() || this.vivoBloqueadoPlan) return;
+    if (!this.pestanaVisibleYOnline()) return;
+
+    this.temporizadorVivo = setTimeout(() => {
+      this.temporizadorVivo = null;
+      if (!this.pollingActivo || !this.hayActivosEnVivo() || this.vivoBloqueadoPlan) return;
+      if (!this.pestanaVisibleYOnline()) return;
+      void this.actualizarPrecioVivo().finally(() => {
+        this.programarSiguienteTickVivo();
+      });
+    }, this.calcularRetrasoVivoMs());
+  }
+
+  private programarSiguienteTickFondos(): void {
+    if (this.temporizadorFondos) {
+      clearTimeout(this.temporizadorFondos);
+      this.temporizadorFondos = null;
+    }
+    if (!this.pollingActivo || this.carteraVacia()) return;
+    if (!this.pestanaVisibleYOnline()) return;
+
+    const intervalo = this.esPro() ? INTERVALO_FONDOS_PRO_MS : INTERVALO_FONDOS_FREE_MS;
+    this.temporizadorFondos = setTimeout(() => {
+      this.temporizadorFondos = null;
+      if (!this.pollingActivo || this.carteraVacia()) return;
+      if (!this.pestanaVisibleYOnline()) return;
+      void this.actualizarPrecios({ silencioso: true }).finally(() => {
+        this.programarSiguienteTickFondos();
+      });
+    }, intervalo);
   }
 
   private iniciarPollingVivo(): void {
-    this.detenerPollingVivo();
+    this.limpiarTimersPolling();
+    this.pollingActivo = this.autenticado();
+    if (!this.pollingActivo) return;
+
     if (typeof document !== 'undefined' && !this.listenerVisibilidadRegistrado) {
       document.addEventListener('visibilitychange', this.onVisibilityChange);
       this.listenerVisibilidadRegistrado = true;
     }
-    if (this.hayActivosEnVivo()) {
-      void this.actualizarPrecioVivo();
-      this.intervaloVivo = setInterval(() => {
-        if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-          void this.actualizarPrecioVivo();
-        }
-      }, 15000);
+    if (typeof window !== 'undefined' && !this.listenersRedRegistrados) {
+      window.addEventListener('online', this.onOnline);
+      window.addEventListener('offline', this.onOffline);
+      this.listenersRedRegistrados = true;
     }
-    if (!this.carteraVacia()) {
-      this.intervaloFondos = setInterval(() => {
-        if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-          void this.actualizarPrecios({ silencioso: true });
-        }
-      }, 10 * 60 * 1000);
+
+    if (
+      this.hayActivosEnVivo() &&
+      !this.vivoBloqueadoPlan &&
+      this.pestanaVisibleYOnline() &&
+      !this.promesaVivo &&
+      Date.now() - this.ultimaSyncVivoMs > 10_000
+    ) {
+      void this.actualizarPrecioVivo().finally(() => {
+        this.programarSiguienteTickVivo();
+      });
+    } else {
+      this.programarSiguienteTickVivo();
     }
+
+    this.programarSiguienteTickFondos();
   }
 
   private detenerPollingVivo(): void {
-    if (this.intervaloVivo) {
-      clearInterval(this.intervaloVivo);
-      this.intervaloVivo = null;
-    }
-    if (this.intervaloFondos) {
-      clearInterval(this.intervaloFondos);
-      this.intervaloFondos = null;
-    }
+    this.pollingActivo = false;
+    this.limpiarTimersPolling();
+    this.ultimaSyncVivoMs = 0;
+    this.fallosConsecutivosVivo = 0;
     if (typeof document !== 'undefined' && this.listenerVisibilidadRegistrado) {
       document.removeEventListener('visibilitychange', this.onVisibilityChange);
       this.listenerVisibilidadRegistrado = false;
+    }
+    if (typeof window !== 'undefined' && this.listenersRedRegistrados) {
+      window.removeEventListener('online', this.onOnline);
+      window.removeEventListener('offline', this.onOffline);
+      this.listenersRedRegistrados = false;
     }
   }
 
@@ -855,14 +998,46 @@ export class PortfolioStoreService {
     return this.promesaVivo;
   }
 
+  aplicarPanelDesdeBilling(panel: DatosPanel | null | undefined): void {
+    this.vivoBloqueadoPlan = false;
+    this.fallosConsecutivosVivo = 0;
+    if (panel) {
+      this.aplicarNuevoPanel(panel);
+    } else {
+      void this.cargarPanel();
+    }
+  }
+
+  private fusionarPreciosVivo(nuevos: Record<string, number>): void {
+    const idsValidos = new Set((this.datos()?.productos || []).map((p) => p.id));
+    this.preciosVivo.update((actual) => {
+      const merged: Record<string, number> = {};
+      for (const [id, px] of Object.entries(actual)) {
+        if (idsValidos.has(id) && typeof px === 'number' && Number.isFinite(px) && px > 0) {
+          merged[id] = px;
+        }
+      }
+      for (const [id, px] of Object.entries(nuevos)) {
+        if (idsValidos.has(id) && typeof px === 'number' && Number.isFinite(px) && px > 0) {
+          merged[id] = px;
+        }
+      }
+      return merged;
+    });
+  }
+
   private async _ejecutarActualizarPrecioVivo(): Promise<void> {
+    if (!this.esPro() || this.vivoBloqueadoPlan) return;
     const d = this.datos();
     if (!d || !this.hayActivosEnVivo()) return;
+    let falloBackend = false;
     try {
       const resp = await this.api.obtenerPreciosVivo();
       const precios = resp?.precios || {};
+      this.fallosConsecutivosVivo = 0;
+      this.ultimaSyncVivoMs = Date.now();
       if (Object.keys(precios).length > 0) {
-        this.preciosVivo.set(precios);
+        this.fusionarPreciosVivo(precios);
         if (resp.actualizado) {
           this.ultimaActualizacion.set(resp.actualizado);
         }
@@ -871,9 +1046,23 @@ export class PortfolioStoreService {
         }
         return;
       }
-    } catch {
-      // Fallback al polling directo de CoinGecko si el backend no responde
+    } catch (err: unknown) {
+      const status =
+        err && typeof err === 'object' && 'status' in err
+          ? (err as { status?: number }).status
+          : undefined;
+      if (status === 402) {
+        this.vivoBloqueadoPlan = true;
+        if (this.temporizadorVivo) {
+          clearTimeout(this.temporizadorVivo);
+          this.temporizadorVivo = null;
+        }
+        return;
+      }
+      falloBackend = true;
+      this.fallosConsecutivosVivo += 1;
     }
+
     const v = d.vivo;
     if (!v) return;
     const coin = v.coin || 'bitcoin';
@@ -900,7 +1089,12 @@ export class PortfolioStoreService {
         // ignore
       }
     }
-    if (!eur || isNaN(eur)) return;
+    if (!eur || isNaN(eur)) {
+      if (!falloBackend) this.fallosConsecutivosVivo += 1;
+      return;
+    }
+    this.fallosConsecutivosVivo = 0;
+    this.ultimaSyncVivoMs = Date.now();
     this.btcVivo.set(eur);
   }
 
@@ -910,13 +1104,18 @@ export class PortfolioStoreService {
     try {
       const resp = await this.api.actualizarPrecios();
       this.ultimaSyncFondosMs = Date.now();
+      if (resp.cartera) {
+        this.cartera.set(resp.cartera);
+      }
       this.aplicarNuevoPanel(resp.panel ?? null);
       if (resp.panel?.preciosActualizados || resp.panel?.generado) {
         this.ultimaActualizacion.set(
           resp.panel.preciosActualizados || resp.panel.generado
         );
       }
-      await this.cargarCarteraConfig();
+      if (!resp.cartera) {
+        await this.cargarCarteraConfig();
+      }
       if (!opciones?.silencioso) {
         this.notificarExito('Precios de mercado y series históricas actualizados.');
       }
@@ -1337,13 +1536,17 @@ export class PortfolioStoreService {
 
   private extraerMensajeError(err: unknown, porDefecto: string): string {
     if (err && typeof err === 'object' && 'error' in err) {
-      const inner = (err as { error?: { error?: string; errores?: string[] } }).error;
-      if (inner && typeof inner.error === 'string' && inner.error) {
-        return inner.error;
+      const inner = (err as { error?: { codigo?: string; feature?: string; error?: string; errores?: string[] } }).error;
+      const msg =
+        inner && typeof inner.error === 'string' && inner.error
+          ? inner.error
+          : inner && Array.isArray(inner.errores) && inner.errores.length
+            ? inner.errores[0]
+            : porDefecto;
+      if (inner?.codigo === 'REQUIERE_PRO') {
+        this.alertaPro.set({ mensaje: msg, feature: inner.feature });
       }
-      if (inner && Array.isArray(inner.errores) && inner.errores.length) {
-        return inner.errores[0];
-      }
+      return msg;
     }
     return porDefecto;
   }
