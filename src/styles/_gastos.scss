@@ -20,7 +20,84 @@
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.gastos-header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.gastos-header-title {
+  min-width: 0;
+}
+
+.gastos-mobile-menu {
+  display: none;
+  position: relative;
+  flex: none;
+}
+
+.gastos-mobile-menu-btn {
+  width: 38px;
+  height: 38px;
+}
+
+.gastos-mobile-menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 60;
+  min-width: 196px;
+  max-width: calc(100vw - 2rem);
+  padding: 0.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: toast-in 0.14s ease-out;
+}
+
+.gastos-mobile-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.5rem 0.65rem;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-sm);
+  color: var(--txt);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.gastos-mobile-menu-item:hover {
+  background: var(--surface-2);
+}
+
+.gastos-mobile-menu-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.gastos-mobile-menu-item .plan-badge {
+  margin-left: auto;
 }
 
 .gastos-header-controls {
@@ -41,101 +118,212 @@
   text-decoration: none;
 }
 
-.gastos-count-badge {
-  display: inline-flex;
+/* ---------- Listado superior ---------- */
+.gastos-list-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.gastos-table-bar {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 0.35rem;
-  border-radius: var(--r-xs);
-  background: var(--surface-2);
-  border: 1px solid var(--border-strong);
-  font-size: 0.7rem;
-  font-weight: 700;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  flex-wrap: wrap;
+}
+
+.gastos-table-add-btn {
+  flex: none;
+  margin-left: auto;
+}
+
+.gastos-list-count {
+  font-size: 0.78rem;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Alta rápida ---------- */
-.gastos-quick-card {
-  background: var(--surface-2);
+/* ---------- Modal nativo: Añadir gasto ---------- */
+dialog.gastos-add-dialog {
+  width: min(460px, calc(100vw - 1.5rem));
+  max-width: none;
+  max-height: min(90vh, calc(100dvh - 1.5rem));
+  margin: auto;
+  padding: 0;
+  background: var(--surface);
+  color: var(--txt);
   border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
-  padding: 0.9rem;
-  margin-bottom: 1.25rem;
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-popover);
+  overflow-y: auto;
+}
+
+dialog.gastos-add-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.gastos-add-dialog[open] {
+  animation: modal-in 0.18s ease-out;
+}
+
+dialog.gastos-add-dialog::backdrop {
+  background: rgba(10, 10, 11, 0.74);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.gastos-add-form {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.9rem;
+  padding: 1.35rem 1.4rem;
 }
 
-.gastos-quick-row {
-  display: grid;
-  grid-template-columns: 150px minmax(180px, 1fr) 152px auto auto;
-  gap: 0.55rem;
+.gastos-add-header {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
-.gastos-quick-row input[type='text'],
-.gastos-quick-row input[type='date'] {
+.gastos-add-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    'imp fecha'
+    'nota nota';
+  gap: 0.7rem;
+  align-items: end;
+}
+
+.gastos-field--imp {
+  grid-area: imp;
+}
+
+.gastos-field--nota {
+  grid-area: nota;
+}
+
+.gastos-field--fecha {
+  grid-area: fecha;
+}
+
+.gastos-add-fields .campo {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.gastos-add-fields .campo label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--txt-2);
+}
+
+.gastos-add-fields input[type='text'],
+.gastos-add-fields input[type='date'] {
   width: 100%;
   min-width: 0;
-  height: 38px;
+  height: 40px;
   padding: 0 0.72rem;
   border-radius: var(--r-sm);
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--surface-inset);
   color: var(--txt);
   font-family: inherit;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
 }
 
-.gastos-quick-row input:focus-visible {
+.gastos-add-fields input:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
 
-.gastos-quick-imp input {
+.gastos-field--imp input {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
-.gastos-fijo-toggle {
-  min-height: 38px;
-  white-space: nowrap;
+.gastos-cat-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
 }
 
-.gastos-fijo-toggle.on {
-  background: color-mix(in srgb, var(--primary) 14%, var(--surface));
-  border-color: color-mix(in srgb, var(--primary) 48%, transparent);
-  color: var(--primary);
+.gastos-cat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
-.gastos-add-btn {
-  min-height: 38px;
-  padding-inline: 1rem;
-  white-space: nowrap;
+.gastos-field-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--txt-2);
+}
+
+.gastos-edit-cats-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.5rem;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--txt-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.gastos-edit-cats-btn:hover {
+  color: var(--txt);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.gastos-edit-cats-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .gastos-cat-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.42rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
 }
 
 .gastos-cat-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.36rem;
-  padding: 0.34rem 0.68rem;
+  justify-content: flex-start;
+  gap: 0.42rem;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0.38rem 0.68rem;
   border-radius: var(--r-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--txt-2);
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 0.81rem;
   font-weight: 600;
   cursor: pointer;
   transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.gastos-cat-pill-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gastos-cat-pill:hover {
@@ -149,6 +337,181 @@
   color: var(--txt);
 }
 
+.gastos-cat-pill--arch {
+  border-style: dashed;
+  opacity: 0.85;
+}
+
+.gastos-add-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.gastos-fijo-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--txt);
+  user-select: none;
+}
+
+.gastos-checkbox {
+  --checkbox-size: 1.15rem;
+  --checkbox-icon-size: 0.72rem;
+  --icon-check: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 6 9 17 4 12'></polyline></svg>");
+
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  inline-size: var(--checkbox-size);
+  aspect-ratio: 1;
+  margin: 0;
+  border-radius: var(--r-xs);
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-inset);
+  color: var(--on-primary);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.gastos-checkbox::before {
+  content: '';
+  inline-size: var(--checkbox-icon-size);
+  aspect-ratio: 1;
+  background-color: currentColor;
+  mask: var(--icon-check) no-repeat center / contain;
+  -webkit-mask: var(--icon-check) no-repeat center / contain;
+  scale: 0;
+  transition: scale 140ms ease;
+}
+
+.gastos-checkbox:hover:not(:checked) {
+  border-color: var(--txt-2);
+}
+
+.gastos-checkbox:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.gastos-checkbox:checked::before {
+  scale: 1;
+}
+
+.gastos-checkbox:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.gastos-fijo-check-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.gastos-fijo-check-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--txt);
+}
+
+.gastos-fijo-check-sub {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.gastos-add-btn {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 1.15rem;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.gastos-edit-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.gastos-edit-actions .btn-fantasma,
+.gastos-edit-actions .btn-primario {
+  min-height: 44px;
+  justify-content: center;
+}
+
+/* ---------- Botón flotante: Añadir gasto ---------- */
+.gastos-fab {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 70;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 48px;
+  padding: 0 1.2rem 0 1rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--txt);
+  border: 1px solid var(--border-strong);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--shadow-popover);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.gastos-fab:hover {
+  background: var(--surface-2);
+  border-color: var(--txt-2);
+  transform: translateY(-2px);
+}
+
+.gastos-fab:active {
+  transform: translateY(0);
+}
+
+.gastos-fab:focus-visible {
+  outline: 2px solid var(--txt);
+  outline-offset: 3px;
+}
+
+html[data-theme='oscuro'] .gastos-fab {
+  background: var(--primary-hover);
+  color: var(--on-primary);
+  border-color: var(--primary-hover);
+}
+
+html[data-theme='oscuro'] .gastos-fab:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.gastos-fijo-toggle {
+  min-height: 34px;
+  white-space: nowrap;
+}
+
+.gastos-fijo-toggle.on {
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 48%, transparent);
+  color: var(--primary);
+}
+
 .gastos-error-inline {
   margin: 0;
   font-size: 0.82rem;
@@ -160,11 +523,30 @@
 .gastos-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.85rem;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
 }
 
 .gastos-kpi-grid > * {
   min-width: 0;
+}
+
+.gastos-kpi-grid .kpi-label {
+  font-size: 0.82rem;
+}
+
+.gastos-kpi-grid .kpi-val {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.gastos-kpi-grid .kpi-sub {
+  font-size: 0.8rem;
 }
 
 /* ---------- Donut + desglose ---------- */
@@ -237,9 +619,15 @@
   flex: none;
 }
 
+.gastos-br-vals strong {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
 .gastos-br-vals small {
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: 0.8rem;
 }
 
 .gastos-br-track {
@@ -300,29 +688,31 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.6rem;
   flex-wrap: wrap;
-  margin-bottom: 1rem;
 }
 
 .gastos-filtros-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.32rem;
+  min-width: 0;
 }
 
 .gastos-filtro-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.3rem 0.62rem;
+  padding: 0.28rem 0.58rem;
   border-radius: var(--r-xs);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--txt-2);
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   font-weight: 600;
+  white-space: nowrap;
+  flex: none;
   cursor: pointer;
 }
 
@@ -340,7 +730,7 @@
 .gastos-filtros-extra {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
 }
 
@@ -371,44 +761,126 @@
   font-size: 0.84rem;
 }
 
+.gastos-tabla th,
+.gastos-tabla td {
+  padding: 0.52rem 0.68rem;
+}
+
+.gastos-tabla .gastos-col-fecha,
+.gastos-tabla .gastos-col-cat,
+.gastos-tabla .gastos-col-importe,
+.gastos-tabla .gastos-col-acciones {
+  width: 1%;
+  white-space: nowrap;
+}
+
 .gastos-cat-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.22rem 0.52rem;
+  gap: 0.32rem;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.2rem 0.5rem;
   border-radius: var(--r-xs);
   background: var(--p-badge-bg, var(--surface-2));
   border: 1px solid var(--p-badge-border, var(--border));
   color: var(--txt);
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.gastos-cat-badge-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .gastos-nota-celda {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
   flex-wrap: wrap;
+  min-width: 0;
+}
+
+.gastos-nota-txt {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .gastos-fijo-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.22rem;
-  padding: 0.12rem 0.4rem;
+  padding: 0.1rem 0.38rem;
   border-radius: var(--r-xs);
   background: color-mix(in srgb, var(--primary) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
   color: var(--primary);
-  font-size: 0.7rem;
+  font-size: 0.69rem;
   font-weight: 600;
+  flex: none;
 }
 
-.gastos-row-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
+.gastos-tabla .gastos-col-importe {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--txt);
+}
+
+.gastos-tabla tfoot td {
+  font-size: 0.92rem;
+}
+
+.gastos-tabla tfoot .gastos-total-val {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--txt);
+}
+
+.gastos-row-menu-btn {
+  width: 34px;
+  height: 34px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.gastos-row-menu-btn:hover,
+.gastos-row-menu-btn[aria-expanded='true'] {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--txt);
+}
+
+.gastos-row-menu-panel {
+  position: fixed;
+  z-index: 80;
+  min-width: 154px;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: toast-in 0.14s ease-out;
+}
+
+.gastos-row-menu-item--danger {
+  color: var(--neg);
+}
+
+.gastos-row-menu-item--danger:hover {
+  background: var(--neg-bg);
 }
 
 /* ---------- Modal categorías y gasto ---------- */
@@ -678,45 +1150,228 @@
   .gastos-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .gastos-quick-row {
-    grid-template-columns: 140px minmax(0, 1fr) 150px;
+  .gastos-kpi-grid .kpi-val {
+    font-size: 1.85rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .gastos-fab {
+    right: 1rem;
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
   }
 }
 
 @media (max-width: 720px) {
-  .gastos-quick-row,
+  .gastos-header-top {
+    width: 100%;
+  }
+  .gastos-header-controls {
+    width: 100%;
+  }
+  .gastos-header-actions {
+    display: none;
+  }
+  .gastos-mobile-menu {
+    display: block;
+  }
+  .gastos-fab {
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .gastos-fab svg {
+    width: 22px;
+    height: 22px;
+  }
+  .gastos-fab-label {
+    display: none;
+  }
+  .gastos-add-form {
+    padding: 1.15rem 1rem;
+  }
   .gastos-donut-layout,
   .gcat-form-grid,
   .gastos-modal-row {
     grid-template-columns: minmax(0, 1fr);
   }
-  .gastos-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .gastos-add-fields {
     gap: 0.6rem;
   }
-  .gastos-quick-row input[type='text'],
-  .gastos-quick-row input[type='date'],
+  .gastos-add-fields input[type='text'],
+  .gastos-add-fields input[type='date'],
   .gastos-search-input,
   .gcat-del-row select {
     font-size: 16px;
     min-height: 42px;
   }
-  .gastos-add-btn,
-  .gastos-fijo-toggle {
-    min-height: 42px;
-    justify-content: center;
+  .gastos-cat-pills {
+    gap: 0.38rem;
   }
-  .gastos-search-wrap {
-    width: 100%;
+  .gastos-cat-pill {
+    min-height: 40px;
+  }
+  .gastos-add-footer {
+    gap: 0.65rem;
+  }
+  .gastos-filtros-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
     min-width: 0;
+    max-width: 100%;
+  }
+  .gastos-filtros-pills {
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
+    gap: 0.3rem;
+  }
+  .gastos-filtro-pill {
+    padding: 0.24rem 0.5rem;
+    font-size: 0.75rem;
   }
   .gastos-filtros-extra {
     width: 100%;
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+  }
+  .gastos-search-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+  .gastos-fijo-toggle {
+    flex: none;
+    min-height: 42px;
+    padding-inline: 0.6rem;
+    justify-content: center;
+  }
+
+  /* Tabla compacta de 2 líneas sin desborde horizontal en móvil */
+  .gastos-tabla-scroll {
+    overflow-x: visible;
+    background: var(--surface);
+  }
+  .tabla-datos.gastos-tabla,
+  .tabla-datos.gastos-tabla tbody,
+  .tabla-datos.gastos-tabla tfoot {
+    display: block;
+    width: 100%;
+  }
+  .tabla-datos.gastos-tabla thead {
+    display: none;
+  }
+  .tabla-datos.gastos-tabla tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'nota nota importe'
+      'fecha cat acciones';
+    align-items: center;
+    column-gap: 0.45rem;
+    row-gap: 0.25rem;
+    padding: 0.55rem 0.68rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .tabla-datos.gastos-tabla tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .tabla-datos.gastos-tabla tbody td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    white-space: normal;
+  }
+  .tabla-datos.gastos-tabla .gastos-col-nota {
+    grid-area: nota;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--txt);
+  }
+  .tabla-datos.gastos-tabla .gastos-col-importe {
+    grid-area: importe;
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .tabla-datos.gastos-tabla .gastos-col-fecha {
+    grid-area: fecha;
+    font-size: 0.74rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .tabla-datos.gastos-tabla .gastos-col-cat {
+    grid-area: cat;
+    justify-self: start;
+    max-width: 100%;
+  }
+  .tabla-datos.gastos-tabla .gastos-col-cat .gastos-cat-badge {
+    font-size: 0.72rem;
+    padding: 0.14rem 0.42rem;
+  }
+  .tabla-datos.gastos-tabla .gastos-col-acciones {
+    grid-area: acciones;
+    justify-self: end;
+    text-align: right;
+  }
+  .tabla-datos.gastos-tabla .gastos-row-menu-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .tabla-datos.gastos-tabla tfoot tr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 0.72rem;
+    background: color-mix(in srgb, var(--surface-2) 70%, var(--surface));
+    border-top: 1px solid var(--border-strong);
+  }
+  .tabla-datos.gastos-tabla tfoot td {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .tabla-datos.gastos-tabla tfoot .gastos-total-val {
+    font-size: 1.32rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .tabla-datos.gastos-tabla tfoot td.gastos-col-acciones-foot {
+    display: none;
+  }
+  .gastos-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gastos-kpi-grid .kpi-val {
+    font-size: 1.75rem;
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 420px) {
   .gastos-kpi-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.gastos-add-dialog[open] {
+    animation: none;
+  }
+  .gastos-mobile-menu-panel,
+  .gastos-row-menu-panel {
+    animation: none;
+  }
+  .gastos-fab {
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .gastos-fab:hover,
+  .gastos-fab:active {
+    transform: none;
   }
 }

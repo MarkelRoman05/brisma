@@ -104,6 +104,7 @@ export interface RespuestaGastosMes {
   bloqueadoPro: boolean;
   planAcceso?: PlanAccesoPanel;
   gasto?: GastoItem;
+  recurrentesAutoCreados?: number;
 }
 
 export interface RespuestaCopiarRecurrentes extends RespuestaGastosMes {

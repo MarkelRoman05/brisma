@@ -173,6 +173,64 @@ class GastosDominioYLocalTests(unittest.TestCase):
                 r_del = client.delete(f"/api/gastos/{gid}?mes=2026-01", headers=hdrs)
                 self.assertEqual(r_del.status_code, 200)
 
+    def test_sincronizacion_automatica_recurrentes_local(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(db, "activo", return_value=False), patch.object(srv, "DATOS_BASE", tmp):
+                client = srv.app.test_client()
+                hdrs = {"X-Capitalia-CSRF": "1"}
+
+                d0 = client.get("/api/gastos?mes=2026-03").get_json()
+                cat_a = d0["categorias"][0]["id"]
+
+                # Gasto fijo en 2026-03
+                r1 = client.post(
+                    "/api/gastos",
+                    json={"categoriaId": cat_a, "fecha": "2026-03-31", "importe": 500, "nota": "Alquiler", "esRecurrente": True},
+                    headers=hdrs,
+                )
+                self.assertEqual(r1.status_code, 201)
+
+                # Al abrir 2026-04 se materializa automáticamente (1 creado)
+                with patch.object(mod_gastos, "mes_de_fecha", return_value="2026-06"):
+                    r_apr = client.get("/api/gastos?mes=2026-04")
+                    self.assertEqual(r_apr.status_code, 200)
+                    d_apr = r_apr.get_json()
+                    self.assertEqual(d_apr["recurrentesAutoCreados"], 1)
+                    self.assertEqual(len(d_apr["gastos"]), 1)
+                    self.assertEqual(d_apr["gastos"][0]["fecha"], "2026-04-30")
+                    clon_apr_id = d_apr["gastos"][0]["id"]
+
+                    # Idempotente en segunda carga
+                    d_apr2 = client.get("/api/gastos?mes=2026-04").get_json()
+                    self.assertEqual(d_apr2["recurrentesAutoCreados"], 0)
+                    self.assertEqual(len(d_apr2["gastos"]), 1)
+
+                    # Borrar el clon en abril no debe resucitarlo en siguientes cargas
+                    r_del = client.delete(f"/api/gastos/{clon_apr_id}?mes=2026-04", headers=hdrs)
+                    self.assertEqual(r_del.status_code, 200)
+                    d_apr3 = client.get("/api/gastos?mes=2026-04").get_json()
+                    self.assertEqual(d_apr3["recurrentesAutoCreados"], 0)
+                    self.assertEqual(len(d_apr3["gastos"]), 0)
+
+                    # No duplicar si ya existe un gasto fijo manual idéntico en 2026-05
+                    r_man = client.post(
+                        "/api/gastos",
+                        json={"categoriaId": cat_a, "fecha": "2026-05-10", "importe": 500, "nota": "Alquiler", "esRecurrente": True},
+                        headers=hdrs,
+                    )
+                    self.assertEqual(r_man.status_code, 201)
+
+                    # Abrir 2026-06 saltando mayo: mayo ya no se duplica y junio recibe 1 automático
+                    d_jun = client.get("/api/gastos?mes=2026-06").get_json()
+                    self.assertEqual(d_jun["recurrentesAutoCreados"], 1)
+                    self.assertEqual(len(d_jun["gastos"]), 1)
+                    self.assertEqual(d_jun["gastos"][0]["nota"], "Alquiler")
+
+                    # Futuro (> mes_hoy=2026-06): no materializa todavía
+                    d_jul = client.get("/api/gastos?mes=2026-07").get_json()
+                    self.assertEqual(d_jul["recurrentesAutoCreados"], 0)
+                    self.assertEqual(len(d_jul["gastos"]), 0)
+
 
 class GastosApiPostgresTests(unittest.TestCase):
     def setUp(self):
@@ -394,3 +452,54 @@ class GastosApiPostgresTests(unittest.TestCase):
             headers=self.hdrs,
         )
         self.assertEqual(rc_over.status_code, 402)
+
+    def test_sincronizacion_automatica_recurrentes_postgres(self):
+        self._set_pro(self.u_a["id"])
+        self._login(self.client_a, self.email_a)
+        cats = self.client_a.get("/api/gastos?mes=2026-03").get_json()["categorias"]
+        cat_a = cats[0]["id"]
+
+        r1 = self.client_a.post(
+            "/api/gastos",
+            json={"categoriaId": cat_a, "fecha": "2026-03-31", "importe": 620, "nota": "Hipoteca", "esRecurrente": True},
+            headers=self.hdrs,
+        )
+        self.assertEqual(r1.status_code, 201)
+
+        with patch.object(mod_gastos, "mes_de_fecha", return_value="2026-06"):
+            # Al abrir 2026-04 se materializa automáticamente
+            d_apr = self.client_a.get("/api/gastos?mes=2026-04").get_json()
+            self.assertEqual(d_apr["recurrentesAutoCreados"], 1)
+            self.assertEqual(len(d_apr["gastos"]), 1)
+            self.assertEqual(d_apr["gastos"][0]["fecha"], "2026-04-30")
+            clon_apr_id = d_apr["gastos"][0]["id"]
+
+            # Idempotente
+            d_apr2 = self.client_a.get("/api/gastos?mes=2026-04").get_json()
+            self.assertEqual(d_apr2["recurrentesAutoCreados"], 0)
+            self.assertEqual(len(d_apr2["gastos"]), 1)
+
+            # Tombstone al borrar clon en abril
+            r_del = self.client_a.delete(f"/api/gastos/{clon_apr_id}?mes=2026-04", headers=self.hdrs)
+            self.assertEqual(r_del.status_code, 200)
+            d_apr3 = self.client_a.get("/api/gastos?mes=2026-04").get_json()
+            self.assertEqual(d_apr3["recurrentesAutoCreados"], 0)
+            self.assertEqual(len(d_apr3["gastos"]), 0)
+
+            # Manual idéntico en mayo -> no duplica; junio recibe 1 automático
+            self.assertEqual(
+                self.client_a.post(
+                    "/api/gastos",
+                    json={"categoriaId": cat_a, "fecha": "2026-05-05", "importe": 620, "nota": "Hipoteca", "esRecurrente": True},
+                    headers=self.hdrs,
+                ).status_code,
+                201,
+            )
+            d_jun = self.client_a.get("/api/gastos?mes=2026-06").get_json()
+            self.assertEqual(d_jun["recurrentesAutoCreados"], 1)
+            self.assertEqual(len(d_jun["gastos"]), 1)
+            self.assertEqual(d_jun["gastos"][0]["nota"], "Hipoteca")
+
+            d_may = self.client_a.get("/api/gastos?mes=2026-05").get_json()
+            self.assertEqual(d_may["recurrentesAutoCreados"], 0)
+            self.assertEqual(len(d_may["gastos"]), 1)

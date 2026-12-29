@@ -403,6 +403,87 @@ def construir_payload_mes(gastos_todos, categorias, mes, hoy=None):
     }
 
 
+def _firma_recurrente(g):
+    return (
+        int(g["categoriaId"]),
+        round(float(g.get("importe") or 0.0), 2),
+        (g.get("nota") or "").strip().lower(),
+    )
+
+
+def sincronizar_recurrentes_hasta(store, mes_objetivo, hoy=None):
+    """Materializa gastos fijos mes a mes hasta min(mes_objetivo, mes_hoy) sin duplicar ni resucitar omitidos."""
+    mes_hoy = mes_de_fecha(hoy)
+    mes_limite = min(mes_objetivo, mes_hoy)
+    if mes_objetivo > mes_hoy:
+        return 0
+
+    todos = store.listar_gastos()
+    omitidos = store.listar_omitidos_recurrentes()
+    meses_rec = sorted(
+        {
+            str(g.get("fecha") or "")[:7]
+            for g in todos
+            if g.get("esRecurrente")
+            and RE_MES.fullmatch(str(g.get("fecha") or "")[:7])
+            and str(g.get("fecha") or "")[:7] < mes_limite
+        }
+    )
+    if not meses_rec:
+        return 0
+
+    mes_inicio = max(meses_rec[0], desplazar_mes(mes_limite, -12))
+    creados_objetivo = 0
+    cur_mes = mes_inicio
+    while cur_mes < mes_limite:
+        sig_mes = desplazar_mes(cur_mes, 1)
+        origenes = [
+            g for g in todos
+            if g.get("esRecurrente") and str(g.get("fecha") or "").startswith(f"{cur_mes}-")
+        ]
+        if origenes:
+            ya_clonados = {
+                int(g["origenRecurrenteId"])
+                for g in todos
+                if g.get("origenRecurrenteId") is not None
+                and str(g.get("fecha") or "").startswith(f"{sig_mes}-")
+            }
+            omitidos_mes = {oid for m, oid in omitidos if m == sig_mes}
+            bloqueados = ya_clonados | omitidos_mes
+
+            manuales_dest = {}
+            for g in todos:
+                if (
+                    g.get("esRecurrente")
+                    and g.get("origenRecurrenteId") is None
+                    and str(g.get("fecha") or "").startswith(f"{sig_mes}-")
+                ):
+                    firma = _firma_recurrente(g)
+                    manuales_dest[firma] = manuales_dest.get(firma, 0) + 1
+
+            falta_alguno = False
+            for orig in origenes:
+                orig_id = int(orig["id"])
+                if orig_id in bloqueados:
+                    continue
+                firma = _firma_recurrente(orig)
+                if manuales_dest.get(firma, 0) > 0:
+                    manuales_dest[firma] -= 1
+                    continue
+                falta_alguno = True
+                break
+
+            if falta_alguno:
+                creados, _ = store.copiar_recurrentes(cur_mes, sig_mes)
+                if creados > 0:
+                    todos = store.listar_gastos()
+                    if sig_mes == mes_objetivo:
+                        creados_objetivo += creados
+        cur_mes = sig_mes
+
+    return creados_objetivo
+
+
 def _csv_celda_segura(valor):
     """Neutraliza inyección de fórmulas en Excel/Calc."""
     s = "" if valor is None else str(valor)
@@ -651,12 +732,30 @@ class StoreGastosLocal:
 
     def eliminar_gasto(self, gasto_id):
         est = _cargar_local(self.datos_base)
-        antes = len(est["gastos"])
-        est["gastos"] = [g for g in est["gastos"] if int(g["id"]) != int(gasto_id)]
-        if len(est["gastos"]) == antes:
+        obj = next((g for g in est["gastos"] if int(g["id"]) == int(gasto_id)), None)
+        if not obj:
             return False
+        est["gastos"] = [g for g in est["gastos"] if int(g["id"]) != int(gasto_id)]
+        if obj.get("origenRecurrenteId") is not None:
+            mes_obj = str(obj.get("fecha") or "")[:7]
+            if RE_MES.fullmatch(mes_obj):
+                lista_om = est.setdefault("recurrentesOmitidos", [])
+                clave = {"mes": mes_obj, "origenId": int(obj["origenRecurrenteId"])}
+                if not any(
+                    x.get("mes") == clave["mes"] and int(x.get("origenId", 0)) == clave["origenId"]
+                    for x in lista_om
+                ):
+                    lista_om.append(clave)
         _guardar_local(self.datos_base, est)
         return True
+
+    def listar_omitidos_recurrentes(self):
+        est = _cargar_local(self.datos_base)
+        return {
+            (str(x["mes"]), int(x["origenId"]))
+            for x in est.get("recurrentesOmitidos", [])
+            if isinstance(x, dict) and x.get("mes") and x.get("origenId") is not None
+        }
 
     def copiar_recurrentes(self, mes_origen, mes_destino):
         est = _cargar_local(self.datos_base)
@@ -670,11 +769,33 @@ class StoreGastosLocal:
             if g.get("origenRecurrenteId") is not None
             and str(g.get("fecha") or "").startswith(f"{mes_destino}-")
         }
+        omitidos_mes = {
+            int(x["origenId"])
+            for x in est.get("recurrentesOmitidos", [])
+            if isinstance(x, dict) and x.get("mes") == mes_destino and x.get("origenId") is not None
+        }
+        ya_clonados |= omitidos_mes
+
+        manuales_dest = {}
+        for g in est["gastos"]:
+            if (
+                g.get("esRecurrente")
+                and g.get("origenRecurrenteId") is None
+                and str(g.get("fecha") or "").startswith(f"{mes_destino}-")
+            ):
+                firma = _firma_recurrente(g)
+                manuales_dest[firma] = manuales_dest.get(firma, 0) + 1
+
         creados = 0
         omitidos = 0
         for orig in origenes:
             orig_id = int(orig["id"])
             if orig_id in ya_clonados:
+                omitidos += 1
+                continue
+            firma = _firma_recurrente(orig)
+            if manuales_dest.get(firma, 0) > 0:
+                manuales_dest[firma] -= 1
                 omitidos += 1
                 continue
             gid = int(est.get("nextGastoId", 1))
@@ -735,6 +856,9 @@ class StoreGastosPostgres:
 
     def eliminar_gasto(self, gasto_id):
         return db.eliminar_gasto(self.uid, gasto_id)
+
+    def listar_omitidos_recurrentes(self):
+        return db.listar_omitidos_recurrentes(self.uid)
 
     def copiar_recurrentes(self, mes_origen, mes_destino):
         return db.copiar_gastos_recurrentes(self.uid, mes_origen, mes_destino, clonar_fecha_mes)

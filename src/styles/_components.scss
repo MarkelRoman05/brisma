@@ -475,6 +475,11 @@ html[data-theme='claro'] .btn-peligro {
   white-space: nowrap;
 }
 
+.tabla-datos th.num,
+.tabla-compacta th.num {
+  text-align: right;
+}
+
 .tabla-datos th {
   background: var(--surface-2);
   position: sticky;

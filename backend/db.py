@@ -361,6 +361,14 @@ def _crea_tablas():
 
             CREATE INDEX IF NOT EXISTS idx_gastos_usuario_fecha
                 ON gastos (usuario_id, fecha DESC);
+
+            CREATE TABLE IF NOT EXISTS gastos_recurrentes_omitidos (
+                usuario_id            INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+                mes                   TEXT NOT NULL,
+                origen_recurrente_id  INTEGER NOT NULL,
+                creado                TIMESTAMPTZ NOT NULL DEFAULT now(),
+                PRIMARY KEY (usuario_id, mes, origen_recurrente_id)
+            );
         """)
         _seed_entidades(cur)
         con.commit()
@@ -1891,12 +1899,33 @@ def actualizar_gasto(uid, gasto_id, categoria_id, fecha, importe, nota, es_recur
 def eliminar_gasto(uid, gasto_id):
     with _conectar() as con, con.cursor() as cur:
         cur.execute(
-            "DELETE FROM gastos WHERE usuario_id = %s AND id = %s RETURNING id",
+            "DELETE FROM gastos WHERE usuario_id = %s AND id = %s RETURNING id, fecha, origen_recurrente_id",
             (uid, int(gasto_id)),
         )
         fila = cur.fetchone()
+        if fila and fila.get("origen_recurrente_id") is not None:
+            mes_fila = str(fila.get("fecha") or "")[:7]
+            if len(mes_fila) == 7 and mes_fila[4] == "-" and mes_fila[:4].isdigit() and mes_fila[5:7].isdigit():
+                cur.execute(
+                    """
+                    INSERT INTO gastos_recurrentes_omitidos (usuario_id, mes, origen_recurrente_id)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT DO NOTHING
+                    """,
+                    (uid, mes_fila, int(fila["origen_recurrente_id"])),
+                )
         con.commit()
     return fila is not None
+
+
+def listar_omitidos_recurrentes(uid):
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            "SELECT mes, origen_recurrente_id FROM gastos_recurrentes_omitidos WHERE usuario_id = %s",
+            (uid,),
+        )
+        filas = cur.fetchall()
+    return {(str(r["mes"]), int(r["origen_recurrente_id"])) for r in filas}
 
 
 def copiar_gastos_recurrentes(uid, mes_origen, mes_destino, resolver_fecha_fn):
@@ -1922,11 +1951,40 @@ def copiar_gastos_recurrentes(uid, mes_origen, mes_destino, resolver_fecha_fn):
         )
         ya_clonados = {int(r["origen_recurrente_id"]) for r in cur.fetchall()}
 
+        cur.execute(
+            """
+            SELECT origen_recurrente_id
+            FROM gastos_recurrentes_omitidos
+            WHERE usuario_id = %s AND mes = %s
+            """,
+            (uid, mes_destino),
+        )
+        ya_clonados |= {int(r["origen_recurrente_id"]) for r in cur.fetchall()}
+
+        cur.execute(
+            """
+            SELECT categoria_id, importe, nota
+            FROM gastos
+            WHERE usuario_id = %s AND es_recurrente = TRUE
+              AND origen_recurrente_id IS NULL AND fecha LIKE %s
+            """,
+            (uid, f"{mes_destino}-%"),
+        )
+        manuales_dest = {}
+        for r in cur.fetchall():
+            firma = (int(r["categoria_id"]), round(float(r["importe"]), 2), (r["nota"] or "").strip().lower())
+            manuales_dest[firma] = manuales_dest.get(firma, 0) + 1
+
         creados = 0
         omitidos = 0
         for orig in origenes:
             orig_id = int(orig["id"])
             if orig_id in ya_clonados:
+                omitidos += 1
+                continue
+            firma = (int(orig["categoria_id"]), round(float(orig["importe"]), 2), (orig["nota"] or "").strip().lower())
+            if manuales_dest.get(firma, 0) > 0:
+                manuales_dest[firma] -= 1
                 omitidos += 1
                 continue
             nueva_fecha = resolver_fecha_fn(orig["fecha"], mes_destino)

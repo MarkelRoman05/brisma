@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { RespuestaGastosMes } from '../models/gastos.model';
 import { AuthService } from './auth.service';
 import { GastosStoreService } from './gastos-store.service';
+import { PortfolioStoreService } from './portfolio-store.service';
 
 function respuestaMesDemo(overrides: Partial<RespuestaGastosMes> = {}): RespuestaGastosMes {
   return {
@@ -175,5 +176,24 @@ describe('GastosStoreService', () => {
     expect(store.gastos().length).toBe(0);
     expect(store.categorias().length).toBe(0);
     expect(store.mediaReal3m()).toBeNull();
+  });
+
+  it('notifica cuando el backend añade gastos fijos automáticamente al cargar un mes', async () => {
+    const portfolioStore = TestBed.inject(PortfolioStoreService);
+    const spy = vi.spyOn(portfolioStore, 'notificarExito');
+
+    const p = store.cargarMes('2026-12');
+    httpMock
+      .expectOne('/api/gastos?mes=2026-12')
+      .flush(respuestaMesDemo({ recurrentesAutoCreados: 1 }));
+    expect(await p).toBe(true);
+    expect(spy).toHaveBeenCalledWith('Se ha añadido automáticamente 1 gasto fijo del mes anterior.');
+
+    const p2 = store.cargarMes('2026-12');
+    httpMock
+      .expectOne('/api/gastos?mes=2026-12')
+      .flush(respuestaMesDemo({ recurrentesAutoCreados: 3 }));
+    expect(await p2).toBe(true);
+    expect(spy).toHaveBeenCalledWith('Se han añadido automáticamente 3 gastos fijos del mes anterior.');
   });
 });

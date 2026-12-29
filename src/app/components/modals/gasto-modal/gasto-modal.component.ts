@@ -1,81 +1,63 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CategoriaGasto } from '../../../models/gastos.model';
 import { GastosStoreService } from '../../../services/gastos-store.service';
 import { PortfolioStoreService } from '../../../services/portfolio-store.service';
+import { ProductThemeService } from '../../../services/product-theme.service';
 import { IconComponent } from '../../icon/icon.component';
 
 @Component({
   selector: 'cap-gasto-modal',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, IconComponent],
-  host: {
-    '(document:keydown.escape)': 'cerrarSiAbierto()',
-  },
   template: `
-    @if (gastosStore.modalGastoEditar(); as g) {
-      <div class="modal-backdrop" (click)="cerrar()">
-        <div
-          class="modal-card modal-sm"
-          (click)="$event.stopPropagation()"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-gasto-titulo"
-        >
-          <div class="modal-header">
+    <dialog
+      #dialogEdit
+      class="gastos-add-dialog"
+      [attr.closedby]="'any'"
+      aria-labelledby="modal-gasto-titulo"
+      (close)="onDialogClose()"
+      (pointerdown)="onDialogPointerDown($event)"
+      (pointerup)="onDialogPointerUp($event)"
+    >
+      @if (gastosStore.modalGastoEditar(); as g) {
+        <form (ngSubmit)="guardar(g.id)" class="gastos-add-form">
+          <div class="gastos-add-header">
             <div>
               <span class="modal-kicker">Mis gastos</span>
-              <h3 id="modal-gasto-titulo">Editar gasto</h3>
+              <h3 id="modal-gasto-titulo" class="card-title">Editar gasto</h3>
             </div>
             <button type="button" class="btn-cerrar" (click)="cerrar()" aria-label="Cerrar">
               <cap-icon name="close" [size]="16" />
             </button>
           </div>
 
-          <form (ngSubmit)="guardar(g.id)" class="modal-body">
-            <div class="campo">
-              <label for="ed-gasto-cat">Categoría</label>
-              <select
-                id="ed-gasto-cat"
-                [(ngModel)]="categoriaId"
-                name="categoriaId"
+          <div class="gastos-add-fields">
+            <div class="campo gastos-field--imp">
+              <label for="ed-gasto-imp">Importe (€)</label>
+              <input
+                id="ed-gasto-imp"
+                type="text"
+                inputmode="decimal"
+                [(ngModel)]="importeTxt"
+                name="importe"
+                placeholder="0,00"
+                autocomplete="off"
+                autofocus
                 required
-              >
-                @for (cat of categoriasDisponibles(); track cat.id) {
-                  <option [ngValue]="cat.id">
-                    {{ cat.nombre }}{{ cat.archivada ? ' (archivada)' : '' }}
-                  </option>
-                }
-              </select>
+              />
             </div>
 
-            <div class="gastos-modal-row">
-              <div class="campo">
-                <label for="ed-gasto-imp">Importe (€)</label>
-                <input
-                  id="ed-gasto-imp"
-                  type="text"
-                  inputmode="decimal"
-                  [(ngModel)]="importeTxt"
-                  name="importe"
-                  placeholder="0,00"
-                  required
-                />
-              </div>
-
-              <div class="campo">
-                <label for="ed-gasto-fecha">Fecha</label>
-                <input
-                  id="ed-gasto-fecha"
-                  type="date"
-                  [(ngModel)]="fecha"
-                  name="fecha"
-                  required
-                />
-              </div>
-            </div>
-
-            <div class="campo">
+            <div class="campo gastos-field--nota">
               <label for="ed-gasto-nota">Nota (opcional)</label>
               <input
                 id="ed-gasto-nota"
@@ -83,20 +65,76 @@ import { IconComponent } from '../../icon/icon.component';
                 maxlength="160"
                 [(ngModel)]="nota"
                 name="nota"
-                placeholder="Ej. Compra semanal, factura luz…"
+                placeholder="Ej.: Compra semanal, factura luz…"
               />
             </div>
 
-            <label class="check-row" style="margin-bottom: 0.75rem">
-              <input type="checkbox" [(ngModel)]="esRecurrente" name="esRecurrente" />
-              <span>Gasto fijo / recurrente (se puede traer al siguiente mes)</span>
+            <div class="campo gastos-field--fecha">
+              <label for="ed-gasto-fecha">Fecha</label>
+              <input
+                id="ed-gasto-fecha"
+                type="date"
+                [(ngModel)]="fecha"
+                name="fecha"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="gastos-cat-section">
+            <div class="gastos-cat-header">
+              <span id="ed-gasto-cat-label" class="gastos-field-label">Categoría</span>
+              <button
+                type="button"
+                class="gastos-edit-cats-btn"
+                (click)="abrirEditarCategorias()"
+              >
+                <cap-icon name="edit" [size]="12" />
+                <span>Editar categorías</span>
+              </button>
+            </div>
+
+            <div class="gastos-cat-pills" role="radiogroup" aria-labelledby="ed-gasto-cat-label">
+              @for (cat of categoriasDisponibles(); track cat.id) {
+                <button
+                  type="button"
+                  class="gastos-cat-pill themed-product"
+                  [style.--p-accent]="colorSlot(cat.slot)"
+                  [class.on]="categoriaId === cat.id"
+                  [class.gastos-cat-pill--arch]="cat.archivada"
+                  role="radio"
+                  [attr.aria-checked]="categoriaId === cat.id"
+                  (click)="categoriaId = cat.id"
+                >
+                  <cap-icon [name]="cat.icono" [size]="14" />
+                  <span class="gastos-cat-pill-txt">
+                    {{ cat.nombre }}{{ cat.archivada ? ' (archivada)' : '' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (errorLocal()) {
+            <p class="gastos-error-inline" role="alert">{{ errorLocal() }}</p>
+          }
+
+          <div class="gastos-add-footer">
+            <label class="gastos-fijo-check" for="ed-gasto-fijo">
+              <input
+                id="ed-gasto-fijo"
+                type="checkbox"
+                class="gastos-checkbox"
+                [(ngModel)]="esRecurrente"
+                name="esRecurrente"
+              />
+              <span class="gastos-fijo-check-text">
+                <span class="gastos-fijo-check-title">Gasto fijo mensual</span>
+                <span class="gastos-fijo-check-sub">Se añadirá automáticamente cada mes</span>
+              </span>
             </label>
 
-            @if (errorLocal()) {
-              <p class="gastos-error-inline" role="alert">{{ errorLocal() }}</p>
-            }
-
-            <div class="modal-footer">
+            <div class="gastos-edit-actions">
               <button type="button" class="btn-fantasma" (click)="cerrar()">Cancelar</button>
               <button type="submit" class="btn-primario" [disabled]="guardando()">
                 @if (guardando()) {
@@ -107,15 +145,19 @@ import { IconComponent } from '../../icon/icon.component';
                 }
               </button>
             </div>
-          </form>
-        </div>
-      </div>
-    }
+          </div>
+        </form>
+      }
+    </dialog>
   `,
 })
 export class GastoModalComponent {
   readonly gastosStore = inject(GastosStoreService);
   private readonly portfolioStore = inject(PortfolioStoreService);
+  private readonly prodTheme = inject(ProductThemeService);
+
+  private readonly dialogEdit = viewChild<ElementRef<HTMLDialogElement>>('dialogEdit');
+  private dialogPressedOutside = false;
 
   readonly guardando = signal(false);
   readonly errorLocal = signal<string | null>(null);
@@ -129,12 +171,22 @@ export class GastoModalComponent {
   readonly categoriasDisponibles = computed<CategoriaGasto[]>(() => {
     const g = this.gastosStore.modalGastoEditar();
     const activas = this.gastosStore.categoriasActivas();
-    if (!g) return activas;
+    const normales: CategoriaGasto[] = [];
+    const otros: CategoriaGasto[] = [];
+    for (const c of activas) {
+      if (c.nombre.trim().toLowerCase() === 'otros') {
+        otros.push(c);
+      } else {
+        normales.push(c);
+      }
+    }
+    const ordenadas = [...normales, ...otros];
+    if (!g) return ordenadas;
     const orig = this.gastosStore.mapaCategorias().get(g.categoriaId);
     if (orig && orig.archivada) {
-      return [...activas, orig];
+      return [...ordenadas, orig];
     }
-    return activas;
+    return ordenadas;
   });
 
   constructor() {
@@ -150,16 +202,80 @@ export class GastoModalComponent {
         this.esRecurrente = Boolean(g.esRecurrente);
       }
     });
+
+    effect(() => {
+      const dlg = this.dialogEdit()?.nativeElement;
+      if (!dlg) return;
+      const quiereAbierto =
+        Boolean(this.gastosStore.modalGastoEditar()) && !this.gastosStore.modalCategoriasAbierto();
+      if (quiereAbierto && !dlg.open) {
+        this.mostrarDialogoNativo(dlg);
+      } else if (!quiereAbierto && dlg.open) {
+        this.cerrarDialogoNativo(dlg);
+      }
+    });
   }
 
-  cerrarSiAbierto(): void {
-    if (this.gastosStore.modalGastoEditar()) {
-      this.cerrar();
+  colorSlot(slot: number): string {
+    return this.prodTheme.colorDeSlot(slot, this.portfolioStore.tema() === 'oscuro');
+  }
+
+  private mostrarDialogoNativo(dlg: HTMLDialogElement): void {
+    if (typeof dlg.showModal === 'function') {
+      dlg.showModal();
+    } else {
+      dlg.setAttribute('open', '');
     }
+  }
+
+  private cerrarDialogoNativo(dlg: HTMLDialogElement): void {
+    if (typeof dlg.close === 'function') {
+      dlg.close();
+    } else {
+      dlg.removeAttribute('open');
+    }
+  }
+
+  abrirEditarCategorias(): void {
+    this.gastosStore.modalCategoriasAbierto.set(true);
   }
 
   cerrar(): void {
     this.gastosStore.modalGastoEditar.set(null);
+    const dlg = this.dialogEdit()?.nativeElement;
+    if (dlg?.open) {
+      this.cerrarDialogoNativo(dlg);
+    }
+  }
+
+  onDialogClose(): void {
+    const dlg = this.dialogEdit()?.nativeElement;
+    if (dlg) {
+      dlg.returnValue = '';
+    }
+    if (!this.gastosStore.modalCategoriasAbierto()) {
+      this.gastosStore.modalGastoEditar.set(null);
+    }
+  }
+
+  private estaFueraDelDialogo(ev: PointerEvent, dlg: HTMLDialogElement): boolean {
+    const r = dlg.getBoundingClientRect();
+    return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+  }
+
+  onDialogPointerDown(ev: PointerEvent): void {
+    if ('closedBy' in HTMLDialogElement.prototype) return;
+    const dlg = this.dialogEdit()?.nativeElement;
+    this.dialogPressedOutside = dlg ? this.estaFueraDelDialogo(ev, dlg) : false;
+  }
+
+  onDialogPointerUp(ev: PointerEvent): void {
+    if ('closedBy' in HTMLDialogElement.prototype) return;
+    const dlg = this.dialogEdit()?.nativeElement;
+    if (this.dialogPressedOutside && dlg && this.estaFueraDelDialogo(ev, dlg)) {
+      this.cerrar();
+    }
+    this.dialogPressedOutside = false;
   }
 
   async guardar(id: number): Promise<void> {

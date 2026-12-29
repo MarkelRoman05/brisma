@@ -1,11 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   inject,
   model,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -38,17 +40,35 @@ interface ItemProductoSueltoDatos {
 
 type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
 
+type MenuCardObjetivo =
+  | { tipo: 'producto'; clave: string; producto: ProductoCfg }
+  | { tipo: 'grupo'; clave: string; grupo: GrupoProductosDatos };
+
+interface MenuCardActivo {
+  objetivo: MenuCardObjetivo;
+  top: number;
+  bottom: number;
+  right: number;
+  arriba: boolean;
+}
+
 @Component({
   selector: 'cap-productos-subtab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgTemplateOutlet, FormsModule, RouterLink, IconComponent, CapTooltipDirective],
+  host: {
+    '(document:click)': 'cerrarMenuCard()',
+    '(document:keydown.escape)': 'cerrarMenuCardConFoco()',
+    '(window:scroll)': 'cerrarMenuCard()',
+    '(window:resize)': 'cerrarMenuCard()',
+  },
   template: `
     @if (store.cartera(); as c) {
-      <section class="panel-card bloque-seccion">
+      <section class="panel-card bloque-seccion datos-productos-card">
         <div class="card-header">
           <div>
             <h2 class="card-title">Productos, cuentas, inmuebles y deudas</h2>
-            <p class="card-sub">
+            <p class="card-sub datos-card-sub">
               Configura cada activo de tu patrimonio. Los fondos, ETFs, acciones y cripto actualizan
               su cotización automáticamente.
             </p>
@@ -59,26 +79,9 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
                 {{ c.productos.length }} / 8 productos
               </span>
             }
-            @if (c.productos.length > 1) {
-              <button type="button" class="btn-fantasma btn-sm" (click)="store.repartirColores()">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 3v9l6.5 4.5" />
-                </svg>
-                <span>Repartir colores</span>
-              </button>
-            }
             <button
               type="button"
-              class="btn-primario"
+              class="btn-primario datos-add-prod-inline"
               (click)="onIntentarAnadirProducto(c.productos.length)"
             >
               <svg
@@ -139,6 +142,15 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
           </div>
 
           <div class="datos-toolbar">
+            <button
+              type="button"
+              class="btn-primario datos-add-prod-mobile"
+              (click)="onIntentarAnadirProducto(c.productos.length)"
+            >
+              <cap-icon name="plus" [size]="16" />
+              <span>Añadir producto</span>
+            </button>
+
             <div class="datos-search-wrap">
               <svg
                 viewBox="0 0 24 24"
@@ -293,74 +305,55 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
                   @if (esProductoCotizado(p)) {
                     <button
                       type="button"
-                      class="btn-tabla btn-tabla-primario"
+                      class="datos-act-btn datos-act-primary"
                       (click)="abrirMovimientoParaProducto.emit(p.id)"
                       capTooltip="Anotar compra, venta o dividendo"
                     >
-                      <cap-icon name="plus" [size]="13" />
-                      <span>Compra</span>
+                      <cap-icon name="plus" [size]="14" />
+                      <span class="datos-act-label">Compra</span>
                     </button>
                     <button
                       type="button"
-                      class="btn-tabla"
+                      class="datos-act-btn datos-act-secondary"
                       (click)="verMovimientos.emit(p.id)"
                       capTooltip="Ver operaciones de este producto"
                     >
-                      Movs ({{ numMovimientos(p.id) }})
+                      <cap-icon name="list" [size]="14" />
+                      <span class="datos-act-label">Movimientos</span>
+                      <span class="datos-act-count mono">{{ numMovimientos(p.id) }}</span>
                     </button>
                   } @else {
                     <button
                       type="button"
-                      class="btn-tabla btn-tabla-primario"
+                      class="datos-act-btn datos-act-primary"
                       (click)="abrirValoracionParaProducto.emit(p.id)"
                       capTooltip="Anotar saldo o valoración"
                     >
-                      <cap-icon name="plus" [size]="13" />
-                      <span>Saldo</span>
+                      <cap-icon name="plus" [size]="14" />
+                      <span class="datos-act-label">Saldo</span>
                     </button>
                     <button
                       type="button"
-                      class="btn-tabla"
+                      class="datos-act-btn datos-act-secondary"
                       (click)="verSaldos.emit(p.id)"
                       capTooltip="Ver saldos de este producto"
                     >
-                      Saldos ({{ numValoraciones(p.id) }})
+                      <cap-icon name="list" [size]="14" />
+                      <span class="datos-act-label">Saldos</span>
+                      <span class="datos-act-count mono">{{ numValoraciones(p.id) }}</span>
                     </button>
                   }
                   <button
                     type="button"
-                    class="btn-tabla"
-                    (click)="abrirProducto.emit(p)"
-                    capTooltip="Editar configuración del producto"
+                    class="datos-act-menu-btn"
+                    aria-haspopup="menu"
+                    [attr.aria-expanded]="esMenuCardAbierto('prod:' + p.id)"
+                    [attr.aria-label]="'Más acciones para ' + p.nombre"
+                    capTooltip="Editar o eliminar"
+                    (click)="alternarMenuProducto($event, p)"
+                    (keydown.arrowdown)="abrirMenuProductoDesdeTeclado($event, p)"
                   >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      aria-hidden="true"
-                    >
-                      <path d="M12 20h9" />
-                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                    </svg>
-                    <span>Editar</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-tabla btn-tabla-peligro"
-                    (click)="confirmarBorrarProducto(p)"
-                    capTooltip="Eliminar producto"
-                    aria-label="Eliminar producto"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      aria-hidden="true"
-                    >
-                      <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
-                    </svg>
+                    <cap-icon name="more-vertical" [size]="16" />
                   </button>
                 </div>
               </div>
@@ -440,39 +433,35 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
                     <div class="datos-prod-actions">
                       <button
                         type="button"
-                        class="btn-tabla btn-tabla-primario"
+                        class="datos-act-btn datos-act-primary"
                         (click)="
                           abrirPosicionesGrupo.emit({ id: el.grupoId, nombre: el.grupoNombre })
                         "
                         capTooltip="Indicar exactamente cuánto tienes en cada producto"
                       >
-                        <cap-icon name="plus" [size]="13" />
-                        <span>Poner importes</span>
+                        <cap-icon name="plus" [size]="14" />
+                        <span class="datos-act-label">Importes</span>
                       </button>
                       <button
                         type="button"
-                        class="btn-tabla"
+                        class="datos-act-btn datos-act-secondary"
                         (click)="irAImportarGrupo.emit(el)"
                         capTooltip="Importar extractos CSV/Excel de MyInvestor"
                       >
-                        <span>Importar MyInvestor</span>
+                        <cap-icon name="upload" [size]="14" />
+                        <span class="datos-act-label">Importar</span>
                       </button>
                       <button
                         type="button"
-                        class="btn-tabla btn-tabla-peligro"
-                        (click)="confirmarBorrarGrupo(el)"
-                        capTooltip="Eliminar cartera completa"
-                        aria-label="Eliminar cartera completa"
+                        class="datos-act-menu-btn"
+                        aria-haspopup="menu"
+                        [attr.aria-expanded]="esMenuCardAbierto('grp:' + el.grupoId)"
+                        [attr.aria-label]="'Más acciones para ' + el.grupoNombre"
+                        capTooltip="Más acciones"
+                        (click)="alternarMenuGrupo($event, el)"
+                        (keydown.arrowdown)="abrirMenuGrupoDesdeTeclado($event, el)"
                       >
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2"
-                          aria-hidden="true"
-                        >
-                          <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
-                        </svg>
+                        <cap-icon name="more-vertical" [size]="16" />
                       </button>
                     </div>
                   </div>
@@ -528,6 +517,66 @@ type ElementoListaDatos = GrupoProductosDatos | ItemProductoSueltoDatos;
           }
         </div>
       </section>
+
+      @if (menuCardActivo(); as menu) {
+        <div
+          #panelMenuCard
+          class="datos-card-menu-panel"
+          role="menu"
+          [attr.aria-label]="
+            menu.objetivo.tipo === 'producto'
+              ? 'Acciones de ' + menu.objetivo.producto.nombre
+              : 'Acciones de ' + menu.objetivo.grupo.grupoNombre
+          "
+          [style.top.px]="menu.arriba ? null : menu.top"
+          [style.bottom.px]="menu.arriba ? menu.bottom : null"
+          [style.right.px]="menu.right"
+          (click)="$event.stopPropagation()"
+          (keydown)="onMenuCardKeydown($event)"
+        >
+          @if (menu.objetivo.tipo === 'producto') {
+            <button
+              type="button"
+              class="datos-card-menu-item"
+              role="menuitem"
+              (click)="editarDesdeMenuCard(menu.objetivo.producto)"
+            >
+              <cap-icon name="edit" [size]="15" />
+              <span>Editar producto</span>
+            </button>
+            <hr class="datos-card-menu-sep" aria-hidden="true" />
+            <button
+              type="button"
+              class="datos-card-menu-item datos-card-menu-item--danger"
+              role="menuitem"
+              (click)="borrarProductoDesdeMenuCard(menu.objetivo.producto)"
+            >
+              <cap-icon name="trash" [size]="15" />
+              <span>Eliminar producto</span>
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="datos-card-menu-item datos-card-menu-item--danger"
+              role="menuitem"
+              (click)="borrarGrupoDesdeMenuCard(menu.objetivo.grupo)"
+            >
+              <cap-icon name="trash" [size]="15" />
+              <span>Eliminar cartera</span>
+            </button>
+          }
+        </div>
+      }
+
+      <button
+        type="button"
+        class="datos-fab"
+        aria-label="Añadir producto"
+        (click)="onIntentarAnadirProducto(c.productos.length)"
+      >
+        <cap-icon name="plus" [size]="20" />
+        <span class="datos-fab-label">Añadir producto</span>
+      </button>
     }
   `,
 })
@@ -549,6 +598,9 @@ export class ProductosSubtabComponent {
   readonly filtroProdTexto = signal<string>('');
   readonly filtroProdModo = signal<'todos' | 'cotizado' | 'manual'>('todos');
   readonly logosFallidos = signal<Set<string>>(new Set());
+  readonly menuCardActivo = signal<MenuCardActivo | null>(null);
+  private ultimoBtnMenuCard: HTMLButtonElement | null = null;
+  private readonly panelMenuCard = viewChild<ElementRef<HTMLDivElement>>('panelMenuCard');
 
   private readonly mapaLogosBancos = computed<Map<string, string>>(() => {
     const m = new Map<string, string>();
@@ -742,6 +794,135 @@ export class ProductosSubtabComponent {
       return;
     }
     this.abrirProducto.emit(undefined);
+  }
+
+  esMenuCardAbierto(clave: string): boolean {
+    return this.menuCardActivo()?.objetivo.clave === clave;
+  }
+
+  alternarMenuProducto(ev: MouseEvent, producto: ProductoCfg): void {
+    this.abrirOAlternarMenu(
+      ev,
+      { tipo: 'producto', clave: `prod:${producto.id}`, producto },
+      ev.detail === 0,
+    );
+  }
+
+  abrirMenuProductoDesdeTeclado(ev: Event, producto: ProductoCfg): void {
+    ev.preventDefault();
+    const clave = `prod:${producto.id}`;
+    if (this.esMenuCardAbierto(clave)) {
+      this.enfocarItemMenuCard(0);
+      return;
+    }
+    this.abrirOAlternarMenu(ev, { tipo: 'producto', clave, producto }, true);
+  }
+
+  alternarMenuGrupo(ev: MouseEvent, grupo: GrupoProductosDatos): void {
+    this.abrirOAlternarMenu(
+      ev,
+      { tipo: 'grupo', clave: `grp:${grupo.grupoId}`, grupo },
+      ev.detail === 0,
+    );
+  }
+
+  abrirMenuGrupoDesdeTeclado(ev: Event, grupo: GrupoProductosDatos): void {
+    ev.preventDefault();
+    const clave = `grp:${grupo.grupoId}`;
+    if (this.esMenuCardAbierto(clave)) {
+      this.enfocarItemMenuCard(0);
+      return;
+    }
+    this.abrirOAlternarMenu(ev, { tipo: 'grupo', clave, grupo }, true);
+  }
+
+  private abrirOAlternarMenu(
+    ev: Event,
+    objetivo: MenuCardObjetivo,
+    enfocarPrimero: boolean,
+  ): void {
+    ev.stopPropagation();
+    if (!enfocarPrimero && this.esMenuCardAbierto(objetivo.clave)) {
+      this.cerrarMenuCard();
+      return;
+    }
+    const btn = ev.currentTarget as HTMLButtonElement | null;
+    const rect = btn?.getBoundingClientRect();
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+    const margenInferior = vw <= 900 ? 76 : 12;
+    const menuAlturaAprox = objetivo.tipo === 'producto' ? 112 : 64;
+    const espacioAbajo = rect ? vh - margenInferior - rect.bottom : menuAlturaAprox;
+    const arriba = rect ? espacioAbajo < menuAlturaAprox && rect.top > menuAlturaAprox : false;
+    const top = rect ? Math.min(vh - menuAlturaAprox, rect.bottom + 6) : 0;
+    const bottom = rect ? Math.max(margenInferior, vh - rect.top + 6) : margenInferior;
+    const right = rect ? Math.max(12, vw - rect.right) : 12;
+    this.ultimoBtnMenuCard = btn;
+    this.menuCardActivo.set({ objetivo, top, bottom, right, arriba });
+    if (enfocarPrimero) {
+      queueMicrotask(() => this.enfocarItemMenuCard(0));
+    }
+  }
+
+  private enfocarItemMenuCard(indice: number): void {
+    const panel = this.panelMenuCard()?.nativeElement;
+    if (!panel) return;
+    const items = Array.from(panel.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'));
+    if (!items.length) return;
+    const target = items[((indice % items.length) + items.length) % items.length];
+    target.focus();
+  }
+
+  onMenuCardKeydown(ev: KeyboardEvent): void {
+    if (ev.key === 'Tab') {
+      this.cerrarMenuCard();
+      return;
+    }
+    const panel = this.panelMenuCard()?.nativeElement;
+    if (!panel) return;
+    const items = Array.from(panel.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'));
+    if (!items.length) return;
+    const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      this.enfocarItemMenuCard(idx + 1);
+    } else if (ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      this.enfocarItemMenuCard(idx < 0 ? items.length - 1 : idx - 1);
+    } else if (ev.key === 'Home') {
+      ev.preventDefault();
+      this.enfocarItemMenuCard(0);
+    } else if (ev.key === 'End') {
+      ev.preventDefault();
+      this.enfocarItemMenuCard(items.length - 1);
+    }
+  }
+
+  cerrarMenuCard(): void {
+    this.menuCardActivo.set(null);
+    this.ultimoBtnMenuCard = null;
+  }
+
+  cerrarMenuCardConFoco(): void {
+    if (!this.menuCardActivo()) return;
+    const btn = this.ultimoBtnMenuCard;
+    this.cerrarMenuCard();
+    btn?.focus();
+  }
+
+  editarDesdeMenuCard(p: ProductoCfg): void {
+    this.cerrarMenuCard();
+    this.abrirProducto.emit(p);
+  }
+
+  borrarProductoDesdeMenuCard(p: ProductoCfg): void {
+    this.cerrarMenuCard();
+    this.confirmarBorrarProducto(p);
+  }
+
+  borrarGrupoDesdeMenuCard(grp: GrupoProductosDatos): void {
+    this.cerrarMenuCard();
+    this.confirmarBorrarGrupo(grp);
   }
 
   confirmarBorrarProducto(p: ProductoCfg): void {

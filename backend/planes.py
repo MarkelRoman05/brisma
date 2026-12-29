@@ -46,7 +46,7 @@ CATALOGO_PLANES = [
         "prestaciones": [
             "Hasta 8 productos activos",
             "Cierre mensual y Mis gastos de los últimos 3 meses",
-            "Hasta 20 categorías personalizadas de gasto y clonado de fijos",
+            "Hasta 20 categorías personalizadas de gasto y gastos fijos automáticos",
             "Rentabilidad año a año (TWR)",
             "Régimen fiscal detectado y vista previa de oportunidades",
             "Importación por plantilla Excel / CSV y prompt IA manual",

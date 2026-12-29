@@ -3,8 +3,9 @@ import {
   SectionSkeletonComponent,
   TabSkeletonComponent,
 } from '../skeleton/skeleton.component';
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
+import { IconComponent } from '../icon/icon.component';
 import { ProductoModalComponent } from '../modals/producto-modal/producto-modal.component';
 import { MovimientoModalComponent } from '../modals/movimiento-modal/movimiento-modal.component';
 import { ValoracionModalComponent } from '../modals/valoracion-modal/valoracion-modal.component';
@@ -24,6 +25,7 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
     TabSkeletonComponent,
     SectionSkeletonComponent,
     LoadErrorCardComponent,
+    IconComponent,
     ProductoModalComponent,
     MovimientoModalComponent,
     ValoracionModalComponent,
@@ -35,6 +37,10 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
     ImportarSubtabComponent,
     CopiasSubtabComponent,
   ],
+  host: {
+    '(document:click)': 'cerrarMenuMovil()',
+    '(document:keydown.escape)': 'cerrarMenuMovilConFoco()',
+  },
   template: `
     @if (!store.cartera()) {
       @if (store.errorCargaInicial(); as err) {
@@ -194,6 +200,34 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
             <span>Vaciar cartera</span>
           </button>
         </div>
+
+        <div class="datos-mobile-menu" (click)="$event.stopPropagation()">
+          <button
+            #btnMenuMovil
+            type="button"
+            class="btn-icono datos-mobile-menu-btn"
+            aria-label="Más opciones"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="menuMovilAbierto()"
+            (click)="alternarMenuMovil()"
+          >
+            <cap-icon name="more-vertical" [size]="18" />
+          </button>
+
+          @if (menuMovilAbierto()) {
+            <div class="datos-mobile-menu-panel" role="menu" aria-label="Opciones de Mis datos">
+              <button
+                type="button"
+                class="datos-mobile-menu-item datos-mobile-menu-item--danger"
+                role="menuitem"
+                (click)="vaciarCarteraDesdeMenuMovil()"
+              >
+                <cap-icon name="trash" [size]="15" />
+                <span>Vaciar cartera</span>
+              </button>
+            </div>
+          }
+        </div>
       </div>
 
       @if (store.subTabDatos() === 'productos') {
@@ -345,6 +379,10 @@ export class DatosTabComponent {
   // Batch Balances modal state
   readonly modalLoteSaldosAbierto = signal<boolean>(false);
 
+  // Mobile overflow menu state
+  private readonly btnMenuMovil = viewChild<ElementRef<HTMLButtonElement>>('btnMenuMovil');
+  readonly menuMovilAbierto = signal<boolean>(false);
+
   constructor() {
     void this.store.cargarBancosIniciales();
     effect(() => {
@@ -440,6 +478,25 @@ export class DatosTabComponent {
 
   abrirModalLoteSaldos(): void {
     this.modalLoteSaldosAbierto.set(true);
+  }
+
+  alternarMenuMovil(): void {
+    this.menuMovilAbierto.update((v) => !v);
+  }
+
+  cerrarMenuMovil(): void {
+    this.menuMovilAbierto.set(false);
+  }
+
+  cerrarMenuMovilConFoco(): void {
+    if (!this.menuMovilAbierto()) return;
+    this.menuMovilAbierto.set(false);
+    this.btnMenuMovil()?.nativeElement.focus();
+  }
+
+  vaciarCarteraDesdeMenuMovil(): void {
+    this.cerrarMenuMovil();
+    this.confirmarVaciarCartera();
   }
 
   confirmarVaciarCartera(): void {

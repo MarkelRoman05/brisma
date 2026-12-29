@@ -3,15 +3,15 @@ import {
   Component,
   ElementRef,
   OnInit,
-  ViewChild,
   computed,
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { DesgloseCategoriaGasto, GastoItem } from '../../models/gastos.model';
+import { DesgloseCategoriaGasto, GastoItem, CategoriaGasto } from '../../models/gastos.model';
 import { AuthService } from '../../services/auth.service';
 import { ChartRenderFn, ChartService } from '../../services/chart.service';
 import { FormatService } from '../../services/format.service';
@@ -52,6 +52,12 @@ function fechaDefectoParaMes(mes: string): string {
     GastoModalComponent,
     CategoriasGastoModalComponent,
   ],
+  host: {
+    '(document:click)': 'cerrarMenus()',
+    '(document:keydown.escape)': 'cerrarMenusConFoco()',
+    '(window:scroll)': 'cerrarMenuFila()',
+    '(window:resize)': 'cerrarMenuFila()',
+  },
   template: `
     @if (!gastosStore.cargado()) {
       @if (gastosStore.errorCarga(); as err) {
@@ -84,12 +90,57 @@ function fechaDefectoParaMes(mes: string): string {
         </div>
       }
 
-      <!-- CABECERA DEL MES -->
+      <!-- CABECERA DEL MES Y LISTADO SUPERIOR -->
       <section class="panel-card bloque-seccion">
         <div class="gastos-header">
-          <div>
-            <span class="hero-kicker">Control de gastos</span>
-            <h2 class="mes-titulo">{{ fmt.mesLargo(gastosStore.mesActivo()) }}</h2>
+          <div class="gastos-header-top">
+            <div class="gastos-header-title">
+              <span class="hero-kicker">Control de gastos</span>
+              <h2 class="mes-titulo">{{ fmt.mesLargo(gastosStore.mesActivo()) }}</h2>
+            </div>
+
+            <div class="gastos-mobile-menu" (click)="$event.stopPropagation()">
+              <button
+                #btnMenuMovil
+                type="button"
+                class="btn-icono gastos-mobile-menu-btn"
+                aria-label="Más opciones"
+                aria-haspopup="menu"
+                [attr.aria-expanded]="menuMovilAbierto()"
+                (click)="alternarMenuMovil()"
+              >
+                <cap-icon name="more-vertical" [size]="18" />
+              </button>
+
+              @if (menuMovilAbierto()) {
+                <div class="gastos-mobile-menu-panel" role="menu" aria-label="Opciones de gastos">
+                  @if (auth.esPro()) {
+                    <a
+                      [href]="gastosStore.urlExportarCsv()"
+                      class="gastos-mobile-menu-item"
+                      role="menuitem"
+                      download
+                      (click)="cerrarMenuMovil()"
+                    >
+                      <cap-icon name="download" [size]="15" />
+                      <span>Descargar CSV</span>
+                    </a>
+                  } @else {
+                    <a
+                      [routerLink]="['/planes']"
+                      [queryParams]="{ feature: 'gastos_pro' }"
+                      class="gastos-mobile-menu-item"
+                      role="menuitem"
+                      (click)="cerrarMenuMovil()"
+                    >
+                      <cap-icon name="lock" [size]="14" />
+                      <span>Descargar CSV</span>
+                      <span class="plan-badge plan-badge--pro">PRO</span>
+                    </a>
+                  }
+                </div>
+              }
+            </div>
           </div>
 
           <div class="gastos-header-controls">
@@ -125,30 +176,6 @@ function fechaDefectoParaMes(mes: string): string {
             </div>
 
             <div class="gastos-header-actions">
-              <button
-                type="button"
-                class="btn-secundario btn-sm"
-                [disabled]="gastosStore.guardando()"
-                (click)="gastosStore.copiarFijosMesAnterior()"
-              >
-                <cap-icon name="repeat" [size]="14" />
-                <span>Traer fijos</span>
-                @if ((gastosStore.resumen()?.recurrentesMesAnterior ?? 0) > 0) {
-                  <span class="gastos-count-badge">
-                    {{ gastosStore.resumen()?.recurrentesMesAnterior }}
-                  </span>
-                }
-              </button>
-
-              <button
-                type="button"
-                class="btn-secundario btn-sm"
-                (click)="gastosStore.modalCategoriasAbierto.set(true)"
-              >
-                <cap-icon name="tag" [size]="14" />
-                <span>Categorías</span>
-              </button>
-
               @if (auth.esPro()) {
                 <a
                   [href]="gastosStore.urlExportarCsv()"
@@ -156,7 +183,7 @@ function fechaDefectoParaMes(mes: string): string {
                   download
                 >
                   <cap-icon name="download" [size]="14" />
-                  <span>CSV</span>
+                  <span>Descargar CSV</span>
                 </a>
               } @else {
                 <a
@@ -165,175 +192,251 @@ function fechaDefectoParaMes(mes: string): string {
                   class="btn-secundario btn-sm gastos-csv-link"
                 >
                   <cap-icon name="lock" [size]="13" />
-                  <span>CSV</span>
+                  <span>Descargar CSV</span>
                 </a>
               }
             </div>
           </div>
         </div>
 
-        <!-- ALTA RÁPIDA -->
-        <form (ngSubmit)="anotarRapido()" class="gastos-quick-card" aria-label="Añadir gasto rápido">
-          <div class="gastos-quick-row">
-            <div class="gastos-quick-imp">
-              <label for="gasto-importe" class="sr-only">Importe en euros</label>
-              <input
-                #inputImporte
-                id="gasto-importe"
-                type="text"
-                inputmode="decimal"
-                [(ngModel)]="nuevoImporte"
-                name="nuevoImporte"
-                placeholder="Importe (€)"
-                autocomplete="off"
-                required
-              />
-            </div>
-
-            <div class="gastos-quick-nota">
-              <label for="gasto-nota" class="sr-only">Nota opcional</label>
-              <input
-                id="gasto-nota"
-                type="text"
-                maxlength="160"
-                [(ngModel)]="nuevaNota"
-                name="nuevaNota"
-                placeholder="Nota breve (opcional, ej. Mercadona)"
-              />
-            </div>
-
-            <div class="gastos-quick-fecha">
-              <label for="gasto-fecha" class="sr-only">Fecha</label>
-              <input
-                id="gasto-fecha"
-                type="date"
-                [(ngModel)]="nuevaFecha"
-                name="nuevaFecha"
-                required
-              />
-            </div>
-
-            <button
-              type="button"
-              class="btn-secundario btn-sm gastos-fijo-toggle"
-              [class.on]="nuevoEsFijo"
-              [attr.aria-pressed]="nuevoEsFijo"
-              (click)="nuevoEsFijo = !nuevoEsFijo"
-            >
-              <cap-icon name="repeat" [size]="14" />
-              <span>Fijo</span>
-            </button>
-
-            <button
-              type="submit"
-              class="btn-primario gastos-add-btn"
-              [disabled]="gastosStore.guardando() || !gastosStore.categoriasActivas().length"
-            >
-              @if (gastosStore.guardando()) {
-                <cap-icon name="spinner" [size]="15" [spin]="true" />
-              } @else {
-                <cap-icon name="plus" [size]="15" />
-              }
-              <span>Añadir</span>
-            </button>
-          </div>
-
-          <div class="gastos-cat-pills" role="radiogroup" aria-label="Categoría del gasto">
-            @for (cat of gastosStore.categoriasActivas(); track cat.id) {
+        <div class="gastos-list-section">
+          <div class="gastos-filtros-bar">
+            <div class="gastos-filtros-pills">
               <button
                 type="button"
-                class="gastos-cat-pill themed-product"
-                [style.--p-accent]="colorSlot(cat.slot)"
-                [class.on]="nuevaCategoriaId === cat.id"
-                role="radio"
-                [attr.aria-checked]="nuevaCategoriaId === cat.id"
-                (click)="nuevaCategoriaId = cat.id"
+                class="gastos-filtro-pill"
+                [class.on]="gastosStore.filtroCategoriaId() === null"
+                [attr.aria-pressed]="gastosStore.filtroCategoriaId() === null"
+                (click)="gastosStore.filtroCategoriaId.set(null)"
               >
-                <cap-icon [name]="cat.icono" [size]="13" />
-                <span>{{ cat.nombre }}</span>
+                Todas
               </button>
-            }
-          </div>
-
-          @if (errorAlta()) {
-            <p class="gastos-error-inline" role="alert">{{ errorAlta() }}</p>
-          }
-        </form>
-
-        <!-- 4 KPIS DEL MES -->
-        @if (gastosStore.resumen(); as res) {
-          <div class="gastos-kpi-grid">
-            <div class="mes-caja">
-              <span class="kpi-label">Total del mes</span>
-              <div class="kpi-val mono valor-privado">{{ fmt.eur(res.total, 2) }}</div>
-              <span class="kpi-sub">
-                @if (res.variacionPct !== null) {
-                  <span
-                    class="chip-rent"
-                    [class.neg]="res.variacionAbs > 0.01"
-                    [class.pos]="res.variacionAbs < -0.01"
-                  >
-                    {{ fmt.pctSigno(res.variacionPct, 1) }}
-                  </span>
-                  <span> vs. mes anterior</span>
-                } @else {
-                  <span>Sin gasto registrado el mes previo</span>
-                }
-              </span>
-            </div>
-
-            <div class="mes-caja">
-              <span class="kpi-label">Fijos vs. variables</span>
-              <div class="kpi-val mono valor-privado">{{ fmt.eur(res.totalFijos, 0) }}</div>
-              <span class="kpi-sub valor-privado">
-                {{ fmt.pct(res.pctFijos, 0) }} fijos · {{ fmt.eur(res.totalVariables, 0) }} variables
-              </span>
-            </div>
-
-            <div class="mes-caja">
-              <span class="kpi-label">Media diaria</span>
-              <div class="kpi-val mono valor-privado">{{ fmt.eur(res.mediaDiaria, 2) }}</div>
-              <span class="kpi-sub">
-                {{ res.numGastos }} {{ res.numGastos === 1 ? 'movimiento' : 'movimientos' }}
-              </span>
-            </div>
-
-            <div class="mes-caja">
-              @if (ahorroMesPatrimonio(); as ah) {
-                <span class="kpi-label">Ahorro aportado (cartera)</span>
-                <div
-                  class="kpi-val mono valor-privado"
-                  [class.pos]="ah > 0"
-                  [class.neg]="ah < 0"
+              @for (cat of categoriasOrdenadas(); track cat.id) {
+                <button
+                  type="button"
+                  class="gastos-filtro-pill themed-product"
+                  [style.--p-accent]="colorSlot(cat.slot)"
+                  [class.on]="gastosStore.filtroCategoriaId() === cat.id"
+                  [attr.aria-pressed]="gastosStore.filtroCategoriaId() === cat.id"
+                  (click)="gastosStore.alternarFiltroCategoria(cat.id)"
                 >
-                  {{ fmt.eurSigno(ah, 0) }}
-                </div>
-                <span class="kpi-sub">
-                  En {{ fmt.mesCorto(res.mes) }} ·
-                  <a routerLink="/mes" class="btn-link">Ver Este mes</a>
+                  <span class="dot" [style.background]="colorSlot(cat.slot)"></span>
+                  <span>{{ cat.nombre }}</span>
+                </button>
+              }
+            </div>
+
+            <div class="gastos-filtros-extra">
+              <div class="gastos-search-wrap">
+                <span class="gastos-search-ico" aria-hidden="true">
+                  <cap-icon name="search" [size]="14" />
                 </span>
-              } @else {
-                <span class="kpi-label">Media últimos 3 meses</span>
-                <div class="kpi-val mono valor-privado">
-                  @if (gastosStore.mediaReal3m()?.media !== null && gastosStore.mediaReal3m()?.media !== undefined) {
-                    {{ fmt.eur(gastosStore.mediaReal3m()!.media!, 0) }}
-                  } @else {
-                    —
-                  }
-                </div>
-                <span class="kpi-sub">
-                  @if ((gastosStore.mediaReal3m()?.mesesUsados ?? 0) > 0) {
-                    Sobre {{ gastosStore.mediaReal3m()!.mesesUsados }}
-                    {{ gastosStore.mediaReal3m()!.mesesUsados === 1 ? 'mes con datos' : 'meses con datos' }}
-                  } @else {
-                    Se usa como referencia del colchón
-                  }
-                </span>
+                <input
+                  type="search"
+                  class="gastos-search-input"
+                  [ngModel]="gastosStore.busquedaNota()"
+                  (ngModelChange)="gastosStore.busquedaNota.set($event)"
+                  placeholder="Buscar por nota o categoría"
+                  aria-label="Buscar gastos por nota o categoría"
+                />
+              </div>
+
+              <button
+                type="button"
+                class="btn-secundario btn-sm gastos-fijo-toggle"
+                [class.on]="gastosStore.filtroSoloFijos()"
+                [attr.aria-pressed]="gastosStore.filtroSoloFijos()"
+                (click)="gastosStore.filtroSoloFijos.update((v) => !v)"
+              >
+                <cap-icon name="repeat" [size]="13" />
+                <span>Solo fijos</span>
+              </button>
+
+              @if (gastosStore.hayFiltrosActivos()) {
+                <button
+                  type="button"
+                  class="btn-fantasma btn-sm"
+                  (click)="gastosStore.limpiarFiltros()"
+                >
+                  Limpiar
+                </button>
               }
             </div>
           </div>
-        }
+
+          <div class="gastos-table-bar">
+            <span class="gastos-list-count">
+              Mostrando {{ gastosStore.gastosFiltrados().length }} de {{ gastosStore.gastos().length }} registros
+            </span>
+            <button
+              type="button"
+              class="btn-primario btn-sm gastos-table-add-btn"
+              (click)="abrirModalAlta()"
+            >
+              <cap-icon name="plus" [size]="14" />
+              <span>Añadir gasto</span>
+            </button>
+          </div>
+
+          @if (!gastosStore.gastosFiltrados().length) {
+            <div class="gastos-empty-table">
+              @if (gastosStore.gastos().length > 0) {
+                <p>Ningún gasto coincide con los filtros actuales.</p>
+                <button type="button" class="btn-secundario btn-sm" (click)="gastosStore.limpiarFiltros()">
+                  Quitar filtros
+                </button>
+              } @else {
+                <p>Todavía no hay gastos anotados en {{ fmt.mesLargo(gastosStore.mesActivo()) }}.</p>
+              }
+            </div>
+          } @else {
+            <div class="tabla-scroll gastos-tabla-scroll" tabindex="0" role="region" aria-label="Lista de gastos del mes" (scroll)="cerrarMenuFila()">
+              <table class="tabla-datos gastos-tabla">
+                <thead>
+                  <tr>
+                    <th class="gastos-col-fecha">Fecha</th>
+                    <th class="gastos-col-cat">Categoría</th>
+                    <th class="gastos-col-nota">Nota</th>
+                    <th class="gastos-col-importe num">Importe</th>
+                    <th class="gastos-col-acciones num">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (g of gastosStore.gastosFiltrados(); track g.id) {
+                    <tr>
+                      <td class="gastos-col-fecha mono">{{ fmt.fechaCorta(g.fecha) }}</td>
+                      <td class="gastos-col-cat">
+                        @if (categoriaDe(g.categoriaId); as cat) {
+                          <span
+                            class="gastos-cat-badge themed-product"
+                            [style.--p-accent]="colorSlot(cat.slot)"
+                          >
+                            <cap-icon [name]="cat.icono" [size]="12" />
+                            <span class="gastos-cat-badge-txt">{{ cat.nombre }}</span>
+                          </span>
+                        } @else {
+                          <span>Sin categoría</span>
+                        }
+                      </td>
+                      <td class="gastos-col-nota">
+                        <div class="gastos-nota-celda">
+                          <span class="gastos-nota-txt">{{ g.nota || '—' }}</span>
+                          @if (g.esRecurrente) {
+                            <span class="gastos-fijo-chip">
+                              <cap-icon name="repeat" [size]="11" />
+                              <span>Fijo</span>
+                            </span>
+                          }
+                        </div>
+                      </td>
+                      <td class="gastos-col-importe num mono valor-privado">{{ fmt.eur(g.importe, 2) }}</td>
+                      <td class="gastos-col-acciones num">
+                        <button
+                          type="button"
+                          class="btn-icono gastos-row-menu-btn"
+                          aria-haspopup="menu"
+                          [attr.aria-expanded]="menuFilaActivo()?.gasto?.id === g.id"
+                          [attr.aria-label]="'Acciones para ' + (g.nota || fmt.eur(g.importe, 2))"
+                          (click)="alternarMenuFila($event, g)"
+                        >
+                          <cap-icon name="more-vertical" [size]="16" />
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="3">
+                      <strong>
+                        {{ gastosStore.hayFiltrosActivos() ? 'Subtotal filtrado' : 'Total del mes' }}
+                      </strong>
+                    </td>
+                    <td class="num mono valor-privado gastos-total-val">
+                      <strong>{{ fmt.eur(gastosStore.totalFiltrado(), 2) }}</strong>
+                    </td>
+                    <td class="gastos-col-acciones-foot"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          }
+        </div>
       </section>
+
+      <!-- 4 KPIS DEL MES -->
+      @if (gastosStore.resumen(); as res) {
+        <section class="gastos-kpi-grid bloque-seccion" aria-label="Resumen de gastos del mes">
+          <div class="mes-caja">
+            <span class="kpi-label">Total del mes</span>
+            <div class="kpi-val mono valor-privado">{{ fmt.eur(res.total, 2) }}</div>
+            <span class="kpi-sub">
+              @if (res.variacionPct !== null) {
+                <span
+                  class="chip-rent"
+                  [class.neg]="res.variacionAbs > 0.01"
+                  [class.pos]="res.variacionAbs < -0.01"
+                >
+                  {{ fmt.pctSigno(res.variacionPct, 1) }}
+                </span>
+                <span> vs. mes anterior</span>
+              } @else {
+                <span>Sin gasto registrado el mes previo</span>
+              }
+            </span>
+          </div>
+
+          <div class="mes-caja">
+            <span class="kpi-label">Fijos vs. variables</span>
+            <div class="kpi-val mono valor-privado">{{ fmt.eur(res.totalFijos, 0) }}</div>
+            <span class="kpi-sub valor-privado">
+              {{ fmt.pct(res.pctFijos, 0) }} fijos · {{ fmt.eur(res.totalVariables, 0) }} variables
+            </span>
+          </div>
+
+          <div class="mes-caja">
+            <span class="kpi-label">Media diaria</span>
+            <div class="kpi-val mono valor-privado">{{ fmt.eur(res.mediaDiaria, 2) }}</div>
+            <span class="kpi-sub">
+              {{ res.numGastos }} {{ res.numGastos === 1 ? 'movimiento' : 'movimientos' }}
+            </span>
+          </div>
+
+          <div class="mes-caja">
+            @if (ahorroMesPatrimonio(); as ah) {
+              <span class="kpi-label">Ahorro aportado (cartera)</span>
+              <div
+                class="kpi-val mono valor-privado"
+                [class.pos]="ah > 0"
+                [class.neg]="ah < 0"
+              >
+                {{ fmt.eurSigno(ah, 0) }}
+              </div>
+              <span class="kpi-sub">
+                En {{ fmt.mesCorto(res.mes) }} ·
+                <a routerLink="/mes" class="btn-link">Ver Este mes</a>
+              </span>
+            } @else {
+              <span class="kpi-label">Media últimos 3 meses</span>
+              <div class="kpi-val mono valor-privado">
+                @if (gastosStore.mediaReal3m()?.media !== null && gastosStore.mediaReal3m()?.media !== undefined) {
+                  {{ fmt.eur(gastosStore.mediaReal3m()!.media!, 0) }}
+                } @else {
+                  —
+                }
+              </div>
+              <span class="kpi-sub">
+                @if ((gastosStore.mediaReal3m()?.mesesUsados ?? 0) > 0) {
+                  Sobre {{ gastosStore.mediaReal3m()!.mesesUsados }}
+                  {{ gastosStore.mediaReal3m()!.mesesUsados === 1 ? 'mes con datos' : 'meses con datos' }}
+                } @else {
+                  Se usa como referencia del colchón
+                }
+              </span>
+            }
+          </div>
+        </section>
+      }
 
       <!-- DISTRIBUCIÓN Y EVOLUCIÓN 12M -->
       <div class="dos-columnas bloque-seccion">
@@ -448,175 +551,175 @@ function fechaDefectoParaMes(mes: string): string {
         </section>
       </div>
 
-      <!-- LISTADO DEL MES -->
-      <section class="panel-card bloque-seccion">
-        <div class="card-header">
-          <div>
-            <h3 class="card-title">Gastos de {{ fmt.mesLargo(gastosStore.mesActivo()) }}</h3>
-            <p class="card-sub">
-              {{ gastosStore.gastosFiltrados().length }} de {{ gastosStore.gastos().length }}
-              registros mostrados
-            </p>
-          </div>
+      @if (menuFilaActivo(); as menu) {
+        <div
+          class="gastos-row-menu-panel"
+          role="menu"
+          aria-label="Acciones del gasto"
+          [style.top.px]="menu.arriba ? null : menu.top"
+          [style.bottom.px]="menu.arriba ? menu.bottom : null"
+          [style.right.px]="menu.right"
+          (click)="$event.stopPropagation()"
+        >
+          <button
+            type="button"
+            class="gastos-mobile-menu-item"
+            role="menuitem"
+            (click)="editarDesdeMenuFila(menu.gasto)"
+          >
+            <cap-icon name="edit" [size]="15" />
+            <span>Editar</span>
+          </button>
+          <button
+            type="button"
+            class="gastos-mobile-menu-item gastos-row-menu-item--danger"
+            role="menuitem"
+            (click)="borrarDesdeMenuFila(menu.gasto)"
+          >
+            <cap-icon name="trash" [size]="15" />
+            <span>Eliminar</span>
+          </button>
         </div>
+      }
 
-        <div class="gastos-filtros-bar">
-          <div class="gastos-filtros-pills">
-            <button
-              type="button"
-              class="gastos-filtro-pill"
-              [class.on]="gastosStore.filtroCategoriaId() === null"
-              [attr.aria-pressed]="gastosStore.filtroCategoriaId() === null"
-              (click)="gastosStore.filtroCategoriaId.set(null)"
-            >
-              Todas
-            </button>
-            @for (cat of gastosStore.categoriasActivas(); track cat.id) {
-              <button
-                type="button"
-                class="gastos-filtro-pill themed-product"
-                [style.--p-accent]="colorSlot(cat.slot)"
-                [class.on]="gastosStore.filtroCategoriaId() === cat.id"
-                [attr.aria-pressed]="gastosStore.filtroCategoriaId() === cat.id"
-                (click)="gastosStore.alternarFiltroCategoria(cat.id)"
-              >
-                <span class="dot" [style.background]="colorSlot(cat.slot)"></span>
-                <span>{{ cat.nombre }}</span>
-              </button>
-            }
-          </div>
-
-          <div class="gastos-filtros-extra">
-            <button
-              type="button"
-              class="btn-secundario btn-sm gastos-fijo-toggle"
-              [class.on]="gastosStore.filtroSoloFijos()"
-              [attr.aria-pressed]="gastosStore.filtroSoloFijos()"
-              (click)="gastosStore.filtroSoloFijos.update((v) => !v)"
-            >
-              <cap-icon name="repeat" [size]="13" />
-              <span>Solo fijos</span>
-            </button>
-
-            <div class="gastos-search-wrap">
-              <span class="gastos-search-ico" aria-hidden="true">
-                <cap-icon name="search" [size]="14" />
-              </span>
-              <input
-                type="search"
-                class="gastos-search-input"
-                [ngModel]="gastosStore.busquedaNota()"
-                (ngModelChange)="gastosStore.busquedaNota.set($event)"
-                placeholder="Buscar por nota o categoría"
-                aria-label="Buscar gastos por nota o categoría"
-              />
-            </div>
-
-            @if (gastosStore.hayFiltrosActivos()) {
-              <button
-                type="button"
-                class="btn-fantasma btn-sm"
-                (click)="gastosStore.limpiarFiltros()"
-              >
-                Limpiar
-              </button>
-            }
-          </div>
-        </div>
-
-        @if (!gastosStore.gastosFiltrados().length) {
-          <div class="gastos-empty-table">
-            @if (gastosStore.gastos().length > 0) {
-              <p>Ningún gasto coincide con los filtros actuales.</p>
-              <button type="button" class="btn-secundario btn-sm" (click)="gastosStore.limpiarFiltros()">
-                Quitar filtros
-              </button>
-            } @else {
-              <p>Todavía no hay gastos anotados en {{ fmt.mesLargo(gastosStore.mesActivo()) }}.</p>
-            }
-          </div>
-        } @else {
-          <div class="tabla-scroll" tabindex="0" role="region" aria-label="Lista de gastos del mes">
-            <table class="tabla-datos">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Categoría</th>
-                  <th>Nota</th>
-                  <th class="num">Importe</th>
-                  <th class="num">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (g of gastosStore.gastosFiltrados(); track g.id) {
-                  <tr>
-                    <td class="mono">{{ fmt.fechaCorta(g.fecha) }}</td>
-                    <td>
-                      @if (categoriaDe(g.categoriaId); as cat) {
-                        <span
-                          class="gastos-cat-badge themed-product"
-                          [style.--p-accent]="colorSlot(cat.slot)"
-                        >
-                          <cap-icon [name]="cat.icono" [size]="12" />
-                          <span>{{ cat.nombre }}</span>
-                        </span>
-                      } @else {
-                        <span>Sin categoría</span>
-                      }
-                    </td>
-                    <td>
-                      <div class="gastos-nota-celda">
-                        <span>{{ g.nota || '—' }}</span>
-                        @if (g.esRecurrente) {
-                          <span class="gastos-fijo-chip">
-                            <cap-icon name="repeat" [size]="11" />
-                            <span>Fijo</span>
-                          </span>
-                        }
-                      </div>
-                    </td>
-                    <td class="num mono valor-privado">{{ fmt.eur(g.importe, 2) }}</td>
-                    <td class="num">
-                      <div class="gastos-row-actions">
-                        <button
-                          type="button"
-                          class="btn-icono"
-                          [attr.aria-label]="'Editar gasto ' + (g.nota || fmt.eur(g.importe, 2))"
-                          (click)="gastosStore.modalGastoEditar.set(g)"
-                        >
-                          <cap-icon name="edit" [size]="14" />
-                        </button>
-                        <button
-                          type="button"
-                          class="btn-icono gcat-btn-del"
-                          [attr.aria-label]="'Eliminar gasto ' + (g.nota || fmt.eur(g.importe, 2))"
-                          (click)="pedirBorrar(g)"
-                        >
-                          <cap-icon name="trash" [size]="14" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colspan="3">
-                    <strong>
-                      {{ gastosStore.hayFiltrosActivos() ? 'Subtotal filtrado' : 'Total del mes' }}
-                    </strong>
-                  </td>
-                  <td class="num mono valor-privado">
-                    <strong>{{ fmt.eur(gastosStore.totalFiltrado(), 2) }}</strong>
-                  </td>
-                  <td></td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        }
-      </section>
+      <button
+        type="button"
+        class="gastos-fab"
+        aria-label="Añadir gasto"
+        (click)="abrirModalAlta()"
+      >
+        <cap-icon name="plus" [size]="20" />
+        <span class="gastos-fab-label">Añadir gasto</span>
+      </button>
     }
+
+    <dialog
+      #dialogAlta
+      class="gastos-add-dialog"
+      [attr.closedby]="'any'"
+      aria-labelledby="gastos-add-titulo"
+      (close)="onDialogAltaClose()"
+      (pointerdown)="onDialogPointerDown($event)"
+      (pointerup)="onDialogPointerUp($event)"
+    >
+      <form (ngSubmit)="anotarRapido()" class="gastos-add-form">
+        <div class="gastos-add-header">
+          <h3 id="gastos-add-titulo" class="card-title">Añadir gasto</h3>
+          <button
+            type="button"
+            class="btn-cerrar"
+            (click)="cerrarModalAlta()"
+            aria-label="Cerrar"
+          >
+            <cap-icon name="close" [size]="16" />
+          </button>
+        </div>
+
+        <div class="gastos-add-fields">
+          <div class="campo gastos-field--imp">
+            <label for="gasto-importe">Importe (€)</label>
+            <input
+              id="gasto-importe"
+              type="text"
+              inputmode="decimal"
+              [(ngModel)]="nuevoImporte"
+              name="nuevoImporte"
+              placeholder="0,00"
+              autocomplete="off"
+              autofocus
+              required
+            />
+          </div>
+
+          <div class="campo gastos-field--nota">
+            <label for="gasto-nota">Nota (opcional)</label>
+            <input
+              id="gasto-nota"
+              type="text"
+              maxlength="160"
+              [(ngModel)]="nuevaNota"
+              name="nuevaNota"
+              placeholder="Ej.: Compra semanal, factura luz…"
+            />
+          </div>
+
+          <div class="campo gastos-field--fecha">
+            <label for="gasto-fecha">Fecha</label>
+            <input
+              id="gasto-fecha"
+              type="date"
+              [(ngModel)]="nuevaFecha"
+              name="nuevaFecha"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="gastos-cat-section">
+          <div class="gastos-cat-header">
+            <span id="gasto-cat-label" class="gastos-field-label">Categoría</span>
+            <button
+              type="button"
+              class="gastos-edit-cats-btn"
+              (click)="abrirEditarCategoriasDesdeAlta()"
+            >
+              <cap-icon name="edit" [size]="12" />
+              <span>Editar categorías</span>
+            </button>
+          </div>
+
+          <div class="gastos-cat-pills" role="radiogroup" aria-labelledby="gasto-cat-label">
+            @for (cat of categoriasOrdenadas(); track cat.id) {
+              <button
+                type="button"
+                class="gastos-cat-pill themed-product"
+                [style.--p-accent]="colorSlot(cat.slot)"
+                [class.on]="nuevaCategoriaId === cat.id"
+                role="radio"
+                [attr.aria-checked]="nuevaCategoriaId === cat.id"
+                (click)="nuevaCategoriaId = cat.id"
+              >
+                <cap-icon [name]="cat.icono" [size]="14" />
+                <span class="gastos-cat-pill-txt">{{ cat.nombre }}</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (errorAlta()) {
+          <p class="gastos-error-inline" role="alert">{{ errorAlta() }}</p>
+        }
+
+        <div class="gastos-add-footer">
+          <label class="gastos-fijo-check" for="gasto-fijo">
+            <input
+              id="gasto-fijo"
+              type="checkbox"
+              class="gastos-checkbox"
+              [(ngModel)]="nuevoEsFijo"
+              name="nuevoEsFijo"
+            />
+            <span class="gastos-fijo-check-text">
+              <span class="gastos-fijo-check-title">Gasto fijo mensual</span>
+              <span class="gastos-fijo-check-sub">Se añadirá automáticamente cada mes</span>
+            </span>
+          </label>
+
+          <button
+            type="submit"
+            class="btn-primario gastos-add-btn"
+            [disabled]="gastosStore.guardando() || !gastosStore.categoriasActivas().length"
+          >
+            @if (gastosStore.guardando()) {
+              <cap-icon name="spinner" [size]="15" [spin]="true" />
+            } @else {
+              <cap-icon name="plus" [size]="15" />
+            }
+            <span>Añadir gasto</span>
+          </button>
+        </div>
+      </form>
+    </dialog>
 
     @defer (when gastosStore.modalGastoEditar()) {
       <cap-gasto-modal />
@@ -634,7 +737,19 @@ export class GastosTabComponent implements OnInit {
   private readonly prodTheme = inject(ProductThemeService);
   private readonly chart = inject(ChartService);
 
-  @ViewChild('inputImporte') private inputImporte?: ElementRef<HTMLInputElement>;
+  private readonly dialogAlta = viewChild<ElementRef<HTMLDialogElement>>('dialogAlta');
+  private readonly btnMenuMovil = viewChild<ElementRef<HTMLButtonElement>>('btnMenuMovil');
+  readonly modalAltaAbierto = signal<boolean>(false);
+  readonly menuMovilAbierto = signal<boolean>(false);
+  readonly menuFilaActivo = signal<{
+    gasto: GastoItem;
+    top: number;
+    bottom: number;
+    right: number;
+    arriba: boolean;
+  } | null>(null);
+  private ultimoBtnMenuFila: HTMLButtonElement | null = null;
+  private dialogPressedOutside = false;
 
   nuevoImporte = '';
   nuevaNota = '';
@@ -642,6 +757,20 @@ export class GastosTabComponent implements OnInit {
   nuevaCategoriaId: number | null = null;
   nuevoEsFijo = false;
   readonly errorAlta = signal<string | null>(null);
+
+  readonly categoriasOrdenadas = computed<CategoriaGasto[]>(() => {
+    const activas = this.gastosStore.categoriasActivas();
+    const normales: CategoriaGasto[] = [];
+    const otros: CategoriaGasto[] = [];
+    for (const c of activas) {
+      if (c.nombre.trim().toLowerCase() === 'otros') {
+        otros.push(c);
+      } else {
+        normales.push(c);
+      }
+    }
+    return [...normales, ...otros];
+  });
 
   readonly indiceMesActual = computed<number>(() => {
     const lista = this.gastosStore.mesesDisponibles();
@@ -671,7 +800,7 @@ export class GastosTabComponent implements OnInit {
 
   constructor() {
     effect(() => {
-      const activas = this.gastosStore.categoriasActivas();
+      const activas = this.categoriasOrdenadas();
       if (activas.length && (!this.nuevaCategoriaId || !activas.some((c) => c.id === this.nuevaCategoriaId))) {
         this.nuevaCategoriaId = activas[0].id;
       }
@@ -681,6 +810,156 @@ export class GastosTabComponent implements OnInit {
       const mes = this.gastosStore.mesActivo();
       this.nuevaFecha = fechaDefectoParaMes(mes);
     });
+
+    effect(() => {
+      const dlg = this.dialogAlta()?.nativeElement;
+      if (!dlg) return;
+      const quiereAbierto = this.modalAltaAbierto() && !this.gastosStore.modalCategoriasAbierto();
+      if (quiereAbierto && !dlg.open) {
+        this.mostrarDialogoNativo(dlg);
+      } else if (!quiereAbierto && dlg.open) {
+        this.cerrarDialogoNativo(dlg);
+      }
+    });
+  }
+
+  private mostrarDialogoNativo(dlg: HTMLDialogElement): void {
+    if (typeof dlg.showModal === 'function') {
+      dlg.showModal();
+    } else {
+      dlg.setAttribute('open', '');
+    }
+  }
+
+  private cerrarDialogoNativo(dlg: HTMLDialogElement): void {
+    if (typeof dlg.close === 'function') {
+      dlg.close();
+    } else {
+      dlg.removeAttribute('open');
+    }
+  }
+
+  alternarMenuMovil(): void {
+    this.cerrarMenuFila();
+    this.menuMovilAbierto.update((v) => !v);
+  }
+
+  cerrarMenuMovil(): void {
+    this.menuMovilAbierto.set(false);
+  }
+
+  cerrarMenuMovilConFoco(): void {
+    if (!this.menuMovilAbierto()) return;
+    this.menuMovilAbierto.set(false);
+    this.btnMenuMovil()?.nativeElement.focus();
+  }
+
+  alternarMenuFila(ev: MouseEvent, g: GastoItem): void {
+    ev.stopPropagation();
+    this.cerrarMenuMovil();
+    if (this.menuFilaActivo()?.gasto.id === g.id) {
+      this.cerrarMenuFila();
+      return;
+    }
+    const btn = ev.currentTarget as HTMLButtonElement | null;
+    const rect = btn?.getBoundingClientRect();
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+    const margenInferior = vw <= 900 ? 72 : 12;
+    const menuAlturaAprox = 98;
+    const espacioAbajo = rect ? vh - margenInferior - rect.bottom : menuAlturaAprox;
+    const arriba = rect ? espacioAbajo < menuAlturaAprox && rect.top > menuAlturaAprox : false;
+    const top = rect ? Math.min(vh - menuAlturaAprox, rect.bottom + 6) : 0;
+    const bottom = rect ? Math.max(margenInferior, vh - rect.top + 6) : margenInferior;
+    const right = rect ? Math.max(12, vw - rect.right) : 12;
+    this.ultimoBtnMenuFila = btn;
+    this.menuFilaActivo.set({ gasto: g, top, bottom, right, arriba });
+  }
+
+  cerrarMenuFila(): void {
+    this.menuFilaActivo.set(null);
+    this.ultimoBtnMenuFila = null;
+  }
+
+  cerrarMenus(): void {
+    this.cerrarMenuMovil();
+    this.cerrarMenuFila();
+  }
+
+  cerrarMenusConFoco(): void {
+    if (this.menuFilaActivo()) {
+      const btn = this.ultimoBtnMenuFila;
+      this.cerrarMenuFila();
+      btn?.focus();
+      return;
+    }
+    if (this.menuMovilAbierto()) {
+      this.cerrarMenuMovilConFoco();
+    }
+  }
+
+  editarDesdeMenuFila(g: GastoItem): void {
+    this.cerrarMenuFila();
+    this.gastosStore.modalGastoEditar.set(g);
+  }
+
+  borrarDesdeMenuFila(g: GastoItem): void {
+    this.cerrarMenuFila();
+    this.pedirBorrar(g);
+  }
+
+  abrirModalAlta(): void {
+    this.cerrarMenus();
+    this.errorAlta.set(null);
+    this.modalAltaAbierto.set(true);
+    const dlg = this.dialogAlta()?.nativeElement;
+    if (dlg && !dlg.open && !this.gastosStore.modalCategoriasAbierto()) {
+      this.mostrarDialogoNativo(dlg);
+    }
+  }
+
+  cerrarModalAlta(): void {
+    this.modalAltaAbierto.set(false);
+    this.errorAlta.set(null);
+    const dlg = this.dialogAlta()?.nativeElement;
+    if (dlg?.open) {
+      this.cerrarDialogoNativo(dlg);
+    }
+  }
+
+  abrirEditarCategoriasDesdeAlta(): void {
+    this.gastosStore.modalCategoriasAbierto.set(true);
+  }
+
+  onDialogAltaClose(): void {
+    const dlg = this.dialogAlta()?.nativeElement;
+    if (dlg) {
+      dlg.returnValue = '';
+    }
+    if (!this.gastosStore.modalCategoriasAbierto()) {
+      this.modalAltaAbierto.set(false);
+      this.errorAlta.set(null);
+    }
+  }
+
+  private estaFueraDelDialogo(ev: PointerEvent, dlg: HTMLDialogElement): boolean {
+    const r = dlg.getBoundingClientRect();
+    return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+  }
+
+  onDialogPointerDown(ev: PointerEvent): void {
+    if ('closedBy' in HTMLDialogElement.prototype) return;
+    const dlg = this.dialogAlta()?.nativeElement;
+    this.dialogPressedOutside = dlg ? this.estaFueraDelDialogo(ev, dlg) : false;
+  }
+
+  onDialogPointerUp(ev: PointerEvent): void {
+    if ('closedBy' in HTMLDialogElement.prototype) return;
+    const dlg = this.dialogAlta()?.nativeElement;
+    if (this.dialogPressedOutside && dlg && this.estaFueraDelDialogo(ev, dlg)) {
+      this.cerrarModalAlta();
+    }
+    this.dialogPressedOutside = false;
   }
 
   ngOnInit(): void {
@@ -751,7 +1030,9 @@ export class GastosTabComponent implements OnInit {
     if (ok) {
       this.nuevoImporte = '';
       this.nuevaNota = '';
-      this.inputImporte?.nativeElement.focus();
+      this.nuevoEsFijo = false;
+      this.errorAlta.set(null);
+      this.cerrarModalAlta();
     }
   }
 

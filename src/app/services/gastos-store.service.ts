@@ -165,6 +165,14 @@ export class GastosStoreService {
     try {
       const resp = await this.api.obtenerMes(mes);
       this.aplicarRespuesta(resp);
+      const auto = resp.recurrentesAutoCreados ?? 0;
+      if (auto > 0) {
+        this.portfolioStore.notificarExito(
+          auto === 1
+            ? 'Se ha añadido automáticamente 1 gasto fijo del mes anterior.'
+            : `Se han añadido automáticamente ${auto} gastos fijos del mes anterior.`
+        );
+      }
       return true;
     } catch (err: unknown) {
       const msg = this.extraerMensajeError(err, 'No se pudieron cargar tus gastos.');

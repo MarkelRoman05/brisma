@@ -120,6 +120,121 @@
   padding-bottom: 0.5rem;
 }
 
+.datos-mobile-menu {
+  display: none;
+  position: relative;
+  flex: none;
+}
+
+.datos-mobile-menu-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.datos-mobile-menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 40;
+  min-width: 196px;
+  max-width: calc(100vw - 2rem);
+  padding: 0.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: toast-in 0.14s ease-out;
+}
+
+.datos-mobile-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.5rem 0.65rem;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-sm);
+  color: var(--txt);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.datos-mobile-menu-item:hover {
+  background: var(--surface-2);
+}
+
+.datos-mobile-menu-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.datos-mobile-menu-item--danger {
+  color: var(--neg);
+}
+
+/* ---------- Botón flotante: Añadir producto ---------- */
+.datos-fab {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 70;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 48px;
+  padding: 0 1.2rem 0 1rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--txt);
+  border: 1px solid var(--border-strong);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--shadow-popover);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.datos-fab:hover {
+  background: var(--surface-2);
+  border-color: var(--txt-2);
+  transform: translateY(-2px);
+}
+
+.datos-fab:active {
+  transform: translateY(0);
+}
+
+.datos-fab:focus-visible {
+  outline: 2px solid var(--txt);
+  outline-offset: 3px;
+}
+
+html[data-theme='oscuro'] .datos-fab {
+  background: var(--primary-hover);
+  color: var(--on-primary);
+  border-color: var(--primary-hover);
+}
+
+html[data-theme='oscuro'] .datos-fab:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
 .celda-prod-nombre {
   display: flex;
   align-items: center;
@@ -159,6 +274,10 @@
   font-family: var(--font-display);
   font-size: 1.15rem;
   font-weight: 700;
+}
+
+.datos-add-prod-mobile {
+  display: none;
 }
 
 .datos-toolbar {
@@ -330,16 +449,187 @@
 .datos-prod-actions {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  flex-wrap: wrap;
+  gap: 0.38rem;
+  flex-wrap: nowrap;
+  flex: none;
 }
 
-.datos-prod-actions .btn-tabla:not(.btn-tabla-primario) {
-  background: transparent;
+.datos-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  height: 32px;
+  padding: 0 0.68rem;
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  min-width: 0;
+  border: 1px solid transparent;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    transform 0.1s ease;
 }
 
-.datos-prod-actions .btn-tabla:not(.btn-tabla-primario):hover {
+.datos-act-btn:active {
+  transform: translateY(1px);
+}
+
+.datos-act-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.datos-act-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.datos-act-primary {
+  background: var(--p-badge-bg, var(--surface-2));
+  border-color: var(--p-badge-border, var(--border-strong));
+  color: var(--txt);
+}
+
+.datos-act-primary cap-icon {
+  color: var(--p-accent, var(--primary));
+}
+
+.datos-act-primary:hover {
+  background: color-mix(in srgb, var(--p-accent, var(--primary)) 22%, var(--surface));
+  border-color: var(--p-border-strong, var(--border-strong));
+}
+
+.datos-act-secondary {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--txt-2);
+}
+
+.datos-act-secondary cap-icon {
+  color: var(--muted);
+  transition: color 0.14s ease;
+}
+
+.datos-act-secondary:hover {
   background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--txt);
+}
+
+.datos-act-secondary:hover cap-icon {
+  color: var(--txt-2);
+}
+
+.datos-act-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.15rem;
+  padding: 0 0.34rem;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  color: var(--txt);
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.datos-act-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--txt-2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.datos-act-menu-btn:hover,
+.datos-act-menu-btn[aria-expanded='true'] {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--txt);
+}
+
+.datos-act-menu-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.datos-card-menu-panel {
+  position: fixed;
+  z-index: 80;
+  min-width: 184px;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: toast-in 0.14s ease-out;
+}
+
+.datos-card-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 38px;
+  padding: 0.45rem 0.65rem;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-sm);
+  color: var(--txt);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.datos-card-menu-item:hover {
+  background: var(--surface-2);
+}
+
+.datos-card-menu-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.datos-card-menu-item--danger {
+  color: var(--neg);
+}
+
+.datos-card-menu-item--danger:hover {
+  background: var(--neg-bg);
+}
+
+.datos-card-menu-sep {
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  margin: 0.25rem 0.35rem;
 }
 
 .datos-empty-box {
@@ -441,30 +731,47 @@
   font-size: 0.82rem;
 }
 
+@media (max-width: 900px) {
+  .datos-fab {
+    right: 1rem;
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (max-width: 720px) {
   .datos-subnav-bar {
     border-bottom: 0;
-    align-items: stretch;
-    gap: 0.75rem;
-    margin-bottom: 1.15rem;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
     width: 100%;
   }
   .datos-tabs {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 0.35rem;
     margin-bottom: 0;
-    width: 100%;
+    padding-bottom: 1px;
+  }
+  .datos-tabs::-webkit-scrollbar {
+    display: none;
   }
   .datos-tab {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     justify-content: center;
-    min-height: 40px;
-    padding: 0.5rem 0.75rem;
-    border-radius: var(--r-md);
+    min-height: 36px;
+    padding: 0.38rem 0.65rem;
+    border-radius: var(--r-sm);
     background: var(--surface);
     border: 1px solid var(--border);
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     -webkit-tap-highlight-color: transparent;
   }
   .datos-tab.on {
@@ -476,35 +783,87 @@
     display: none;
   }
   .datos-acciones-globales {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-    padding-bottom: 0;
-    width: 100%;
+    display: none;
   }
-  .datos-acciones-globales > button {
+  .datos-mobile-menu {
+    display: block;
+  }
+  .datos-productos-card {
+    padding: 0.85rem;
+  }
+  .datos-productos-card .card-header {
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    align-items: center;
+  }
+  .datos-productos-card .card-title {
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+  .datos-card-sub {
+    display: none;
+  }
+  .datos-add-prod-inline {
+    display: none;
+  }
+  .datos-add-prod-mobile {
+    display: inline-flex;
     width: 100%;
+    flex: 1 0 100%;
+    justify-content: center;
     min-height: 38px;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.85rem;
   }
   .datos-kpi-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 0.65rem;
+  }
+  .datos-kpi {
+    padding: 0.5rem 0.65rem;
+    gap: 0.08rem;
+  }
+  .datos-kpi span {
+    font-size: 0.68rem;
+  }
+  .datos-kpi strong {
+    font-size: 0.98rem;
+  }
+  .datos-toolbar {
+    gap: 0.45rem;
+    margin-bottom: 0.7rem;
+  }
+  .datos-search-wrap input {
+    font-size: 16px;
+    min-height: 38px;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+  }
+  .datos-toolbar .seg-btn {
+    padding: 0.35rem 0.45rem;
+    font-size: 0.76rem;
+    min-height: 34px;
   }
   .datos-toolbar > .input-select {
     width: 100%;
     max-width: 100%;
   }
+  .datos-prod-list {
+    gap: 0.5rem;
+    padding-bottom: 4.5rem;
+  }
   .datos-prod-row {
     flex-direction: column;
     align-items: stretch;
-    gap: 0.75rem;
-    padding: 0.85rem;
+    gap: 0.55rem;
+    padding: 0.72rem 0.78rem;
   }
   .datos-prod-metrics {
     flex-direction: column;
     align-items: stretch;
-    gap: 0.65rem;
-    padding-top: 0.6rem;
-    border-top: 1px solid var(--border);
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid color-mix(in srgb, var(--p-border, var(--border)) 72%, transparent);
   }
   .datos-prod-val-block {
     flex-direction: row;
@@ -514,9 +873,19 @@
   }
   .datos-prod-actions {
     width: 100%;
+    gap: 0.4rem;
   }
-  .datos-prod-actions .btn-tabla {
+  .datos-act-btn {
     flex: 1 1 auto;
+    height: 36px;
+    padding: 0 0.62rem;
+    font-size: 0.8rem;
+  }
+  .datos-act-menu-btn {
+    width: 36px;
+    height: 36px;
+    background: var(--surface);
+    border-color: var(--border);
   }
   .datos-group-head {
     flex-direction: column;
@@ -527,5 +896,35 @@
   }
   .datos-group-child {
     padding-left: 1rem;
+  }
+  .datos-fab {
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .datos-fab svg {
+    width: 22px;
+    height: 22px;
+  }
+  .datos-fab-label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .datos-mobile-menu-panel,
+  .datos-card-menu-panel {
+    animation: none;
+  }
+  .datos-act-btn:active {
+    transform: none;
+  }
+  .datos-fab {
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .datos-fab:hover,
+  .datos-fab:active {
+    transform: none;
   }
 }

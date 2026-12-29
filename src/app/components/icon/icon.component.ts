@@ -30,7 +30,10 @@ export type IconName =
   | 'edit'
   | 'trash'
   | 'download'
-  | 'search';
+  | 'search'
+  | 'more-vertical'
+  | 'list'
+  | 'upload';
 
 @Component({
   selector: 'cap-icon',
@@ -177,6 +180,20 @@ export type IconName =
         @case ('search') {
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
+        }
+        @case ('more-vertical') {
+          <circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none" />
+        }
+        @case ('list') {
+          <path d="M8 6h13M8 12h13M8 18h13" />
+          <path d="M3 6h.01M3 12h.01M3 18h.01" />
+        }
+        @case ('upload') {
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <path d="M17 8l-5-5-5 5" />
+          <path d="M12 3v12" />
         }
       }
     </svg>

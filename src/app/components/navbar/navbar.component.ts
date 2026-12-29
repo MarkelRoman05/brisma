@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map, tap } from 'rxjs';
 import { PortfolioStoreService, TabId } from '../../services/portfolio-store.service';
 import { LogoComponent } from '../logo/logo.component';
 import { IconComponent } from '../icon/icon.component';
@@ -14,13 +17,55 @@ export interface NavItem {
 @Component({
   selector: 'cap-navbar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, LogoComponent, IconComponent, CapTooltipDirective],
+  imports: [NgTemplateOutlet, RouterLink, RouterLinkActive, LogoComponent, IconComponent, CapTooltipDirective],
   styles: [':host { display: contents; }'],
   host: {
-    '(document:click)': 'cerrarMenu()',
-    '(document:keydown.escape)': 'cerrarMenu()',
+    '(document:click)': 'cerrarMenus()',
+    '(document:keydown.escape)': 'alPulsarEscape()',
   },
   template: `
+    <ng-template #navIcon let-id>
+      <svg
+        class="nav-ico"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.85"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        @switch (id) {
+          @case ('patrimonio') {
+            <path d="M3 20h18M6 20V10m6 10V4m6 16v-7" />
+          }
+          @case ('mes') {
+            <rect x="4" y="5" width="16" height="15" rx="2" />
+            <path d="M4 10h16M9 3v4m6-4v4" />
+          }
+          @case ('gastos') {
+            <path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Z" />
+            <path d="M9 8h6M9 12h6M9 16h3" />
+          }
+          @case ('fondos') {
+            <circle cx="12" cy="12" r="8" />
+            <path d="M12 4v8l5.5 3.5" />
+          }
+          @case ('rendimiento') {
+            <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
+          }
+          @case ('fiscalidad') {
+            <path d="M12 3v18M5 8h14M6 8l-2 6h4l-2-6zm12 0l-2 6h4l-2-6zM8 21h8" />
+          }
+          @case ('datos') {
+            <path
+              d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm4 5h6m-6 4h6m-6 4h3"
+            />
+          }
+        }
+      </svg>
+    </ng-template>
+
     <header class="topbar">
       <div class="topbar-inner">
         <a routerLink="/patrimonio" class="brand-group" aria-label="Ir a Patrimonio">
@@ -33,7 +78,7 @@ export interface NavItem {
         </a>
 
         <nav class="main-nav" aria-label="Navegación principal">
-          @for (p of pestanas; track p.id) {
+          @for (p of pestanasPrincipales; track p.id) {
             <a
               [routerLink]="p.ruta"
               routerLinkActive="on"
@@ -42,78 +87,98 @@ export interface NavItem {
               [attr.aria-current]="rla.isActive ? 'page' : null"
               (click)="store.tabActiva.set(p.id)"
             >
-              <svg
-                class="nav-ico"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.85"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                @switch (p.id) {
-                  @case ('patrimonio') {
-                    <path d="M3 20h18M6 20V10m6 10V4m6 16v-7" />
-                  }
-                  @case ('mes') {
-                    <rect x="4" y="5" width="16" height="15" rx="2" />
-                    <path d="M4 10h16M9 3v4m6-4v4" />
-                  }
-                  @case ('gastos') {
-                    <path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Z" />
-                    <path d="M9 8h6M9 12h6M9 16h3" />
-                  }
-                  @case ('fondos') {
-                    <circle cx="12" cy="12" r="8" />
-                    <path d="M12 4v8l5.5 3.5" />
-                  }
-                  @case ('rendimiento') {
-                    <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
-                  }
-                  @case ('fiscalidad') {
-                    <path d="M12 3v18M5 8h14M6 8l-2 6h4l-2-6zm12 0l-2 6h4l-2-6zM8 21h8" />
-                  }
-                  @case ('datos') {
-                    <path
-                      d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm4 5h6m-6 4h6m-6 4h3"
-                    />
-                  }
-                }
-              </svg>
+              <ng-container
+                [ngTemplateOutlet]="navIcon"
+                [ngTemplateOutletContext]="{ $implicit: p.id }"
+              />
               <span class="nav-label">{{ p.etiqueta }}</span>
             </a>
           }
+
+          @for (p of pestanasMas; track p.id) {
+            <a
+              [routerLink]="p.ruta"
+              routerLinkActive="on"
+              #rlaDesk="routerLinkActive"
+              class="nav-tab nav-tab--desktop-only"
+              [attr.aria-current]="rlaDesk.isActive ? 'page' : null"
+              (click)="store.tabActiva.set(p.id)"
+            >
+              <ng-container
+                [ngTemplateOutlet]="navIcon"
+                [ngTemplateOutletContext]="{ $implicit: p.id }"
+              />
+              <span class="nav-label">{{ p.etiqueta }}</span>
+            </a>
+          }
+
+          <a
+            [routerLink]="pestanaDatos.ruta"
+            routerLinkActive="on"
+            #rlaDatos="routerLinkActive"
+            class="nav-tab"
+            [attr.aria-current]="rlaDatos.isActive ? 'page' : null"
+            (click)="store.tabActiva.set(pestanaDatos.id)"
+          >
+            <ng-container
+              [ngTemplateOutlet]="navIcon"
+              [ngTemplateOutletContext]="{ $implicit: pestanaDatos.id }"
+            />
+            <span class="nav-label">{{ pestanaDatos.etiqueta }}</span>
+          </a>
+
+          <div
+            #masWrap
+            class="nav-more-wrap nav-tab--mobile-only"
+            (click)="$event.stopPropagation()"
+            (focusout)="alPerderFocoMas($event, masWrap)"
+          >
+            <button
+              #masTrigger
+              type="button"
+              class="nav-tab nav-more-btn"
+              [class.on]="masActivo()"
+              [attr.aria-expanded]="masAbierto()"
+              aria-controls="nav-more-panel"
+              (click)="alternarMas()"
+            >
+              <svg class="nav-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="5" cy="12" r="1.75" fill="currentColor" />
+                <circle cx="12" cy="12" r="1.75" fill="currentColor" />
+                <circle cx="19" cy="12" r="1.75" fill="currentColor" />
+              </svg>
+              <span class="nav-label">Más</span>
+            </button>
+
+            @if (masAbierto()) {
+              <ul id="nav-more-panel" class="nav-more-panel" aria-label="Más secciones">
+                @for (p of pestanasMas; track p.id) {
+                  <li>
+                    <a
+                      [routerLink]="p.ruta"
+                      routerLinkActive="on"
+                      #rlaMas="routerLinkActive"
+                      class="nav-more-item"
+                      [attr.aria-current]="rlaMas.isActive ? 'page' : null"
+                      (click)="seleccionarDesdeMas(p.id)"
+                    >
+                      <ng-container
+                        [ngTemplateOutlet]="navIcon"
+                        [ngTemplateOutletContext]="{ $implicit: p.id }"
+                      />
+                      <span class="nav-more-item-label">{{ p.etiqueta }}</span>
+                      @if (rlaMas.isActive) {
+                        <span class="nav-more-active-dot" aria-hidden="true"></span>
+                      }
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
         </nav>
 
         <div class="topbar-actions">
-          <a
-            routerLink="/datos"
-            routerLinkActive="on"
-            #rlaDatos="routerLinkActive"
-            class="btn-secundario btn-sm topbar-btn topbar-datos-link"
-            [attr.aria-current]="rlaDatos.isActive ? 'page' : null"
-            aria-label="Mis datos"
-            capTooltip="Mis datos: productos, movimientos, saldos y copias"
-            capTooltipPlacement="bottom"
-            (click)="store.tabActiva.set('datos')"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.85"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path
-                d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm4 5h6m-6 4h6m-6 4h3"
-              />
-            </svg>
-            <span class="topbar-label">Datos</span>
-          </a>
-
           <button
             type="button"
             class="btn-secundario btn-sm topbar-btn"
@@ -149,32 +214,35 @@ export interface NavItem {
           @if (store.usuario(); as u) {
             <div class="user-menu" (click)="$event.stopPropagation()">
               <button
+                #userMenuTrigger
                 type="button"
                 class="user-menu-btn"
                 [attr.aria-expanded]="menuAbierto()"
+                aria-controls="user-menu-panel"
                 aria-haspopup="menu"
+                [attr.aria-label]="
+                  'Cuenta de ' + (u.nombre || u.email) + ' (' + etiquetaPlanBadge() + ')'
+                "
                 (click)="alternarMenu()"
                 capTooltip="Cuenta, tema y ajustes"
                 capTooltipPlacement="bottom"
               >
-                <span class="user-avatar" aria-hidden="true"
-                  ><svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.85"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    width="14"
-                    height="14"
-                    aria-hidden="true"
-                  >
-                    <circle cx="12" cy="8" r="4" />
-                    <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg
-                ></span>
+                <svg
+                  class="user-menu-ico"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.85"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
+                </svg>
                 <span class="user-menu-name">{{ u.nombre || u.email }}</span>
                 <span
-                  class="plan-badge"
+                  class="plan-badge user-menu-plan"
                   [class.plan-badge--fundador]="store.esFundador()"
                   [class.plan-badge--pro]="store.esPro() && !store.enTrial() && !store.esFundador()"
                   [class.plan-badge--trial]="store.enTrial()"
@@ -186,7 +254,7 @@ export interface NavItem {
               </button>
 
               @if (menuAbierto()) {
-                <div class="user-menu-panel" role="menu">
+                <div id="user-menu-panel" class="user-menu-panel" role="menu">
                   <div class="user-menu-head">
                     <span class="user-avatar" aria-hidden="true"
                       ><svg
@@ -220,28 +288,6 @@ export interface NavItem {
                       <small>{{ u.email }}</small>
                     </span>
                   </div>
-
-                  <a
-                    routerLink="/datos"
-                    class="user-menu-item"
-                    role="menuitem"
-                    (click)="cerrarMenu(); store.tabActiva.set('datos')"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.85"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm4 5h6m-6 4h6m-6 4h3"
-                      />
-                    </svg>
-                    Mis datos
-                  </a>
 
                   <a
                     routerLink="/ajustes"
@@ -376,24 +422,94 @@ export interface NavItem {
 })
 export class NavbarComponent {
   readonly store = inject(PortfolioStoreService);
+  private readonly router = inject(Router);
+
+  readonly masTrigger = viewChild<ElementRef<HTMLButtonElement>>('masTrigger');
+  readonly userMenuTrigger = viewChild<ElementRef<HTMLButtonElement>>('userMenuTrigger');
 
   readonly menuAbierto = signal(false);
+  readonly masAbierto = signal(false);
 
-  readonly pestanas: NavItem[] = [
+  readonly pestanasPrincipales: NavItem[] = [
     { id: 'patrimonio', ruta: '/patrimonio', etiqueta: 'Patrimonio' },
     { id: 'mes', ruta: '/mes', etiqueta: 'Este mes' },
     { id: 'gastos', ruta: '/gastos', etiqueta: 'Gastos' },
     { id: 'fondos', ruta: '/productos', etiqueta: 'Productos' },
+  ];
+
+  readonly pestanaDatos: NavItem = { id: 'datos', ruta: '/datos', etiqueta: 'Mis datos' };
+
+  readonly pestanasMas: NavItem[] = [
     { id: 'rendimiento', ruta: '/rendimiento', etiqueta: 'Rendimiento' },
     { id: 'fiscalidad', ruta: '/fiscalidad', etiqueta: 'Fiscalidad' },
   ];
 
+  readonly pestanas: NavItem[] = [
+    ...this.pestanasPrincipales,
+    ...this.pestanasMas,
+    this.pestanaDatos,
+  ];
+
+  private readonly rutaActual = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      tap(() => this.cerrarMenus()),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  readonly masActivo = computed(() => {
+    const url = this.rutaActual();
+    return this.pestanasMas.some(
+      (p) => url === p.ruta || url.startsWith(`${p.ruta}/`) || url.startsWith(`${p.ruta}?`),
+    );
+  });
+
   alternarMenu(): void {
+    this.masAbierto.set(false);
     this.menuAbierto.update((v) => !v);
   }
 
   cerrarMenu(): void {
     this.menuAbierto.set(false);
+  }
+
+  alternarMas(): void {
+    this.menuAbierto.set(false);
+    this.masAbierto.update((v) => !v);
+  }
+
+  cerrarMas(): void {
+    this.masAbierto.set(false);
+  }
+
+  cerrarMenus(): void {
+    this.menuAbierto.set(false);
+    this.masAbierto.set(false);
+  }
+
+  seleccionarDesdeMas(id: TabId): void {
+    this.store.tabActiva.set(id);
+    this.cerrarMas();
+  }
+
+  alPulsarEscape(): void {
+    const estabaMasAbierto = this.masAbierto();
+    const estabaMenuAbierto = this.menuAbierto();
+    this.cerrarMenus();
+    if (estabaMasAbierto) {
+      this.masTrigger()?.nativeElement.focus();
+    } else if (estabaMenuAbierto) {
+      this.userMenuTrigger()?.nativeElement.focus();
+    }
+  }
+
+  alPerderFocoMas(event: FocusEvent, contenedor: HTMLElement): void {
+    if (!this.masAbierto()) return;
+    if (event.relatedTarget instanceof Node && !contenedor.contains(event.relatedTarget)) {
+      this.cerrarMas();
+    }
   }
 
   abrirPerfil(): void {

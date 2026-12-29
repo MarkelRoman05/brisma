@@ -166,4 +166,198 @@ describe('GastosTabComponent', () => {
     expect(el.querySelector('.pro-gate-overlay')).toBeTruthy();
     expect(el.textContent).toContain('Ya tienes datos en 4 meses');
   });
+
+  it('mueve Añadir gasto a un modal nativo, añade botón encima de la tabla y FAB, y quita Traer fijos', async () => {
+    auth.usuario.set({
+      id: 1,
+      email: 'pro@ejemplo.com',
+      nombre: 'Ana',
+      suscripcion: {
+        plan: 'founding',
+        estado: 'active',
+        proveedor: 'poc',
+        esPro: true,
+        enTrial: false,
+        diasTrialRestantes: 0,
+        esFundador: true,
+        trialFin: null,
+        periodoInicio: null,
+        periodoFin: null,
+        cancelarAlFinal: false,
+      },
+    });
+
+    const fixture = TestBed.createComponent(GastosTabComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/gastos').flush(panelGastosDemo());
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const comp = fixture.componentInstance;
+    const filtros = el.querySelector('.gastos-filtros-bar');
+    const tableBar = el.querySelector('.gastos-table-bar');
+    const listCount = el.querySelector('.gastos-list-count');
+    const tabla = el.querySelector('.gastos-tabla');
+    const graficos = el.querySelector('.dos-columnas');
+    const tableAddBtn = el.querySelector('.gastos-table-add-btn') as HTMLButtonElement | null;
+    const fab = el.querySelector('.gastos-fab') as HTMLButtonElement | null;
+    const dialog = el.querySelector('dialog.gastos-add-dialog') as HTMLDialogElement | null;
+    const menuBtn = el.querySelector('.gastos-mobile-menu-btn') as HTMLButtonElement | null;
+
+    expect(tabla).toBeTruthy();
+    expect(graficos).toBeTruthy();
+    expect(el.querySelector('.gastos-add-card')).toBeNull();
+    expect(el.querySelector('.gastos-list-title')).toBeNull();
+    expect(el.textContent).not.toContain('Gastos de Diciembre 2026');
+    expect(tabla!.compareDocumentPosition(graficos!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Orden: filtros -> barra con "Mostrando X de X registros" y botón Añadir gasto -> tabla
+    expect(filtros).toBeTruthy();
+    expect(tableBar).toBeTruthy();
+    expect(listCount?.textContent?.trim()).toBe('Mostrando 1 de 1 registros');
+    expect(tableAddBtn).toBeTruthy();
+    expect(tableAddBtn!.textContent?.trim()).toContain('Añadir gasto');
+    expect(filtros!.compareDocumentPosition(tableBar!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tableBar!.compareDocumentPosition(tabla!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(fab).toBeTruthy();
+    expect(fab!.getAttribute('aria-label')).toBe('Añadir gasto');
+    expect(fab!.querySelector('.gastos-fab-label')?.textContent?.trim()).toBe('Añadir gasto');
+
+    // Menú móvil de tres puntitos con Descargar CSV
+    expect(menuBtn).toBeTruthy();
+    expect(menuBtn!.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelector('.gastos-mobile-menu-panel')).toBeNull();
+
+    menuBtn!.click();
+    fixture.detectChanges();
+    expect(comp.menuMovilAbierto()).toBe(true);
+    expect(menuBtn!.getAttribute('aria-expanded')).toBe('true');
+    const menuPanel = el.querySelector('.gastos-mobile-menu-panel');
+    expect(menuPanel).toBeTruthy();
+    expect(menuPanel!.textContent).toContain('Descargar CSV');
+
+    // Cerrar con click fuera
+    document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(comp.menuMovilAbierto()).toBe(false);
+    expect(el.querySelector('.gastos-mobile-menu-panel')).toBeNull();
+
+    // Reabrir y cerrar con Escape
+    menuBtn!.click();
+    fixture.detectChanges();
+    expect(comp.menuMovilAbierto()).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(comp.menuMovilAbierto()).toBe(false);
+
+    // Menú de tres puntitos en cada fila de la tabla (Editar / Eliminar)
+    expect(el.querySelector('.gastos-row-actions')).toBeNull();
+    const rowMenuBtn = el.querySelector('.gastos-row-menu-btn') as HTMLButtonElement | null;
+    expect(rowMenuBtn).toBeTruthy();
+    expect(rowMenuBtn!.getAttribute('aria-expanded')).toBe('false');
+
+    rowMenuBtn!.click();
+    fixture.detectChanges();
+    expect(rowMenuBtn!.getAttribute('aria-expanded')).toBe('true');
+    const rowMenuPanel = el.querySelector('.gastos-row-menu-panel');
+    expect(rowMenuPanel).toBeTruthy();
+    const rowBtns = Array.from(rowMenuPanel!.querySelectorAll('button'));
+    expect(rowBtns.map((b) => b.textContent?.trim())).toEqual(['Editar', 'Eliminar']);
+
+    // Pulsar Editar cierra el menú y abre modalGastoEditar
+    rowBtns[0].click();
+    fixture.detectChanges();
+    expect(el.querySelector('.gastos-row-menu-panel')).toBeNull();
+    expect(comp.gastosStore.modalGastoEditar()?.id).toBe(10);
+    comp.gastosStore.modalGastoEditar.set(null);
+    fixture.detectChanges();
+
+    // Reabrir y pulsar Eliminar cierra el menú y abre confirmación
+    rowMenuBtn!.click();
+    fixture.detectChanges();
+    const delBtn = el.querySelector('.gastos-row-menu-item--danger') as HTMLButtonElement | null;
+    expect(delBtn).toBeTruthy();
+    delBtn!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.gastos-row-menu-panel')).toBeNull();
+    expect(portfolioStore.confirmacionActiva()).toBeTruthy();
+    portfolioStore.cerrarConfirmacion();
+    fixture.detectChanges();
+
+    // Dialog cerrado inicialmente
+    expect(dialog).toBeTruthy();
+    expect(dialog!.hasAttribute('open')).toBe(false);
+    expect(comp.modalAltaAbierto()).toBe(false);
+
+    // Abrir desde el FAB
+    fab!.click();
+    fixture.detectChanges();
+    expect(comp.modalAltaAbierto()).toBe(true);
+    expect(dialog!.hasAttribute('open')).toBe(true);
+
+    // Contenido del formulario dentro del modal
+    expect(dialog!.querySelector('#gastos-add-titulo')?.textContent?.trim()).toBe('Añadir gasto');
+    const inputImporte = dialog!.querySelector('#gasto-importe') as HTMLInputElement | null;
+    expect(inputImporte).toBeTruthy();
+    const checkbox = dialog!.querySelector('#gasto-fijo') as HTMLInputElement | null;
+    expect(checkbox).toBeTruthy();
+    expect(checkbox!.type).toBe('checkbox');
+
+    const editCatsBtn = dialog!.querySelector('.gastos-edit-cats-btn') as HTMLButtonElement | null;
+    const catPills = dialog!.querySelector('.gastos-cat-pills');
+    expect(editCatsBtn?.textContent?.trim()).toContain('Editar categorías');
+    expect(catPills).toBeTruthy();
+    expect(
+      editCatsBtn!.compareDocumentPosition(catPills!) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    // Editar categorías cierra temporalmente el dialog y lo reabre al cerrar categorías
+    editCatsBtn!.click();
+    fixture.detectChanges();
+    expect(comp.gastosStore.modalCategoriasAbierto()).toBe(true);
+    expect(dialog!.hasAttribute('open')).toBe(false);
+
+    comp.gastosStore.modalCategoriasAbierto.set(false);
+    fixture.detectChanges();
+    expect(comp.modalAltaAbierto()).toBe(true);
+    expect(dialog!.hasAttribute('open')).toBe(true);
+
+    // Cerrar y volver a abrir desde el botón encima de la tabla
+    const closeBtn = dialog!.querySelector('.btn-cerrar') as HTMLButtonElement | null;
+    expect(closeBtn).toBeTruthy();
+    closeBtn!.click();
+    fixture.detectChanges();
+    expect(comp.modalAltaAbierto()).toBe(false);
+    expect(dialog!.hasAttribute('open')).toBe(false);
+
+    tableAddBtn!.click();
+    fixture.detectChanges();
+    expect(comp.modalAltaAbierto()).toBe(true);
+    expect(dialog!.hasAttribute('open')).toBe(true);
+
+    // Enviar gasto válido: POST, reseteo y cierre del modal
+    comp.nuevoImporte = '42,50';
+    comp.nuevaNota = 'Compra';
+    comp.nuevoEsFijo = true;
+    const promesaAlta = comp.anotarRapido();
+    const req = httpMock.expectOne('/api/gastos');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.importe).toBe(42.5);
+    expect(req.request.body.nota).toBe('Compra');
+    expect(req.request.body.esRecurrente).toBe(true);
+    req.flush(panelGastosDemo());
+    await promesaAlta;
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(comp.nuevoImporte).toBe('');
+    expect(comp.nuevaNota).toBe('');
+    expect(comp.nuevoEsFijo).toBe(false);
+    expect(comp.modalAltaAbierto()).toBe(false);
+    expect(dialog!.hasAttribute('open')).toBe(false);
+
+    // No existe el botón Traer fijos
+    expect(el.textContent).not.toContain('Traer fijos');
+  });
 });

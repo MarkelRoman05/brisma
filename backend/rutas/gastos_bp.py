@@ -71,9 +71,12 @@ def api_gastos_listar():
             bloqueo = _comprobar_mes_free(mes, todos, sub)
             if bloqueo is not None:
                 return bloqueo
+        auto_creados = mod_gastos.sincronizar_recurrentes_hasta(store, mes)
+        if auto_creados > 0:
+            todos = store.listar_gastos()
         payload = mod_gastos.construir_payload_mes(todos, cats, mes)
         resp = planes.aplicar_gating_gastos(payload, sub)
-    return jsonify(ok=True, **resp)
+    return jsonify(ok=True, recurrentesAutoCreados=auto_creados, **resp)
 
 
 @gastos_bp.get("/api/gastos/media")
