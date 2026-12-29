@@ -2,7 +2,7 @@
 """
 planes.py  ·  Catálogo de planes, resolución de acceso y sanitización de payload
 ================================================================================
-Fuente única de verdad para Gratis vs. Capitalia Pro (Plan Fundador y Mensual).
+Fuente única de verdad para Gratis vs. Brisma Pro (Plan Fundador y Mensual).
 """
 
 import copy
@@ -63,7 +63,7 @@ CATALOGO_PLANES = [
         "equivalente": "1 €/mes",
         "badge": "Ahorra 66 % · Primeros 200 usuarios",
         "destacado": True,
-        "descripcion": "Precio bloqueado de por vida para los primeros 200 inversores de Capitalia.",
+        "descripcion": "Precio bloqueado de por vida para los primeros 200 inversores de Brisma.",
         "prestaciones": [
             "Productos y carteras indexadas ilimitadas",
             "Precios en tiempo real y cierre mensual histórico completo",
@@ -87,9 +87,9 @@ CATALOGO_PLANES = [
         "equivalente": "Sin permanencia",
         "badge": None,
         "destacado": False,
-        "descripcion": "Todo Capitalia Pro con flexibilidad total mes a mes.",
+        "descripcion": "Todo Brisma Pro con flexibilidad total mes a mes.",
         "prestaciones": [
-            "Todas las funciones de Capitalia Pro incluidas",
+            "Todas las funciones de Brisma Pro incluidas",
             "Fiscalidad IRPF Común + Foral País Vasco y Navarra",
             "Sin compromiso anual: cancela cuando quieras",
         ],

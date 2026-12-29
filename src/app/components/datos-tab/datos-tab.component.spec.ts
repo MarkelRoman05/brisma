@@ -117,7 +117,7 @@ describe('DatosTabComponent y ProductosSubtabComponent', () => {
     expect(emitSpy).not.toHaveBeenCalled();
     expect(errorSpy).toHaveBeenCalledTimes(1);
     expect(errorSpy).toHaveBeenCalledWith(
-      'Has alcanzado el límite de 8 productos del plan Gratis. Pasa a Capitalia Pro para productos ilimitados.',
+      'Has alcanzado el límite de 8 productos del plan Gratis. Pasa a Brisma Pro para productos ilimitados.',
       { feature: 'max_productos' },
     );
   });

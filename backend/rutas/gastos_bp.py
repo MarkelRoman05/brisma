@@ -37,7 +37,7 @@ def _comprobar_mes_free(mes, gastos_todos, sub):
     if mes not in permitidos:
         return planes.respuesta_requiere_pro(
             "gastos_pro",
-            "El histórico de gastos anterior a los últimos 3 meses está incluido en Capitalia Pro.",
+            "El histórico de gastos anterior a los últimos 3 meses está incluido en Brisma Pro.",
         )
     return None
 
@@ -201,7 +201,7 @@ def api_gastos_copiar_recurrentes():
             if mes_destino not in permitidos:
                 return planes.respuesta_requiere_pro(
                     "gastos_pro",
-                    "El histórico de gastos anterior a los últimos 3 meses está incluido en Capitalia Pro.",
+                    "El histórico de gastos anterior a los últimos 3 meses está incluido en Brisma Pro.",
                 )
         creados, omitidos = store.copiar_recurrentes(mes_origen, mes_destino)
         resp = _construir_respuesta_mes(store, mes_destino, sub)
@@ -248,7 +248,7 @@ def api_gastos_categorias_crear():
     if not sub["esPro"] and limpio.get("presupuestoMensual") is not None:
         return planes.respuesta_requiere_pro(
             "gastos_pro",
-            "Los presupuestos mensuales por categoría están incluidos en Capitalia Pro.",
+            "Los presupuestos mensuales por categoría están incluidos en Brisma Pro.",
         )
 
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
@@ -258,7 +258,7 @@ def api_gastos_categorias_crear():
             if not sub["esPro"] and store.contar_categorias_activas() >= planes.LIMITES_FREE["maxCategoriasGastos"]:
                 return planes.respuesta_requiere_pro(
                     "gastos_pro",
-                    f"El plan Gratis permite hasta {planes.LIMITES_FREE['maxCategoriasGastos']} categorías activas. Pásate a Capitalia Pro para crear categorías ilimitadas.",
+                    f"El plan Gratis permite hasta {planes.LIMITES_FREE['maxCategoriasGastos']} categorías activas. Pásate a Brisma Pro para crear categorías ilimitadas.",
                 )
             cat, cats = store.crear_categoria(
                 nombre=limpio["nombre"],
@@ -309,7 +309,7 @@ def api_gastos_categorias_actualizar(cat_id):
         if not sub["esPro"] and "presupuestoMensual" in limpio and limpio["presupuestoMensual"] is not None:
             return planes.respuesta_requiere_pro(
                 "gastos_pro",
-                "Los presupuestos mensuales por categoría están incluidos en Capitalia Pro.",
+                "Los presupuestos mensuales por categoría están incluidos en Brisma Pro.",
             )
 
         if (
@@ -382,7 +382,7 @@ def api_gastos_exportar_csv():
     if not sub["esPro"]:
         return planes.respuesta_requiere_pro(
             "gastos_pro",
-            "La exportación de gastos a CSV está incluida en Capitalia Pro.",
+            "La exportación de gastos a CSV está incluida en Brisma Pro.",
         )
 
     anio_raw = (request.args.get("anio") or "").strip()
@@ -391,13 +391,13 @@ def api_gastos_exportar_csv():
         if not re.fullmatch(r"\d{4}", anio_raw) or not (1950 <= int(anio_raw) <= 2150):
             return jsonify(ok=False, error="El año indicado no es válido.", errores=["El año indicado no es válido."]), 400
         filtro = anio_raw
-        nombre = f"capitalia_gastos_{anio_raw}.csv"
+        nombre = f"brisma_gastos_{anio_raw}.csv"
     else:
         mes = mod_gastos.normalizar_mes(mes_raw, defecto_hoy=True)
         if not mes:
             return jsonify(ok=False, error="El mes indicado no es válido.", errores=["El mes indicado no es válido."]), 400
         filtro = mes
-        nombre = f"capitalia_gastos_{mes}.csv"
+        nombre = f"brisma_gastos_{mes}.csv"
 
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
     with srv._obtener_cerrojo(uid):

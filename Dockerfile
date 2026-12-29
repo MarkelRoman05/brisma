@@ -20,7 +20,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ ./backend/
 COPY demo/ ./demo/
-COPY --from=frontend-builder /build/dist/capitalia/browser ./dist/capitalia/browser
+COPY --from=frontend-builder /build/dist/brisma/browser ./dist/brisma/browser
 
 RUN useradd -u 1001 -m -s /usr/sbin/nologin capitalia \
     && mkdir -p /app/datos \

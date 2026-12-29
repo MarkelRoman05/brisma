@@ -8,7 +8,7 @@ description: >-
 
 # Auditoría UI, Accesibilidad (WCAG AA) y Angular v22+
 
-Checklist obligatoria antes de dar por terminado cualquier cambio visual o estructural en el frontend de Capitalia.
+Checklist obligatoria antes de dar por terminado cualquier cambio visual o estructural en el frontend de Brisma.
 
 ## 1. Regla Crítica de Angular `[class]`
 - **NUNCA** combines `class="clase-base ..."` estático con `[class]="expresion"` en el mismo elemento HTML: en Angular `[class]="..."` sobrescribe completamente el atributo `class` estático y borra `clase-base`.

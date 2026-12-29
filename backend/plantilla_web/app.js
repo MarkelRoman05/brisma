@@ -1115,7 +1115,7 @@
   function pintar() { pintaComun(); pintarTab(); }
 
   /* ---------------------------------------------- arranque */
-  document.title = "Capitalia · " + (D.titular || "Mi patrimonio");
+  document.title = "Brisma · " + (D.titular || "Mi patrimonio");
   $("#marcaTexto").textContent = D.titular || "Mi patrimonio";
   $("#metaFecha").textContent = "Datos a " + G.fmtFecha(D.fechaExtracto);
 

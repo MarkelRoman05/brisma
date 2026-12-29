@@ -14,7 +14,7 @@ import { LogoComponent } from '../logo/logo.component';
       <div class="footer-brand-info">
         <div class="footer-logo-row">
           <cap-logo class="footer-logo" [size]="20" />
-          <strong>Capitalia</strong>
+          <strong>Brisma</strong>
         </div>
         @if (store.datos()?.fechaExtracto) {
           <span class="footer-meta">

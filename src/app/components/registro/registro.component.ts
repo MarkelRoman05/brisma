@@ -16,14 +16,14 @@ import { IconComponent } from '../icon/icon.component';
       <div class="auth-centered-shell">
         <div class="auth-centered-brand">
           <cap-logo [size]="34" variant="dark" />
-          <span class="auth-centered-brand-name">Capitalia</span>
+          <span class="auth-centered-brand-name">Brisma</span>
         </div>
 
         <div class="auth-card">
           <div class="auth-card-header">
             <h2 class="auth-title">Crear cuenta</h2>
             <p class="auth-sub">
-              Registrate en Capitalia y empieza a auditar tu patrimonio con métricas profesionales
+              Registrate en Brisma y empieza a auditar tu patrimonio con métricas profesionales
               de inversión.
             </p>
           </div>
@@ -101,7 +101,7 @@ import { IconComponent } from '../icon/icon.component';
                 <cap-icon name="spinner" [size]="15" [spin]="true" />
                 <span>Creando tu cuenta…</span>
               } @else {
-                <span>Crear cuenta en Capitalia</span>
+                <span>Crear cuenta en Brisma</span>
               }
             </button>
           </form>

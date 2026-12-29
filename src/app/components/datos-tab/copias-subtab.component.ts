@@ -74,7 +74,7 @@ import { ProGateComponent } from '../shared/pro-gate.component';
         <div>
           <h2 class="card-title">Puntos de restauración automáticos en nuestra base de datos</h2>
           <p class="card-sub">
-            Capitalia guarda una copia instantánea antes de cualquier importación, vaciado o
+            Brisma guarda una copia instantánea antes de cualquier importación, vaciado o
             restauración.
           </p>
         </div>

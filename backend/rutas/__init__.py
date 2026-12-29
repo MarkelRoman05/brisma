@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Registro modular de Blueprints de la API REST de Capitalia."""
+"""Registro modular de Blueprints de la API REST de Brisma."""
 
 from .auth_bp import auth_bp
 from .billing_bp import billing_bp

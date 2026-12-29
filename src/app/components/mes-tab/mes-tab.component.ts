@@ -65,7 +65,7 @@ interface FilaDetalleMes {
                   >{{ d.resumenMensualOcultos }}
                   {{ d.resumenMensualOcultos === 1 ? 'mes anterior' : 'meses anteriores' }}</strong
                 >
-                disponibles en Capitalia Pro.
+                disponibles en Brisma Pro.
               </span>
             </span>
             <a
@@ -74,7 +74,7 @@ interface FilaDetalleMes {
               class="btn-primario btn-sm"
               style="text-decoration: none"
             >
-              Ver Capitalia Pro
+              Ver Brisma Pro
             </a>
           </div>
         }

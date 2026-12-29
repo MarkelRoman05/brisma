@@ -14,14 +14,14 @@ import { IconComponent } from '../icon/icon.component';
       <div class="auth-centered-shell">
         <div class="auth-centered-brand">
           <cap-logo [size]="34" variant="dark" />
-          <span class="auth-centered-brand-name">Capitalia</span>
+          <span class="auth-centered-brand-name">Brisma</span>
         </div>
 
         <div class="auth-card">
           <div class="auth-card-header">
             <h2 class="auth-title">Iniciar sesión</h2>
             <p class="auth-sub">
-              Accede a tu área privada de Capitalia para gestionar tu patrimonio y analizar tus
+              Accede a tu área privada de Brisma para gestionar tu patrimonio y analizar tus
               inversiones.
             </p>
           </div>
@@ -80,7 +80,7 @@ import { IconComponent } from '../icon/icon.component';
           </form>
 
           <div class="auth-switch-prompt">
-            <span>¿Todavía no tienes cuenta en Capitalia?</span>
+            <span>¿Todavía no tienes cuenta en Brisma?</span>
             <a routerLink="/registro" class="btn-link">Crea una cuenta gratis</a>
           </div>
         </div>

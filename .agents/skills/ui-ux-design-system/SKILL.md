@@ -1,12 +1,12 @@
 ---
 name: ui-ux-design-system
 description: >-
-  Guides the visual design system of Capitalia with Carbono Arquitectónico & Libro Cromático aesthetics.
+  Guides the visual design system of Brisma with Carbono Arquitectónico & Libro Cromático aesthetics.
   Use when designing or styling components, updating CSS tokens, adjusting light/dark themes,
   product palettes, typography, borders, spacing, or semantic color palettes.
 ---
 
-# UI/UX Design System — Capitalia (Carbono Arquitectónico y Libro Cromático)
+# UI/UX Design System — Brisma (Carbono Arquitectónico y Libro Cromático)
 
 Sistema de diseño contemporáneo inspirado en instrumentación de precisión y arquitectura editorial. La carcasa de la web se mantiene neutra (negro carbón mate, alabastro y latón) con jerarquía gobernada por bordes de `1px`, mientras cada producto de inversión, plan o cuenta proyecta su propia micro-paleta cromática.
 

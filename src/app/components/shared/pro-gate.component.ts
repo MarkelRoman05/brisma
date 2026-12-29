@@ -20,7 +20,7 @@ import { IconComponent } from '../icon/icon.component';
         <div class="pro-gate-overlay" role="region" [attr.aria-label]="titulo()">
           <span class="plan-badge plan-badge--pro">
             <cap-icon name="crown" [size]="12" />
-            <span>Capitalia Pro</span>
+            <span>Brisma Pro</span>
           </span>
           <h4 class="pro-gate-titulo">{{ titulo() }}</h4>
           @if (teaser()) {

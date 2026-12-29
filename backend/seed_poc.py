@@ -480,7 +480,7 @@ def _upsert_usuario_poc(email, nombre, password, provincia, perfil_fiscal, plan,
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Crea/actualiza los 2 usuarios PoC de Capitalia.")
+    parser = argparse.ArgumentParser(description="Crea/actualiza los 2 usuarios PoC de Brisma.")
     parser.add_argument("--force", action="store_true", help="Permite ejecutar aunque CAPITALIA_BILLING_MODE != 'poc'.")
     args = parser.parse_args()
 

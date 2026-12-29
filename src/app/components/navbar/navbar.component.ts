@@ -73,7 +73,7 @@ export interface NavItem {
             <cap-logo class="brand-logo" [size]="30" />
           </span>
           <span class="brand-texts">
-            <span class="brand-name">Capitalia</span>
+            <span class="brand-name">Brisma</span>
           </span>
         </a>
 

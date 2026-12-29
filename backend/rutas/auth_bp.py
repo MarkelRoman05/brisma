@@ -40,11 +40,11 @@ def _enviar_webhook_n8n_reset(webhook_url, webhook_secret, email, nombre, enlace
     nombre_limpio = (nombre or "inversor").strip() or "inversor"
     nombre_html = html_lib.escape(nombre_limpio, quote=True)
     enlace_html = html_lib.escape(enlace, quote=True)
-    asunto = "Restablecer contraseña · Capitalia"
+    asunto = "Restablecer contraseña · Brisma"
 
     texto = (
         f"Hola {nombre_limpio},\n\n"
-        "Has solicitado restablecer tu contraseña en Capitalia.\n"
+        "Has solicitado restablecer tu contraseña en Brisma.\n"
         f"Abre este enlace (válido durante {expira_minutos} minutos):\n\n"
         f"{enlace}\n\n"
         "Si no solicitaste este cambio, puedes ignorar este correo de forma segura."
@@ -56,7 +56,7 @@ def _enviar_webhook_n8n_reset(webhook_url, webhook_secret, email, nombre, enlace
         '<h2 style="margin:0 0 12px;font-size:20px;color:#14161f;">Restablecer contraseña</h2>'
         f'<p style="margin:0 0 14px;line-height:1.55;">Hola <strong>{nombre_html}</strong>,</p>'
         '<p style="margin:0 0 18px;line-height:1.55;">Has solicitado restablecer tu contraseña de acceso en '
-        "<strong>Capitalia</strong>. Pulsa el siguiente botón para elegir una nueva clave:</p>"
+        "<strong>Brisma</strong>. Pulsa el siguiente botón para elegir una nueva clave:</p>"
         f'<p style="margin:0 0 20px;"><a href="{enlace_html}" '
         'style="display:inline-block;padding:12px 20px;background:#2f43c9;color:#ffffff;'
         'text-decoration:none;border-radius:8px;font-weight:600;">Cambiar contraseña</a></p>'
@@ -69,7 +69,7 @@ def _enviar_webhook_n8n_reset(webhook_url, webhook_secret, email, nombre, enlace
 
     payload = json.dumps({
         "evento": "recuperar_contrasena",
-        "app": "Capitalia",
+        "app": "Brisma",
         "email": email,
         "nombre": nombre_limpio,
         "enlace": enlace,
@@ -81,7 +81,7 @@ def _enviar_webhook_n8n_reset(webhook_url, webhook_secret, email, nombre, enlace
 
     headers = {
         "Content-Type": "application/json",
-        "User-Agent": "Capitalia/1.0",
+        "User-Agent": "Brisma/1.0",
     }
     if webhook_secret:
         headers["X-Capitalia-Webhook-Secret"] = webhook_secret

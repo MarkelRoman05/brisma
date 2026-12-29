@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-servidor.py  ·  Servidor API y aplicación web de Capitalia
+servidor.py  ·  Servidor API y aplicación web de Brisma
 ==========================================================
 Sirve la SPA en Angular 22 y expone la API REST modularizada en Blueprints
 (`backend/rutas/`) conectada a PostgreSQL y al motor financiero.
@@ -27,7 +27,7 @@ from . import almacen, buscar, carteras_catalogo, db, exportar, importar, motor,
 from .rutas import registrar_blueprints
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DIST_ANGULAR = os.path.join(RAIZ, "dist", "capitalia", "browser")
+DIST_ANGULAR = os.path.join(RAIZ, "dist", "brisma", "browser")
 PLANTILLA_WEB = os.path.join(RAIZ, "backend", "plantilla_web")
 DATOS_BASE = os.environ.get("CAPITALIA_DATOS") or os.path.join(RAIZ, "datos")
 DEMO = os.path.join(RAIZ, "demo", "cartera.json")
@@ -355,7 +355,7 @@ def valida_copia(cfg):
     if not isinstance(cfg, dict) or not all(
         isinstance(cfg.get(k), list) for k in ("productos", "movimientos", "valoraciones")
     ):
-        raise almacen.ErrorValidacion(["Ese archivo no es una copia de seguridad válida de Capitalia."])
+        raise almacen.ErrorValidacion(["Ese archivo no es una copia de seguridad válida de Brisma."])
     return cfg
 
 
@@ -412,7 +412,7 @@ def main():
         except Exception as e:
             print(f"  [!] Error preparando PostgreSQL: {e}")
 
-    print("\n  CAPITALIA  ·  Gestión de Patrimonio e Inversiones")
+    print("\n  BRISMA  ·  Gestión de Patrimonio e Inversiones")
     print("  " + "-" * 50)
     srv = make_server(HOST, PUERTO, app, threaded=True)
     print(f"  Servidor escuchando en http://{HOST}:{PUERTO}/\n")

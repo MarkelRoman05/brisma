@@ -105,7 +105,7 @@ interface MenuCardActivo {
               <cap-icon name="lock" [size]="15" />
               <span>
                 Has alcanzado el límite de 8 productos del plan Gratis. Puedes seguir editando los
-                existentes o pasar a Capitalia Pro para productos ilimitados.
+                existentes o pasar a Brisma Pro para productos ilimitados.
               </span>
             </span>
             <a
@@ -788,7 +788,7 @@ export class ProductosSubtabComponent {
   onIntentarAnadirProducto(totalActual: number): void {
     if (!this.store.esPro() && totalActual >= 8) {
       this.store.notificarError(
-        'Has alcanzado el límite de 8 productos del plan Gratis. Pasa a Capitalia Pro para productos ilimitados.',
+        'Has alcanzado el límite de 8 productos del plan Gratis. Pasa a Brisma Pro para productos ilimitados.',
         { feature: 'max_productos' },
       );
       return;

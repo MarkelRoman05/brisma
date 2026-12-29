@@ -28,7 +28,7 @@ interface PreguntaAyuda {
           <div class="modal-header pm-header">
             <div class="modal-title-group">
               <span class="modal-kicker">Guía rápida</span>
-              <h3 id="modal-ayuda-titulo">Cómo funciona Capitalia</h3>
+              <h3 id="modal-ayuda-titulo">Cómo funciona Brisma</h3>
             </div>
             <button type="button" class="btn-cerrar" (click)="cerrar()" aria-label="Cerrar">
               <cap-icon name="close" [size]="16" />
@@ -37,7 +37,7 @@ interface PreguntaAyuda {
 
           <div class="pm-body">
             <p class="card-sub" style="margin: 0 0 1.1rem">
-              Capitalia es un gestor patrimonial personal que te permite anotar tus compras, ventas,
+              Brisma es un gestor patrimonial personal que te permite anotar tus compras, ventas,
               traspasos y dividendos de fondos, ETFs, acciones, criptomonedas, renta fija, cuentas
               remuneradas, inmuebles y préstamos hipotecarios. Calcula automáticamente tu
               rentabilidad total, TIR, TWR, X-Ray, fiscalidad IRPF y métricas de riesgo.
@@ -106,7 +106,7 @@ export class AyudaModalComponent {
       id: 'cotizados-vs-saldos',
       pregunta: '¿Cuándo debo usar «Compras y ventas» y cuándo «Saldos y valores»?',
       respuesta:
-        'Usa «Compras y ventas» para productos con cotización automática (fondos indexados, ETFs, acciones y criptomonedas): tú solo anotas cuántas participaciones compraste e importe, y Capitalia actualiza su valor diario con Morningstar, Yahoo Finance o CoinGecko. Usa «Saldos y valores» para cuentas remuneradas, efectivo, inmuebles o préstamos hipotecarios.',
+        'Usa «Compras y ventas» para productos con cotización automática (fondos indexados, ETFs, acciones y criptomonedas): tú solo anotas cuántas participaciones compraste e importe, y Brisma actualiza su valor diario con Morningstar, Yahoo Finance o CoinGecko. Usa «Saldos y valores» para cuentas remuneradas, efectivo, inmuebles o préstamos hipotecarios.',
     },
     {
       id: 'importacion-bancos',
@@ -118,7 +118,7 @@ export class AyudaModalComponent {
       id: 'copias-base-datos',
       pregunta: '¿Qué ocurre si me equivoco al importar o borrar un producto?',
       respuesta:
-        'Antes de cualquier cambio importante (importar, borrar o vaciar), Capitalia guarda automáticamente una instantánea en nuestra base de datos. Puedes restaurar cualquier versión anterior con un solo clic desde «Mis datos → Copias y web».',
+        'Antes de cualquier cambio importante (importar, borrar o vaciar), Brisma guarda automáticamente una instantánea en nuestra base de datos. Puedes restaurar cualquier versión anterior con un solo clic desde «Mis datos → Copias y web».',
     },
   ];
 

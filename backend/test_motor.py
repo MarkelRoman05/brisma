@@ -242,9 +242,9 @@ class ServidorSeguridadYCompresionTests(unittest.TestCase):
             dist_dir = os.path.join(tmp, "dist")
             os.makedirs(dist_dir, exist_ok=True)
             with open(os.path.join(dist_dir, "index.html"), "w", encoding="utf-8") as f:
-                f.write("<html><body>Capitalia</body></html>")
+                f.write("<html><body>Brisma</body></html>")
             with open(os.path.join(dist_dir, "main-AbCd1234.js"), "w", encoding="utf-8") as f:
-                f.write("console.log('capitalia');")
+                f.write("console.log('brisma');")
             with open(os.path.join(dist_dir, "styles-ZyXw9876.css"), "w", encoding="utf-8") as f:
                 f.write("body{margin:0}")
             with open(os.path.join(dist_dir, "font-Q1w2E3r4.woff2"), "wb") as f:

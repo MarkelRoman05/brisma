@@ -97,10 +97,10 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
       @if (store.carteraVacia()) {
         <section class="bienvenida-card">
           <div class="bienvenida-icono"><cap-icon name="sparkle" [size]="28" /></div>
-          <h2>Tu cartera en Capitalia está lista para empezar</h2>
+          <h2>Tu cartera en Brisma está lista para empezar</h2>
           <p>
             Añade tus fondos indexados, ETFs, acciones, criptomonedas, cuentas remuneradas,
-            inmuebles o préstamos. Capitalia descargará automáticamente las cotizaciones históricas
+            inmuebles o préstamos. Brisma descargará automáticamente las cotizaciones históricas
             y calculará tu rentabilidad TIR y FIFO.
           </p>
           <div class="bienvenida-acciones">

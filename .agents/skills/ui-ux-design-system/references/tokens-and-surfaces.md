@@ -1,4 +1,4 @@
-# Tokens, Superficies y Paletas por Producto — Capitalia
+# Tokens, Superficies y Paletas por Producto — Brisma
 
 ## Paleta Global y Capas de Superficie
 

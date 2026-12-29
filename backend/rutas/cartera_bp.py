@@ -164,7 +164,7 @@ def api_guardar_productos_lote():
     if not sub["esPro"]:
         return planes.respuesta_requiere_pro(
             "cartera_lote",
-            "El alta en bloque de carteras indexadas está incluida en Capitalia Pro.",
+            "El alta en bloque de carteras indexadas está incluida en Brisma Pro.",
         )
 
     payload = request.get_json(silent=True) or {}
@@ -411,7 +411,7 @@ def api_guardar(coleccion, ident=None):
             if not es_edicion and len(productos_act) >= max_p:
                 return planes.respuesta_requiere_pro(
                     "max_productos",
-                    f"Has alcanzado el límite de {max_p} productos del plan Gratis. Pasa a Capitalia Pro para productos ilimitados.",
+                    f"Has alcanzado el límite de {max_p} productos del plan Gratis. Pasa a Brisma Pro para productos ilimitados.",
                 )
 
     def fn(cfg):
@@ -524,7 +524,7 @@ def api_copia_descargar():
 
     _, cfg, _, _ = srv.obtener_estado_usuario()
     contenido = json.dumps(cfg, ensure_ascii=False, indent=2).encode("utf-8")
-    nombre = f"copia_capitalia_{dt.date.today().isoformat()}.json"
+    nombre = f"copia_brisma_{dt.date.today().isoformat()}.json"
     return Response(
         contenido,
         mimetype="application/json",
@@ -580,7 +580,7 @@ def api_copia_recuperar():
         if nombre not in permitidas:
             return planes.respuesta_requiere_pro(
                 "copias_historial",
-                f"El plan Gratis permite restaurar las {max_copias} copias en nube más recientes. Pasa a Capitalia Pro para el historial completo.",
+                f"El plan Gratis permite restaurar las {max_copias} copias en nube más recientes. Pasa a Brisma Pro para el historial completo.",
             )
     cfg_recuperada = srv.db.obtener_copia(uid, nombre)
     if not cfg_recuperada:

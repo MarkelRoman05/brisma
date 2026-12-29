@@ -15,9 +15,9 @@ interface PreguntaAyuda {
     <div class="dos-columnas bloque-seccion">
       <section class="panel-card">
         <span class="hero-kicker">Guía rápida</span>
-        <h2 class="card-title">Cómo funciona Capitalia</h2>
+        <h2 class="card-title">Cómo funciona Brisma</h2>
         <p class="card-sub" style="margin-bottom: 1.25rem">
-          Capitalia es un gestor patrimonial personal que te permite anotar tus compras y ventas de
+          Brisma es un gestor patrimonial personal que te permite anotar tus compras y ventas de
           fondos, ETFs, acciones, criptomonedas, cuentas remuneradas, efectivo, inmuebles y
           préstamos hipotecarios. Calcula automáticamente tu rentabilidad total, TIR y TWR y genera
           gráficos de evolución.
@@ -82,7 +82,7 @@ export class AyudaTabComponent {
       id: 'cotizados-vs-saldos',
       pregunta: '¿Cuándo debo usar «Compras y ventas» y cuándo «Saldos y valores»?',
       respuesta:
-        'Usa «Compras y ventas» para productos con cotización automática (fondos indexados, ETFs, acciones y criptomonedas): tú solo anotas cuántas participaciones compraste e importe, y Capitalia actualiza su valor diario con Morningstar, Yahoo Finance o CoinGecko. Usa «Saldos y valores» para cuentas remuneradas, efectivo, inmuebles o préstamos hipotecarios.',
+        'Usa «Compras y ventas» para productos con cotización automática (fondos indexados, ETFs, acciones y criptomonedas): tú solo anotas cuántas participaciones compraste e importe, y Brisma actualiza su valor diario con Morningstar, Yahoo Finance o CoinGecko. Usa «Saldos y valores» para cuentas remuneradas, efectivo, inmuebles o préstamos hipotecarios.',
     },
     {
       id: 'importacion-bancos',
@@ -94,7 +94,7 @@ export class AyudaTabComponent {
       id: 'copias-base-datos',
       pregunta: '¿Qué ocurre si me equivoco al importar o borrar un producto?',
       respuesta:
-        'Antes de cualquier cambio importante (importar, borrar o vaciar), Capitalia guarda automáticamente una instantánea en nuestra base de datos. Puedes restaurar cualquier versión anterior con un solo clic desde «Mis datos → Copias y web».',
+        'Antes de cualquier cambio importante (importar, borrar o vaciar), Brisma guarda automáticamente una instantánea en nuestra base de datos. Puedes restaurar cualquier versión anterior con un solo clic desde «Mis datos → Copias y web».',
     },
   ];
 

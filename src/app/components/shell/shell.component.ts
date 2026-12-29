@@ -57,7 +57,7 @@ import { IconComponent } from '../icon/icon.component';
                       class="toast-action"
                       (click)="store.errorGlobal.set(null); store.alertaPro.set(null)"
                     >
-                      Ver Capitalia Pro
+                      Ver Brisma Pro
                     </a>
                   }
                 </span>
@@ -84,7 +84,7 @@ import { IconComponent } from '../icon/icon.component';
               <cap-icon name="alert" [size]="15" />
               @if (store.suscripcion()?.estado === 'past_due') {
                 <span
-                  >Tu pago está pendiente. Actualiza tu plan para no perder el acceso a Capitalia
+                  >Tu pago está pendiente. Actualiza tu plan para no perder el acceso a Brisma
                   Pro.</span
                 >
               } @else {

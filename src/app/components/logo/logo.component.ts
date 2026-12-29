@@ -24,45 +24,45 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       aria-hidden="true"
     >
       @if (variant() === 'dark') {
-        <rect width="32" height="32" rx="6" fill="#1e1e20" stroke="#3c3c42" stroke-width="1" />
-        <path
-          d="M 16.84 11.76 A 6 6 0 1 0 16.84 20.24"
-          stroke="#f2f1ec"
-          stroke-width="2.8"
-          stroke-linecap="round"
-        />
-        <path d="M 20.4 20.4 V 15.2" stroke="#96abc4" stroke-width="2.5" stroke-linecap="round" />
-        <path d="M 24.8 20.4 V 10.6" stroke="#cfa968" stroke-width="2.5" stroke-linecap="round" />
-      } @else {
         <rect
-          width="32"
-          height="32"
-          rx="6"
-          fill="currentColor"
-          opacity="0.1"
-          stroke="currentColor"
-          stroke-opacity="0.22"
+          x="0.5"
+          y="0.5"
+          width="31"
+          height="31"
+          rx="7"
+          fill="#1b1b1d"
+          stroke="#36363b"
           stroke-width="1"
         />
-        <path
-          d="M 16.84 11.76 A 6 6 0 1 0 16.84 20.24"
+        <!-- Spine monolith (alabaster) -->
+        <polygon points="8,7 13.6,7 13.6,25 8,25" fill="#f2f1ec" />
+        <!-- Upper prism facet (brushed steel) -->
+        <polygon points="15.4,7 22.8,7 25,11.2 21.8,15.2 15.4,15.2" fill="#8fa4bd" />
+        <!-- Lower refracted facet (sovereign brass) -->
+        <polygon points="15.4,16.9 23.2,16.9 25.6,20.8 22.6,25 15.4,25" fill="#cfa968" />
+      } @else {
+        <rect
+          x="0.5"
+          y="0.5"
+          width="31"
+          height="31"
+          rx="7"
+          fill="currentColor"
+          fill-opacity="0.08"
           stroke="currentColor"
-          stroke-width="2.8"
-          stroke-linecap="round"
+          stroke-opacity="0.2"
+          stroke-width="1"
         />
-        <path
-          d="M 20.4 20.4 V 15.2"
-          stroke="currentColor"
-          stroke-width="2.5"
-          stroke-linecap="round"
-          opacity="0.72"
+        <!-- Spine monolith -->
+        <polygon points="8,7 13.6,7 13.6,25 8,25" fill="currentColor" />
+        <!-- Upper prism facet -->
+        <polygon
+          points="15.4,7 22.8,7 25,11.2 21.8,15.2 15.4,15.2"
+          fill="currentColor"
+          fill-opacity="0.55"
         />
-        <path
-          d="M 24.8 20.4 V 10.6"
-          stroke="var(--gold, #e0b163)"
-          stroke-width="2.5"
-          stroke-linecap="round"
-        />
+        <!-- Lower refracted facet -->
+        <polygon points="15.4,16.9 23.2,16.9 25.6,20.8 22.6,25 15.4,25" fill="var(--gold, #cfa968)" />
       }
     </svg>
   `,

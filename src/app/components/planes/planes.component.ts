@@ -41,10 +41,10 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
     <section class="panel-card bloque-seccion">
       <div class="planes-hero">
         <div>
-          <span class="hero-kicker">Suscripción Capitalia</span>
-          <h2 class="card-title">Planes y acceso a Capitalia Pro</h2>
+          <span class="hero-kicker">Suscripción Brisma</span>
+          <h2 class="card-title">Planes y acceso a Brisma Pro</h2>
           <p class="card-sub">
-            Puedes usar Capitalia gratis, pero con limitaciones. Con Capitalia Pro o Fundador
+            Puedes usar Brisma gratis, pero con limitaciones. Con Brisma Pro o Fundador
             desbloqueas todas las prestaciones y ayudas a mantener la aplicación.
           </p>
           @if (featureEtiqueta(); as ftxt) {
@@ -170,7 +170,7 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
     <section class="panel-card bloque-seccion">
       <div class="card-header">
         <div>
-          <h3 class="card-title">Comparativa detallada Gratis vs. Capitalia Pro</h3>
+          <h3 class="card-title">Comparativa detallada Gratis vs. Brisma Pro</h3>
           <p class="card-sub">
             Sin letra pequeña: tu copia de seguridad en JSON siempre es tuya y gratuita.
           </p>
@@ -181,14 +181,14 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
         class="tabla-scroll"
         tabindex="0"
         role="region"
-        aria-label="Comparativa de prestaciones Gratis frente a Capitalia Pro"
+        aria-label="Comparativa de prestaciones Gratis frente a Brisma Pro"
       >
         <table class="tabla-datos tabla-comparativa">
           <thead>
             <tr>
               <th>Prestación</th>
               <th>Gratis</th>
-              <th>Capitalia Pro</th>
+              <th>Brisma Pro</th>
             </tr>
           </thead>
           <tbody>
@@ -339,7 +339,7 @@ export class PlanesComponent implements OnInit {
     if (sub.enTrial) return `Prueba Pro · quedan ${sub.diasTrialRestantes} d`;
     if (sub.esFundador) return 'Plan Fundador activo';
     if (sub.esPro)
-      return sub.plan === 'pro_mensual' ? 'Pro Mensual activo' : 'Capitalia Pro activo';
+      return sub.plan === 'pro_mensual' ? 'Pro Mensual activo' : 'Brisma Pro activo';
     return 'Plan Gratis';
   });
 

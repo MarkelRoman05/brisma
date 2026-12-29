@@ -97,7 +97,7 @@ export interface GrupoImportarActivo {
             }
             <p>
               Descarga el extracto «Plusvalías y minusvalías» de cada fondo en CSV o Excel y
-              selecciónalos aquí. Si el nombre del archivo incluye el código ISIN, Capitalia
+              selecciónalos aquí. Si el nombre del archivo incluye el código ISIN, Brisma
               vinculará las operaciones automáticamente al producto correspondiente de tu cartera.
             </p>
             <div class="form-grid-2" style="margin-top: 1rem">

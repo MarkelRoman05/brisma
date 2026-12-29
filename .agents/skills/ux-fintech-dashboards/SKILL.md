@@ -1,12 +1,12 @@
 ---
 name: ux-fintech-dashboards
 description: >-
-  Applies fintech and personal wealth management UX patterns to Capitalia views, charts, KPIs,
+  Applies fintech and personal wealth management UX patterns to Brisma views, charts, KPIs,
   product cards, and tables. Use when designing or improving portfolio dashboards, financial tables,
   privacy mode, entity branding, or data-entry workflows.
 ---
 
-# UX Fintech Dashboards — Capitalia
+# UX Fintech Dashboards — Brisma
 
 Patrones de experiencia de usuario específicos para aplicaciones de gestión patrimonial, análisis cuantitativo y seguimiento de inversiones.
 

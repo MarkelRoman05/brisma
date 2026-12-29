@@ -86,7 +86,7 @@ import { IconComponent } from '../../icon/icon.component';
                       (click)="cerrar()"
                     >
                       <cap-icon name="lock" [size]="13" />
-                      <span>Disponible en Capitalia Pro</span>
+                      <span>Disponible en Brisma Pro</span>
                     </a>
                   }
                 </div>

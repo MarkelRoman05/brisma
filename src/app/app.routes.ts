@@ -4,27 +4,27 @@ import { authGuard, guestGuard } from './guards/auth.guard';
 export const routes: Routes = [
   {
     path: 'login',
-    title: 'Acceder · Capitalia',
+    title: 'Acceder · Brisma',
     canActivate: [guestGuard],
     loadComponent: () => import('./components/login/login.component').then((m) => m.LoginComponent),
   },
   {
     path: 'registro',
-    title: 'Crear cuenta · Capitalia',
+    title: 'Crear cuenta · Brisma',
     canActivate: [guestGuard],
     loadComponent: () =>
       import('./components/registro/registro.component').then((m) => m.RegistroComponent),
   },
   {
     path: 'recuperar',
-    title: 'Recuperar contraseña · Capitalia',
+    title: 'Recuperar contraseña · Brisma',
     canActivate: [guestGuard],
     loadComponent: () =>
       import('./components/recuperar/recuperar.component').then((m) => m.RecuperarComponent),
   },
   {
     path: 'restablecer',
-    title: 'Restablecer contraseña · Capitalia',
+    title: 'Restablecer contraseña · Brisma',
     loadComponent: () =>
       import('./components/restablecer/restablecer.component').then((m) => m.RestablecerComponent),
   },
@@ -35,7 +35,7 @@ export const routes: Routes = [
     children: [
       {
         path: 'patrimonio',
-        title: 'Patrimonio · Capitalia',
+        title: 'Patrimonio · Brisma',
         loadComponent: () =>
           import('./components/patrimonio-tab/patrimonio-tab.component').then(
             (m) => m.PatrimonioTabComponent,
@@ -43,19 +43,19 @@ export const routes: Routes = [
       },
       {
         path: 'mes',
-        title: 'Este mes · Capitalia',
+        title: 'Este mes · Brisma',
         loadComponent: () =>
           import('./components/mes-tab/mes-tab.component').then((m) => m.MesTabComponent),
       },
       {
         path: 'gastos',
-        title: 'Mis gastos · Capitalia',
+        title: 'Mis gastos · Brisma',
         loadComponent: () =>
           import('./components/gastos-tab/gastos-tab.component').then((m) => m.GastosTabComponent),
       },
       {
         path: 'productos',
-        title: 'Productos · Capitalia',
+        title: 'Productos · Brisma',
         loadComponent: () =>
           import('./components/productos-tab/productos-tab.component').then(
             (m) => m.ProductosTabComponent,
@@ -63,7 +63,7 @@ export const routes: Routes = [
       },
       {
         path: 'rendimiento',
-        title: 'Rendimiento · Capitalia',
+        title: 'Rendimiento · Brisma',
         loadComponent: () =>
           import('./components/rendimiento-tab/rendimiento-tab.component').then(
             (m) => m.RendimientoTabComponent,
@@ -71,7 +71,7 @@ export const routes: Routes = [
       },
       {
         path: 'fiscalidad',
-        title: 'Fiscalidad y Rentas · Capitalia',
+        title: 'Fiscalidad y Rentas · Brisma',
         loadComponent: () =>
           import('./components/fiscalidad-tab/fiscalidad-tab.component').then(
             (m) => m.FiscalidadTabComponent,
@@ -79,19 +79,19 @@ export const routes: Routes = [
       },
       {
         path: 'datos',
-        title: 'Mis datos · Capitalia',
+        title: 'Mis datos · Brisma',
         loadComponent: () =>
           import('./components/datos-tab/datos-tab.component').then((m) => m.DatosTabComponent),
       },
       {
         path: 'ajustes',
-        title: 'Ajustes de cuenta · Capitalia',
+        title: 'Ajustes de cuenta · Brisma',
         loadComponent: () =>
           import('./components/ajustes/ajustes.component').then((m) => m.AjustesComponent),
       },
       {
         path: 'planes',
-        title: 'Planes y suscripción · Capitalia',
+        title: 'Planes y suscripción · Brisma',
         loadComponent: () =>
           import('./components/planes/planes.component').then((m) => m.PlanesComponent),
       },

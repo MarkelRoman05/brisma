@@ -64,7 +64,7 @@ def api_precios_vivo():
     if not sub["esPro"]:
         return planes.respuesta_requiere_pro(
             "precios_vivo",
-            "Los precios en tiempo real están incluidos en Capitalia Pro.",
+            "Los precios en tiempo real están incluidos en Brisma Pro.",
         )
     _, cfg, _, _ = srv.obtener_estado_usuario()
     try:
@@ -88,7 +88,7 @@ def api_exportar_web():
     if not sub["esPro"]:
         return planes.respuesta_requiere_pro(
             "exportar_web",
-            "La exportación a informe web HTML interactivo está incluida en Capitalia Pro.",
+            "La exportación a informe web HTML interactivo está incluida en Brisma Pro.",
         )
     _, cfg, calc, _ = srv.obtener_estado_usuario()
     if calc is None and (cfg.get("productos") or cfg.get("movimientos") or cfg.get("valoraciones")):
@@ -97,7 +97,7 @@ def api_exportar_web():
         return jsonify(ok=False, errores=["Todavía no hay datos calculados en el panel para exportar."]), 400
     ocultar = request.args.get("ocultar") == "1"
     html = srv.exportar.pagina(srv.PLANTILLA_WEB, calc, ocultar=ocultar, titulo=calc.get("titular") or "Mi patrimonio")
-    nombre = "capitalia_sin_importes.html" if ocultar else "capitalia_patrimonio.html"
+    nombre = "brisma_sin_importes.html" if ocultar else "brisma_patrimonio.html"
     return Response(
         html.encode("utf-8"),
         mimetype="text/html",
@@ -114,9 +114,9 @@ def api_version():
 
     with open(os.path.join(srv.RAIZ, "backend", "VERSION"), encoding="utf-8") as f:
         actual = f.read().strip()
-    return jsonify(actual=actual, ultima=actual, hayNueva=False, app="Capitalia")
+    return jsonify(actual=actual, ultima=actual, hayNueva=False, app="Brisma")
 
 
 @panel_bp.get("/api/ping")
 def api_ping():
-    return jsonify(app="capitalia", ok=True)
+    return jsonify(app="brisma", ok=True)

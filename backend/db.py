@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-db.py  ·  Persistencia completa en PostgreSQL para Capitalia
+db.py  ·  Persistencia completa en PostgreSQL para Brisma
 ============================================================
 Gestiona en PostgreSQL:
   - Cuentas de usuario (tabla `usuarios`)

@@ -39,7 +39,7 @@ def api_importar_previsualizar():
         if not sub["esPro"]:
             return planes.respuesta_requiere_pro(
                 "importador_myinvestor",
-                "El importador automático de extractos CSV de MyInvestor está incluido en Capitalia Pro.",
+                "El importador automático de extractos CSV de MyInvestor está incluido en Brisma Pro.",
             )
     carpeta_motor = srv.dir_trabajo_motor()
     with srv._obtener_cerrojo(uid_lock):
@@ -88,7 +88,7 @@ def api_importar_confirmar():
         if num_actuales + num_nuevos > max_p:
             return planes.respuesta_requiere_pro(
                 "max_productos",
-                f"Esta importación superaría el límite de {max_p} productos del plan Gratis. Pasa a Capitalia Pro para productos ilimitados.",
+                f"Esta importación superaría el límite de {max_p} productos del plan Gratis. Pasa a Brisma Pro para productos ilimitados.",
             )
 
     if token:
@@ -116,7 +116,7 @@ def api_plantilla_xlsx():
     return Response(
         srv.plantilla.excel(),
         headers={
-            "Content-Disposition": 'attachment; filename="plantilla_capitalia.xlsx"',
+            "Content-Disposition": 'attachment; filename="plantilla_brisma.xlsx"',
             "X-Content-Type-Options": "nosniff",
         },
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -131,7 +131,7 @@ def api_plantilla_csv():
         srv.plantilla.csv_vacio(),
         mimetype="text/csv",
         headers={
-            "Content-Disposition": 'attachment; filename="plantilla_capitalia.csv"',
+            "Content-Disposition": 'attachment; filename="plantilla_brisma.csv"',
             "X-Content-Type-Options": "nosniff",
         },
     )

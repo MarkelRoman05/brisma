@@ -14,7 +14,7 @@ import { IconComponent } from '../icon/icon.component';
       <div class="auth-centered-shell">
         <div class="auth-centered-brand">
           <cap-logo [size]="34" variant="dark" />
-          <span class="auth-centered-brand-name">Capitalia</span>
+          <span class="auth-centered-brand-name">Brisma</span>
         </div>
 
         <div class="auth-card">

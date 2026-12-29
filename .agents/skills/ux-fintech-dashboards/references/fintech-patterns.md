@@ -1,4 +1,4 @@
-# Patrones Fintech y Flujos Operativos en Capitalia
+# Patrones Fintech y Flujos Operativos en Brisma
 
 ## Anatomía del Hero Patrimonial
 - Izquierda: saludo contextual → kicker + píldora `En vivo` → cifra gigante `--font-display` con `.valor-privado` → badges de plusvalía y TIR → línea de contexto (`aportado` + rango de fechas).
