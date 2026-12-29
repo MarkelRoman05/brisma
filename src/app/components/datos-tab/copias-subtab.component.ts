@@ -3,11 +3,12 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { ProGateComponent } from '../shared/pro-gate.component';
+import { SectionSkeletonComponent } from '../skeleton/skeleton.component';
 
 @Component({
   selector: 'cap-copias-subtab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, ProGateComponent],
+  imports: [FormsModule, RouterLink, ProGateComponent, SectionSkeletonComponent],
   template: `
     <div class="dos-columnas bloque-seccion">
       <section class="panel-card">
@@ -80,60 +81,68 @@ import { ProGateComponent } from '../shared/pro-gate.component';
         </div>
       </div>
 
-      <div
-        class="tabla-scroll"
-        tabindex="0"
-        role="region"
-        aria-label="Puntos de restauración automáticos"
-      >
-        <table class="tabla-datos">
-          <thead>
-            <tr>
-              <th>Fecha y hora</th>
-              <th>Motivo</th>
-              <th class="num">Productos</th>
-              <th class="num">Movimientos</th>
-              <th class="num">Acción</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (cp of store.copias(); track cp.archivo; let idx = $index) {
+      @if (store.cargandoCopias() && !store.copias().length) {
+        <cap-section-skeleton
+          variant="table"
+          [minHeight]="180"
+          label="Cargando copias de seguridad…"
+        />
+      } @else {
+        <div
+          class="tabla-scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Puntos de restauración automáticos"
+        >
+          <table class="tabla-datos">
+            <thead>
               <tr>
-                <td class="mono">{{ cp.fecha }}</td>
-                <td>{{ cp.motivo }}</td>
-                <td class="num mono">{{ cp.productos }}</td>
-                <td class="num mono">{{ cp.movimientos }}</td>
-                <td class="num">
-                  @if (!store.esPro() && idx >= 2) {
-                    <a
-                      [routerLink]="['/planes']"
-                      [queryParams]="{ feature: 'copias_historial' }"
-                      class="plan-badge plan-badge--pro"
-                      style="text-decoration: none"
-                    >
-                      Pro
-                    </a>
-                  } @else {
-                    <button
-                      type="button"
-                      class="btn-tabla"
-                      (click)="confirmarRecuperarCopia(cp.archivo, cp.fecha)"
-                    >
-                      Restaurar esta versión
-                    </button>
-                  }
-                </td>
+                <th>Fecha y hora</th>
+                <th>Motivo</th>
+                <th class="num">Productos</th>
+                <th class="num">Movimientos</th>
+                <th class="num">Acción</th>
               </tr>
-            } @empty {
-              <tr>
-                <td colspan="5" class="vacio-celda">
-                  Aún no se han generado copias automáticas de cambios previos.
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              @for (cp of store.copias(); track cp.archivo; let idx = $index) {
+                <tr>
+                  <td class="mono">{{ cp.fecha }}</td>
+                  <td>{{ cp.motivo }}</td>
+                  <td class="num mono">{{ cp.productos }}</td>
+                  <td class="num mono">{{ cp.movimientos }}</td>
+                  <td class="num">
+                    @if (!store.esPro() && idx >= 2) {
+                      <a
+                        [routerLink]="['/planes']"
+                        [queryParams]="{ feature: 'copias_historial' }"
+                        class="plan-badge plan-badge--pro"
+                        style="text-decoration: none"
+                      >
+                        Pro
+                      </a>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn-tabla"
+                        (click)="confirmarRecuperarCopia(cp.archivo, cp.fecha)"
+                      >
+                        Restaurar esta versión
+                      </button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="vacio-celda">
+                    Aún no se han generado copias automáticas de cambios previos.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
     </section>
   `,
 })

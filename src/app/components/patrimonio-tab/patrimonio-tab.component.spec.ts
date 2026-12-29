@@ -117,19 +117,71 @@ describe('PatrimonioTabComponent · skeletons, live metrics y @defer', () => {
     expect(cardText).toContain('+50,0');
   });
 
-  it('gestiona los estados Placeholder, Loading, Complete y Error de los bloques @defer', async () => {
+  it('muestra skeleton cuando cargandoDatos() es true aunque datos() ya exista, y tarjeta de error si errorCargaInicial() está activo', async () => {
     const store = TestBed.inject(PortfolioStoreService);
     store.datos.set(panelDemo());
+    store.cargandoDatos.set(true);
+    const fixture = TestBed.createComponent(PatrimonioTabComponent);
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('cap-tab-skeleton')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('cap-hero-patrimonio')).toBeNull();
+
+    store.cargandoDatos.set(false);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('cap-tab-skeleton')).toBeNull();
+    expect(fixture.nativeElement.querySelector('cap-hero-patrimonio')).toBeTruthy();
+  });
+
+  it('muestra spinner en HeroPatrimonioComponent cuando actualizandoPrecios() es true', async () => {
+    const store = TestBed.inject(PortfolioStoreService);
+    store.datos.set(panelDemo());
+    store.actualizandoPrecios.set(true);
+    const fixture = TestBed.createComponent(PatrimonioTabComponent);
+    await fixture.whenStable();
+
+    const meta = fixture.nativeElement.querySelector('.actualizacion-meta');
+    expect(meta).toBeTruthy();
+    expect(meta.querySelector('cap-spinner')).toBeTruthy();
+    expect(meta.textContent).toContain('Sincronizando mercado');
+
+    store.actualizandoPrecios.set(false);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.actualizacion-meta cap-spinner')).toBeNull();
+  });
+
+  it('gestiona los estados Placeholder, Loading, Complete y Error de los bloques @defer', async () => {
+    const store = TestBed.inject(PortfolioStoreService);
+    const panel = panelDemo();
+    panel.salud = {
+      colchonMeses: 6,
+      liquidez: 6000,
+      gastoMensual: 1000,
+      deudaTotal: 0,
+      ratioDeudaPatrimonio: 0,
+      patrimonioNeto: 1000,
+      score: 80,
+      estado: 'optimo',
+      mensajes: [],
+    } as unknown as DatosPanel['salud'];
+    store.datos.set(panel);
     const fixture = TestBed.createComponent(PatrimonioTabComponent);
     await fixture.whenStable();
 
     const deferBlocks = await fixture.getDeferBlocks();
-    // 1 sparkline + 3 secciones principales + 1 modal objetivo = 5 defer blocks
-    expect(deferBlocks.length).toBeGreaterThanOrEqual(4);
+    // salud + 1 sparkline + 3 secciones principales + 1 modal objetivo = 6 defer blocks
+    expect(deferBlocks.length).toBeGreaterThanOrEqual(5);
 
-    // En Placeholder deben mostrarse skeletons y no la tabla de aportaciones aún
-    expect(fixture.nativeElement.querySelectorAll('cap-section-skeleton').length).toBe(3);
+    // En Placeholder deben mostrarse 4 skeletons (salud + distribución + hitos + tabla) y no la tabla aún
+    expect(fixture.nativeElement.querySelectorAll('cap-section-skeleton').length).toBe(4);
     expect(fixture.nativeElement.querySelector('cap-tabla-aportaciones')).toBeNull();
+
+    // Salud financiera: Loading -> Complete
+    const saludBlock = deferBlocks[0];
+    await saludBlock.render(DeferBlockState.Loading);
+    expect(fixture.nativeElement.querySelector('cap-section-skeleton')).toBeTruthy();
+    await saludBlock.render(DeferBlockState.Complete);
+    expect(fixture.nativeElement.querySelector('cap-salud-financiera-card')).toBeTruthy();
 
     // Pasar la sección de tabla de aportaciones a Loading y luego a Complete
     const tablaBlock = deferBlocks[deferBlocks.length - 2];

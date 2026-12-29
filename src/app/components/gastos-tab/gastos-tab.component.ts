@@ -22,7 +22,12 @@ import { IconComponent } from '../icon/icon.component';
 import { CategoriasGastoModalComponent } from '../modals/categorias-gasto-modal/categorias-gasto-modal.component';
 import { GastoModalComponent } from '../modals/gasto-modal/gasto-modal.component';
 import { ProGateComponent } from '../shared/pro-gate.component';
-import { LoadErrorCardComponent, TabSkeletonComponent } from '../skeleton/skeleton.component';
+import {
+  LoadErrorCardComponent,
+  SectionSkeletonComponent,
+  SpinnerComponent,
+  TabSkeletonComponent,
+} from '../skeleton/skeleton.component';
 import { SvgChartComponent } from '../svg-chart/svg-chart.component';
 
 function fechaDefectoParaMes(mes: string): string {
@@ -48,6 +53,8 @@ function fechaDefectoParaMes(mes: string): string {
     SvgChartComponent,
     ProGateComponent,
     TabSkeletonComponent,
+    SectionSkeletonComponent,
+    SpinnerComponent,
     LoadErrorCardComponent,
     GastoModalComponent,
     CategoriasGastoModalComponent,
@@ -91,12 +98,18 @@ function fechaDefectoParaMes(mes: string): string {
       }
 
       <!-- CABECERA DEL MES Y LISTADO SUPERIOR -->
-      <section class="panel-card bloque-seccion">
+      <section class="panel-card bloque-seccion" [attr.aria-busy]="gastosStore.cargando()">
         <div class="gastos-header">
           <div class="gastos-header-top">
             <div class="gastos-header-title">
               <span class="hero-kicker">Control de gastos</span>
               <h2 class="mes-titulo">{{ fmt.mesLargo(gastosStore.mesActivo()) }}</h2>
+              @if (gastosStore.cargando()) {
+                <span class="gastos-reloading-badge" role="status" aria-live="polite">
+                  <cap-spinner [size]="14" label="Cargando mes…" />
+                  <span>Actualizando mes…</span>
+                </span>
+              }
             </div>
 
             <div class="gastos-mobile-menu" (click)="$event.stopPropagation()">
@@ -199,7 +212,7 @@ function fechaDefectoParaMes(mes: string): string {
           </div>
         </div>
 
-        <div class="gastos-list-section">
+        <div class="gastos-list-section" [class.is-reloading]="gastosStore.cargando()">
           <div class="gastos-filtros-bar">
             <div class="gastos-filtros-pills">
               <button
@@ -366,7 +379,12 @@ function fechaDefectoParaMes(mes: string): string {
 
       <!-- 4 KPIS DEL MES -->
       @if (gastosStore.resumen(); as res) {
-        <section class="gastos-kpi-grid bloque-seccion" aria-label="Resumen de gastos del mes">
+        <section
+          class="gastos-kpi-grid bloque-seccion"
+          [class.is-reloading]="gastosStore.cargando()"
+          [attr.aria-busy]="gastosStore.cargando()"
+          aria-label="Resumen de gastos del mes"
+        >
           <div class="mes-caja">
             <span class="kpi-label">Total del mes</span>
             <div class="kpi-val mono valor-privado">{{ fmt.eur(res.total, 2) }}</div>
@@ -439,7 +457,12 @@ function fechaDefectoParaMes(mes: string): string {
       }
 
       <!-- DISTRIBUCIÓN Y EVOLUCIÓN 12M -->
-      <div class="dos-columnas bloque-seccion">
+      @defer (on viewport; prefetch on idle) {
+        <div
+          class="dos-columnas bloque-seccion"
+          [class.is-reloading]="gastosStore.cargando()"
+          [attr.aria-busy]="gastosStore.cargando()"
+        >
         <section class="panel-card">
           <div class="card-header">
             <div>
@@ -550,6 +573,15 @@ function fechaDefectoParaMes(mes: string): string {
           </cap-pro-gate>
         </section>
       </div>
+      } @placeholder {
+        <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="340" />
+      } @loading (after 50ms; minimum 200ms) {
+        <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="340" />
+      } @error {
+        <div class="defer-error-card bloque-seccion" role="alert">
+          <span>No se pudo cargar la distribución y evolución de gastos.</span>
+        </div>
+      }
 
       @if (menuFilaActivo(); as menu) {
         <div

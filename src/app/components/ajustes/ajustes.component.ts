@@ -8,13 +8,15 @@ import {
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
-import { PortfolioStoreService } from '../../services/portfolio-store.service';
+import { PortfolioStoreService, TemaPreferencia } from '../../services/portfolio-store.service';
 import { ProvinciaItem } from '../../models/portfolio.model';
+import { IconComponent } from '../icon/icon.component';
+import { SpinnerComponent, TabSkeletonComponent } from '../skeleton/skeleton.component';
 
 @Component({
   selector: 'cap-ajustes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, IconComponent, TabSkeletonComponent, SpinnerComponent],
   styles: [
     `
       :host {
@@ -128,9 +130,20 @@ import { ProvinciaItem } from '../../models/portfolio.model';
       .aj-seg button {
         all: unset;
         cursor: pointer;
-        padding: 0.4rem 0.95rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.4rem 0.85rem;
         font-size: 0.85rem;
         color: var(--txt-2);
+        white-space: nowrap;
+        transition:
+          background 0.15s,
+          color 0.15s;
+      }
+      .aj-seg button:hover {
+        background: var(--surface-2);
+        color: var(--txt);
       }
       .aj-seg button + button {
         border-left: 1px solid var(--border-strong);
@@ -295,6 +308,17 @@ import { ProvinciaItem } from '../../models/portfolio.model';
         }
       }
       @media (max-width: 720px) {
+        .aj-row--tema {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0.75rem;
+        }
+        .aj-seg {
+          width: 100%;
+        }
+        .aj-seg button {
+          flex: 1 1 0;
+          justify-content: center;
+        }
         .aj-grid,
         .aj-years {
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -312,6 +336,9 @@ import { ProvinciaItem } from '../../models/portfolio.model';
     `,
   ],
   template: `
+    @if (!store.usuario()) {
+      <cap-tab-skeleton variant="productos" label="Cargando ajustes de cuenta…" />
+    } @else {
     <div class="aj">
       <aside class="aj-rail">
         <h1 class="aj-title">Ajustes de cuenta</h1>
@@ -342,7 +369,7 @@ import { ProvinciaItem } from '../../models/portfolio.model';
           <div class="aj-sec-head">
             <h2>Aplicación</h2>
           </div>
-          <div class="aj-row">
+          <div class="aj-row aj-row--tema">
             <div>
               <strong>Tema</strong>
               <small>Cómo se ve la interfaz</small>
@@ -350,17 +377,27 @@ import { ProvinciaItem } from '../../models/portfolio.model';
             <div class="aj-seg" role="group" aria-label="Tema">
               <button
                 type="button"
-                [attr.aria-pressed]="store.tema() === 'claro'"
+                [attr.aria-pressed]="store.temaPreferencia() === 'claro'"
                 (click)="fijarTema('claro')"
               >
-                Claro
+                <cap-icon name="sun" [size]="15" />
+                <span>Claro</span>
               </button>
               <button
                 type="button"
-                [attr.aria-pressed]="store.tema() === 'oscuro'"
+                [attr.aria-pressed]="store.temaPreferencia() === 'oscuro'"
                 (click)="fijarTema('oscuro')"
               >
-                Oscuro
+                <cap-icon name="moon" [size]="15" />
+                <span>Oscuro</span>
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="store.temaPreferencia() === 'sistema'"
+                (click)="fijarTema('sistema')"
+              >
+                <cap-icon name="monitor" [size]="15" />
+                <span>Sistema</span>
               </button>
             </div>
           </div>
@@ -420,12 +457,27 @@ import { ProvinciaItem } from '../../models/portfolio.model';
             }
             <div class="aj-cell">
               <label for="aj-prov">Provincia de residencia fiscal</label>
-              <select id="aj-prov" name="prov" [(ngModel)]="provincia">
-                <option value="">Sin especificar (Territorio Común)</option>
-                @for (p of provincias(); track p.codigo) {
-                  <option [value]="p.codigo">{{ p.nombre }} ({{ p.comunidad }})</option>
+              <select
+                id="aj-prov"
+                name="prov"
+                [(ngModel)]="provincia"
+                [disabled]="cargandoProvincias()"
+              >
+                @if (cargandoProvincias()) {
+                  <option value="">Cargando provincias…</option>
+                } @else {
+                  <option value="">Sin especificar (Territorio Común)</option>
+                  @for (p of provincias(); track p.codigo) {
+                    <option [value]="p.codigo">{{ p.nombre }} ({{ p.comunidad }})</option>
+                  }
                 }
               </select>
+              @if (cargandoProvincias()) {
+                <span class="aj-select-loading" role="status" aria-live="polite">
+                  <cap-spinner [size]="14" label="Cargando provincias" />
+                  <span>Cargando listado de provincias…</span>
+                </span>
+              }
             </div>
             <div class="aj-cell">
               <label for="aj-marg">Tipo marginal IRPF (%), opcional</label>
@@ -468,7 +520,12 @@ import { ProvinciaItem } from '../../models/portfolio.model';
           }
           <div class="aj-save">
             <button type="submit" class="btn-primario" [disabled]="guardando()">
-              {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
+              <span class="btn-spinner-wrap">
+                @if (guardando()) {
+                  <cap-spinner [size]="14" label="Guardando cambios" />
+                }
+                <span>{{ guardando() ? 'Guardando…' : 'Guardar cambios' }}</span>
+              </span>
             </button>
           </div>
         </form>
@@ -508,12 +565,18 @@ import { ProvinciaItem } from '../../models/portfolio.model';
           }
           <div class="aj-save">
             <button type="submit" class="btn-primario" [disabled]="guardandoClave()">
-              {{ guardandoClave() ? 'Guardando…' : 'Cambiar contraseña' }}
+              <span class="btn-spinner-wrap">
+                @if (guardandoClave()) {
+                  <cap-spinner [size]="14" label="Cambiando contraseña" />
+                }
+                <span>{{ guardandoClave() ? 'Guardando…' : 'Cambiar contraseña' }}</span>
+              </span>
             </button>
           </div>
         </form>
       </div>
     </div>
+    }
   `,
 })
 export class AjustesComponent {
@@ -522,6 +585,7 @@ export class AjustesComponent {
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly provincias = signal<ProvinciaItem[]>([]);
+  readonly cargandoProvincias = signal(true);
   readonly error = signal<string | null>(null);
   readonly ok = signal(false);
   readonly guardando = signal(false);
@@ -546,18 +610,23 @@ export class AjustesComponent {
     this.tipoMarginal = u?.perfilFiscal?.tipoMarginalIrpf ?? '';
     const prev = u?.perfilFiscal?.perdidasAnteriores || {};
     for (const a of this.aniosPerdidas) this.perdidas[a] = prev[a] ? prev[a] : '';
-    void this.auth.obtenerProvincias().then((l) => {
-      this.provincias.set(l);
-      this.cdr.markForCheck();
-    });
+    void this.auth
+      .obtenerProvincias()
+      .then((l) => {
+        this.provincias.set(l);
+      })
+      .finally(() => {
+        this.cargandoProvincias.set(false);
+        this.cdr.markForCheck();
+      });
   }
 
   ir(id: string): void {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  fijarTema(t: 'claro' | 'oscuro'): void {
-    if (this.store.tema() !== t) this.store.alternarTema();
+  fijarTema(t: TemaPreferencia): void {
+    this.store.fijarTema(t);
   }
 
   detallePlan(): string {

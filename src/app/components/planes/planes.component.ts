@@ -12,7 +12,11 @@ import { AccionPlanPoc, BillingService } from '../../services/billing.service';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { ProductThemeService } from '../../services/product-theme.service';
 import { IconComponent } from '../icon/icon.component';
-import { TabSkeletonComponent } from '../skeleton/skeleton.component';
+import {
+  LoadErrorCardComponent,
+  SpinnerComponent,
+  TabSkeletonComponent,
+} from '../skeleton/skeleton.component';
 import { PlanCatalogo } from '../../models/portfolio.model';
 
 const ETIQUETAS_FEATURE: Record<string, string> = {
@@ -33,10 +37,16 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
 @Component({
   selector: 'cap-planes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, IconComponent, TabSkeletonComponent],
+  imports: [RouterLink, IconComponent, TabSkeletonComponent, LoadErrorCardComponent, SpinnerComponent],
   template: `
     @if (billing.cargando() && !planesLista().length) {
       <cap-tab-skeleton variant="planes" label="Cargando planes y suscripción…" />
+    } @else if (billing.error() && !planesLista().length) {
+      <cap-load-error-card
+        titulo="No se pudieron cargar los planes"
+        [mensaje]="billing.error()!"
+        (reintentar)="billing.cargarEstado()"
+      />
     } @else {
     <section class="panel-card bloque-seccion">
       <div class="planes-hero">
@@ -154,7 +164,7 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
               (click)="elegirPlan(p.id)"
             >
               @if (billing.cargando()) {
-                <cap-icon name="spinner" [size]="14" [spin]="true" />
+                <cap-spinner [size]="15" label="Procesando" />
               }
               <span>{{
                 p.id === 'founding'

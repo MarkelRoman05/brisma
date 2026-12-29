@@ -480,6 +480,64 @@
   color: var(--muted);
 }
 
+.user-menu-theme {
+  cursor: default;
+}
+
+.user-menu-theme:hover {
+  background: none;
+  color: var(--txt-2);
+}
+
+.um-theme-seg {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--surface-inset);
+}
+
+.um-theme-btn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  color: var(--txt-2);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.um-theme-btn + .um-theme-btn {
+  border-left: 1px solid var(--border);
+}
+
+.um-theme-btn:hover {
+  background: var(--surface-2);
+  color: var(--txt);
+}
+
+.um-theme-btn[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.um-theme-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.um-theme-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
 .user-menu-sep {
   height: 1px;
   background: var(--border);

@@ -36,5 +36,21 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('router-outlet')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.app-boot-loader')).toBeNull();
+  });
+
+  it('should show boot loader spinner while cargandoInicial is true and hide it once false', async () => {
+    cargandoInicial.set(true);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.app-boot-loader')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.app-boot-loader cap-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('router-outlet')).toBeTruthy();
+
+    cargandoInicial.set(false);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.app-boot-loader')).toBeNull();
+    expect(fixture.nativeElement.querySelector('router-outlet')).toBeTruthy();
   });
 });

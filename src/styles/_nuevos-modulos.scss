@@ -370,18 +370,67 @@
 }
 
 .spec-panel-themed {
-  background: var(--p-surface, var(--surface));
-  border: 1px solid var(--p-border, var(--border));
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(
+      ellipse 52% 110% at 0% 0%,
+      color-mix(in oklab, var(--p-accent, var(--accent)) 11%, transparent) 0%,
+      color-mix(in oklab, var(--p-accent, var(--accent)) 3.5%, transparent) 44%,
+      transparent 76%
+    ),
+    var(--surface);
+}
+
+html[data-theme='claro'] .spec-panel-themed {
+  background:
+    radial-gradient(
+      ellipse 52% 110% at 0% 0%,
+      color-mix(in oklab, var(--p-accent, var(--accent)) 8%, transparent) 0%,
+      color-mix(in oklab, var(--p-accent, var(--accent)) 2.5%, transparent) 44%,
+      transparent 76%
+    ),
+    var(--surface);
+}
+
+.spec-panel-themed .card-title::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--p-accent, var(--accent));
+  margin-inline-end: 0.5rem;
+  vertical-align: 0.08em;
 }
 
 .spec-card {
-  background: var(--p-surface-2, var(--surface-2));
-  border: 1px solid var(--p-border, var(--border));
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: var(--r-md);
   padding: 1rem 1.15rem;
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+}
+
+.spec-card.themed-product .spec-card-title::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--p-accent, var(--accent));
+  margin-inline-end: 0.45rem;
+  vertical-align: 0.06em;
+}
+
+@media (forced-colors: active) {
+  .spec-panel-themed .card-title::before,
+  .spec-card.themed-product .spec-card-title::before {
+    background: Highlight;
+  }
 }
 
 .spec-card-head {

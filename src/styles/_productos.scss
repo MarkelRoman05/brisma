@@ -315,6 +315,7 @@
 
 .prod-nav-col {
   min-width: 0;
+  align-self: stretch;
 }
 
 .prod-detail-pane {
@@ -416,6 +417,7 @@
 }
 
 .prod-nav-item {
+  position: relative;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -437,9 +439,23 @@
 }
 
 .prod-nav-item.on {
-  background: var(--p-surface-2);
-  border-color: var(--p-border-strong);
+  background: color-mix(in oklab, var(--p-accent) 11%, var(--surface-2));
+  border-color: transparent;
   color: var(--txt);
+}
+
+html[data-theme='claro'] .prod-nav-item.on {
+  background: color-mix(in oklab, var(--p-accent) 9%, var(--surface));
+}
+
+.prod-nav-item.on::before {
+  content: '';
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--p-accent);
 }
 
 .prod-nav-top {
@@ -462,6 +478,32 @@
 
 .prod-nav-item.on .prod-nav-name {
   font-weight: 700;
+}
+
+.prod-nav-bank-logo {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: #ffffff;
+  padding: 1.5px;
+  object-fit: contain;
+  display: block;
+  flex: none;
+  box-shadow: 0 0 0 1px var(--border-subtle);
+  opacity: 0.92;
+  transition: opacity 0.14s ease;
+}
+
+.prod-nav-item:hover .prod-nav-bank-logo,
+.prod-nav-item.on .prod-nav-bank-logo {
+  opacity: 1;
+}
+
+.prod-nav-bank-logo-sm {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  padding: 1px;
 }
 
 .prod-nav-count {
@@ -524,6 +566,7 @@
 }
 
 .prod-nav-subitem {
+  position: relative;
   width: 100%;
   display: flex;
   align-items: center;
@@ -548,10 +591,29 @@
 }
 
 .prod-nav-subitem.on {
-  background: var(--p-surface-2);
-  border-color: var(--p-border-strong);
+  background: color-mix(in oklab, var(--p-accent) 11%, var(--surface-2));
+  border-color: transparent;
   color: var(--txt);
   font-weight: 600;
+}
+
+html[data-theme='claro'] .prod-nav-subitem.on {
+  background: color-mix(in oklab, var(--p-accent) 9%, var(--surface));
+}
+
+.prod-nav-subitem.on::before {
+  content: '';
+  position: absolute;
+  inset-block: 5px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--p-accent);
+}
+
+.prod-nav-item.on .dot,
+.prod-nav-subitem.on .dot {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--p-accent) 22%, transparent);
 }
 
 .prod-nav-sub-left {
@@ -579,25 +641,64 @@
 }
 
 /* ---------- Espacio de trabajo contextualizado al producto ---------- */
-.producto-workspace .panel-card {
-  border-color: var(--p-border, var(--border));
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+.producto-workspace {
+  accent-color: var(--p-accent, var(--accent));
 }
 
 .producto-workspace .ficha-producto {
-  background: var(--p-surface, var(--surface));
-  border: 1px solid var(--p-border, var(--border));
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(
+      ellipse 58% 125% at 0% 0%,
+      color-mix(in oklab, var(--p-accent) 14%, transparent) 0%,
+      color-mix(in oklab, var(--p-accent) 4.5%, transparent) 44%,
+      transparent 78%
+    ),
+    var(--surface);
 }
 
-.producto-workspace .ficha-kpis-grid {
-  border-top-color: var(--p-border, var(--border));
-  border-bottom-color: var(--p-border, var(--border));
+html[data-theme='claro'] .producto-workspace .ficha-producto {
+  background:
+    radial-gradient(
+      ellipse 58% 125% at 0% 0%,
+      color-mix(in oklab, var(--p-accent) 10%, transparent) 0%,
+      color-mix(in oklab, var(--p-accent) 3%, transparent) 44%,
+      transparent 78%
+    ),
+    var(--surface);
+}
+
+.producto-workspace .prod-type-pill {
+  display: inline-flex;
+  align-items: center;
+  background: color-mix(in oklab, var(--p-accent) 14%, transparent);
+  border: 1px solid transparent;
+  color: var(--p-accent);
+  font-weight: 600;
+}
+
+html[data-theme='claro'] .producto-workspace .prod-type-pill {
+  background: color-mix(in oklab, var(--p-accent) 11%, transparent);
 }
 
 .producto-workspace .seg-btn.on {
-  background: var(--p-surface-2, var(--surface-2));
-  border-color: var(--p-border-strong, var(--border-strong));
-  color: var(--p-accent, var(--txt));
+  background: color-mix(in oklab, var(--p-accent) 16%, var(--surface-2));
+  border-color: transparent;
+  color: var(--p-accent);
+}
+
+html[data-theme='claro'] .producto-workspace .seg-btn.on {
+  background: color-mix(in oklab, var(--p-accent) 12%, var(--surface));
+}
+
+.producto-workspace .tabla-datos tbody tr:hover {
+  background: color-mix(in oklab, var(--p-accent) 6%, var(--surface-2));
+}
+
+.producto-workspace .btn-tabla:hover {
+  color: var(--p-accent);
 }
 
 .prod-sub-chip-name {
@@ -684,46 +785,71 @@
   margin: 0.25rem 0;
 }
 
-.ficha-titulo-row {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
+.ficha-tags {
+  margin-bottom: 0.9rem;
 }
 
-.ficha-titulo-row .dot {
-  flex-shrink: 0;
+.ficha-tags .prod-bank-tag {
+  border-radius: var(--r-xs);
 }
 
 .ficha-cab {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1.5rem;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1rem 1.75rem;
   margin-bottom: 1.25rem;
 }
 
+.ficha-ident {
+  min-width: 0;
+}
+
 .ficha-titulo {
-  margin: 0.45rem 0 0.25rem;
-  font-size: 1.45rem;
+  margin: 0;
+  font-size: 1.42rem;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
 }
 
 .ficha-desc {
-  margin: 0;
-  font-size: 0.85rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.84rem;
   color: var(--muted);
 }
 
 .ficha-valor-der {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   text-align: right;
+  flex-shrink: 0;
+}
+
+.ficha-valor-etq {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 0.18rem;
 }
 
 .ficha-cifra {
   font-family: var(--font-display);
-  font-size: 2rem;
+  font-size: clamp(1.75rem, 2.4vw, 2.1rem);
   font-weight: 800;
   letter-spacing: -0.03em;
-  margin-bottom: 0.35rem;
+  line-height: 1.06;
+  white-space: nowrap;
+  margin-bottom: 0.45rem;
+}
+
+.ficha-valor-badges {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  flex-wrap: wrap;
 }
 
 .ficha-kpis-grid {
@@ -743,6 +869,29 @@
 
 .ficha-kpi strong {
   font-size: 0.95rem;
+}
+
+.ficha-kpi small {
+  display: block;
+  margin-top: 0.12rem;
+  font-size: 0.72rem;
+}
+
+.ficha-peso-bar {
+  width: 100%;
+  max-width: 96px;
+  height: 3px;
+  margin-top: 0.35rem;
+  border-radius: 999px;
+  background: var(--surface-inset);
+  overflow: hidden;
+}
+
+.ficha-peso-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--p-accent, var(--accent));
+  transition: width 0.25s ease;
 }
 
 .ventanas-box {
@@ -848,19 +997,36 @@
     gap: 0.9rem;
   }
   .prod-mobile-trigger {
+    position: relative;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
     width: 100%;
     padding: 0.65rem 0.9rem;
-    background: var(--p-surface);
-    border: 1px solid var(--p-border-strong);
+    background:
+      radial-gradient(
+        ellipse 50% 140% at 0% 50%,
+        color-mix(in oklab, var(--p-accent) 12%, transparent),
+        transparent 72%
+      ),
+      var(--surface);
+    border: 1px solid var(--border);
     border-radius: var(--r-md);
     color: var(--txt);
     font-family: inherit;
     text-align: left;
     cursor: pointer;
+  }
+  .prod-mobile-trigger::before {
+    content: '';
+    position: absolute;
+    inset-block: 6px;
+    inset-inline-start: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--p-accent);
   }
   .prod-mobile-trigger-left {
     display: inline-flex;
@@ -921,12 +1087,22 @@
     width: 100%;
     justify-content: space-between;
   }
+  .ficha-cab {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
   .mes-cifra,
   .ficha-cifra {
-    font-size: 1.6rem;
+    font-size: 1.65rem;
   }
   .ficha-valor-der {
+    align-items: flex-start;
     text-align: left;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .ficha-valor-badges {
+    justify-content: flex-start;
   }
 }
 
@@ -938,5 +1114,18 @@
   .prod-metricas > div + div {
     padding-left: 0;
     border-left: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .prod-nav-item.on::before,
+  .prod-nav-subitem.on::before,
+  .prod-mobile-trigger::before,
+  .ficha-peso-fill {
+    background: Highlight;
+  }
+  .producto-workspace .seg-btn.on,
+  .producto-workspace .prod-type-pill {
+    border-color: Highlight;
   }
 }

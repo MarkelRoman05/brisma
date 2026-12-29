@@ -1,5 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  RouteConfigLoadEnd,
+  RouteConfigLoadStart,
+  Router,
+  RouterLink,
+  RouterOutlet,
+} from '@angular/router';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { NavbarComponent } from '../navbar/navbar.component';
 import { FooterComponent } from '../footer/footer.component';
@@ -7,6 +17,7 @@ import { ConfirmModalComponent } from '../modals/confirm-modal/confirm-modal.com
 import { PerfilModalComponent } from '../modals/perfil-modal/perfil-modal.component';
 import { AyudaModalComponent } from '../modals/ayuda-modal/ayuda-modal.component';
 import { IconComponent } from '../icon/icon.component';
+import { TabSkeletonComponent } from '../skeleton/skeleton.component';
 
 @Component({
   selector: 'cap-shell',
@@ -20,10 +31,14 @@ import { IconComponent } from '../icon/icon.component';
     PerfilModalComponent,
     AyudaModalComponent,
     IconComponent,
+    TabSkeletonComponent,
   ],
   template: `
     <div class="app-shell">
       <cap-navbar />
+      @if (cargandoRuta()) {
+        <div class="route-progress-bar" aria-hidden="true"></div>
+      }
 
       <div class="contenedor-principal">
         @if (store.mensajeExito() || store.errorGlobal()) {
@@ -127,7 +142,12 @@ import { IconComponent } from '../icon/icon.component';
         }
 
         <main class="main-content">
-          <router-outlet />
+          @if (cargandoRuta()) {
+            <cap-tab-skeleton [variant]="skeletonRutaVariant()" label="Cargando sección…" />
+          }
+          <div [hidden]="cargandoRuta()">
+            <router-outlet />
+          </div>
         </main>
 
         <cap-footer />
@@ -147,6 +167,11 @@ import { IconComponent } from '../icon/icon.component';
 })
 export class ShellComponent {
   readonly store = inject(PortfolioStoreService);
+  private readonly router = inject(Router);
+  readonly cargandoRuta = signal(false);
+  readonly skeletonRutaVariant = signal<'default' | 'patrimonio' | 'productos' | 'planes'>(
+    'default',
+  );
   readonly maxAvisos = 3;
   readonly avisosAbiertos = signal(false);
   readonly avisosVisibles = computed(() => {
@@ -159,4 +184,29 @@ export class ShellComponent {
     if (sub.estado === 'past_due') return true;
     return sub.enTrial && sub.diasTrialRestantes <= 3;
   });
+
+  constructor() {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof RouteConfigLoadStart) {
+        const path = event.route.path ?? '';
+        if (path === 'patrimonio') {
+          this.skeletonRutaVariant.set('patrimonio');
+        } else if (path === 'productos' || path === 'ajustes') {
+          this.skeletonRutaVariant.set('productos');
+        } else if (path === 'planes') {
+          this.skeletonRutaVariant.set('planes');
+        } else {
+          this.skeletonRutaVariant.set('default');
+        }
+        this.cargandoRuta.set(true);
+      } else if (
+        event instanceof RouteConfigLoadEnd ||
+        event instanceof NavigationEnd ||
+        event instanceof NavigationCancel ||
+        event instanceof NavigationError
+      ) {
+        this.cargandoRuta.set(false);
+      }
+    });
+  }
 }

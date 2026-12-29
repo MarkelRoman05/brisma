@@ -767,10 +767,13 @@ html[data-theme='oscuro'] .gastos-fab:hover {
 }
 
 .gastos-tabla .gastos-col-fecha,
-.gastos-tabla .gastos-col-cat,
 .gastos-tabla .gastos-col-importe,
 .gastos-tabla .gastos-col-acciones {
   width: 1%;
+  white-space: nowrap;
+}
+
+.gastos-tabla .gastos-col-cat {
   white-space: nowrap;
 }
 
@@ -778,9 +781,7 @@ html[data-theme='oscuro'] .gastos-fab:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.32rem;
-  max-width: 100%;
-  min-width: 0;
-  overflow: hidden;
+  width: max-content;
   padding: 0.2rem 0.5rem;
   border-radius: var(--r-xs);
   background: var(--p-badge-bg, var(--surface-2));
@@ -792,8 +793,7 @@ html[data-theme='oscuro'] .gastos-fab:hover {
 }
 
 .gastos-cat-badge-txt {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 0 0 auto;
   white-space: nowrap;
 }
 
@@ -1311,8 +1311,18 @@ html[data-theme='oscuro'] .gastos-fab:hover {
     max-width: 100%;
   }
   .tabla-datos.gastos-tabla .gastos-col-cat .gastos-cat-badge {
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
     font-size: 0.72rem;
     padding: 0.14rem 0.42rem;
+  }
+  .tabla-datos.gastos-tabla .gastos-col-cat .gastos-cat-badge-txt {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .tabla-datos.gastos-tabla .gastos-col-acciones {
     grid-area: acciones;

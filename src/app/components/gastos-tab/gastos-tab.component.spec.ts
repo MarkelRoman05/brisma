@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RespuestaGastosMes } from '../../models/gastos.model';
 import { AuthService } from '../../services/auth.service';
@@ -79,6 +79,7 @@ describe('GastosTabComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [GastosTabComponent],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
@@ -117,6 +118,9 @@ describe('GastosTabComponent', () => {
     fixture.detectChanges();
     httpMock.expectOne('/api/gastos').flush(panelGastosDemo());
     await fixture.whenStable();
+    fixture.detectChanges();
+    const defers = await fixture.getDeferBlocks();
+    await defers[0].render(DeferBlockState.Complete);
     fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement;
@@ -159,6 +163,9 @@ describe('GastosTabComponent', () => {
     );
     await fixture.whenStable();
     fixture.detectChanges();
+    const defers = await fixture.getDeferBlocks();
+    await defers[0].render(DeferBlockState.Complete);
+    fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('.banner-trial')).toBeTruthy();
@@ -191,6 +198,9 @@ describe('GastosTabComponent', () => {
     fixture.detectChanges();
     httpMock.expectOne('/api/gastos').flush(panelGastosDemo());
     await fixture.whenStable();
+    fixture.detectChanges();
+    const defers = await fixture.getDeferBlocks();
+    await defers[0].render(DeferBlockState.Complete);
     fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement;
@@ -359,5 +369,59 @@ describe('GastosTabComponent', () => {
 
     // No existe el botón Traer fijos
     expect(el.textContent).not.toContain('Traer fijos');
+  });
+
+  it('muestra skeleton inicial, error card, spinner al cambiar de mes y estados @defer en gráficos', async () => {
+    const fixture = TestBed.createComponent(GastosTabComponent);
+    fixture.detectChanges();
+
+    // Carga inicial: skeleton visible
+    expect(fixture.nativeElement.querySelector('cap-tab-skeleton')).toBeTruthy();
+
+    // Error inicial: load-error-card visible
+    httpMock
+      .expectOne('/api/gastos')
+      .flush({ error: 'Sin conexión' }, { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('cap-load-error-card')).toBeTruthy();
+
+    // Reintentar y completar carga
+    const pRetry = fixture.componentInstance.gastosStore.cargarMes();
+    httpMock.expectOne('/api/gastos').flush(panelGastosDemo());
+    await pRetry;
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // Defer de gráficos inferiores: Placeholder -> Loading -> Complete
+    const defers = await fixture.getDeferBlocks();
+    expect(defers.length).toBeGreaterThanOrEqual(1);
+    expect(fixture.nativeElement.querySelector('cap-section-skeleton')).toBeTruthy();
+
+    await defers[0].render(DeferBlockState.Loading);
+    expect(fixture.nativeElement.querySelector('cap-section-skeleton')).toBeTruthy();
+
+    await defers[0].render(DeferBlockState.Complete);
+    expect(fixture.nativeElement.querySelector('.dos-columnas')).toBeTruthy();
+
+    // Recarga de otro mes: spinner y aria-busy / is-reloading
+    const pMes = fixture.componentInstance.gastosStore.cargarMes('2026-11');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.gastos-reloading-badge cap-spinner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.gastos-list-section.is-reloading')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.panel-card')?.getAttribute('aria-busy')).toBe('true');
+
+    httpMock.expectOne('/api/gastos?mes=2026-11').flush(panelGastosDemo({ mes: '2026-11' }));
+    await pMes;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.gastos-reloading-badge')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.gastos-list-section.is-reloading')).toBeNull();
+
+    // Estado Error en @defer (en fixture limpio)
+    const fixtureErr = TestBed.createComponent(GastosTabComponent);
+    fixtureErr.detectChanges();
+    const defersErr = await fixtureErr.getDeferBlocks();
+    await defersErr[0].render(DeferBlockState.Error);
+    expect(fixtureErr.nativeElement.querySelector('.defer-error-card')).toBeTruthy();
   });
 });

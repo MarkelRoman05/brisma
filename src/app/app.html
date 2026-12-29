@@ -1,1 +1,7 @@
+@if (store.cargandoInicial()) {
+  <div class="app-boot-loader" role="status" aria-busy="true" aria-live="polite">
+    <cap-spinner [size]="40" label="Iniciando Brisma…" />
+    <span class="app-boot-loader-txt">Cargando tu espacio financiero…</span>
+  </div>
+}
 <router-outlet />

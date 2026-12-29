@@ -71,14 +71,13 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
     TablaAportacionesComponent,
   ],
   template: `
-    @if (!store.datos()) {
-      @if (store.errorCargaInicial(); as err) {
-        <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
-      } @else {
-        <cap-tab-skeleton variant="patrimonio" />
-      }
-    }
-    @if (store.datos(); as d) {
+    @if (store.cargandoDatos()) {
+      <cap-tab-skeleton variant="patrimonio" />
+    } @else if (store.errorCargaInicial(); as err) {
+      <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
+    } @else if (!store.datos()) {
+      <cap-tab-skeleton variant="patrimonio" />
+    } @else if (store.datos(); as d) {
       @if (d.modo === 'demo') {
         <div class="aviso-demo">
           <div class="aviso-demo-txt">
@@ -282,7 +281,17 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
 
         <!-- SALUD FINANCIERA -->
         @if (d.salud; as sal) {
-          <cap-salud-financiera-card [salud]="sal" (configurarGasto)="abrirModalObjetivo()" />
+          @defer (on viewport; prefetch on idle) {
+            <cap-salud-financiera-card [salud]="sal" (configurarGasto)="abrirModalObjetivo()" />
+          } @placeholder {
+            <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="200" />
+          } @loading (after 50ms; minimum 200ms) {
+            <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="200" />
+          } @error {
+            <div class="defer-error-card bloque-seccion" role="alert">
+              <span>No se pudo cargar el análisis de salud financiera.</span>
+            </div>
+          }
         }
 
         <!-- GRÁFICO PRINCIPAL DE EVOLUCIÓN -->
@@ -671,7 +680,7 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
           </div>
         } @placeholder {
           <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="340" />
-        } @loading (after 100ms; minimum 200ms) {
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="340" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">
@@ -698,7 +707,7 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
           </div>
         } @placeholder {
           <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="380" />
-        } @loading (after 100ms; minimum 200ms) {
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="380" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">
@@ -711,7 +720,7 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
           <cap-tabla-aportaciones />
         } @placeholder {
           <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
-        } @loading (after 100ms; minimum 200ms) {
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">

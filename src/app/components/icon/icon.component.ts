@@ -33,7 +33,10 @@ export type IconName =
   | 'search'
   | 'more-vertical'
   | 'list'
-  | 'upload';
+  | 'upload'
+  | 'sun'
+  | 'moon'
+  | 'monitor';
 
 @Component({
   selector: 'cap-icon',
@@ -194,6 +197,19 @@ export type IconName =
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
           <path d="M17 8l-5-5-5 5" />
           <path d="M12 3v12" />
+        }
+        @case ('sun') {
+          <circle cx="12" cy="12" r="4.5" />
+          <path
+            d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"
+          />
+        }
+        @case ('moon') {
+          <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" />
+        }
+        @case ('monitor') {
+          <rect x="2" y="3" width="20" height="14" rx="2" />
+          <path d="M8 21h8M12 17v4" />
         }
       }
     </svg>

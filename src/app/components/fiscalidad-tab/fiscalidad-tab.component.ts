@@ -24,14 +24,13 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
     ProGateComponent,
   ],
   template: `
-    @if (!store.datos()) {
-      @if (store.errorCargaInicial(); as err) {
-        <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
-      } @else {
-        <cap-tab-skeleton />
-      }
-    }
-    @if (store.datos(); as d) {
+    @if (store.cargandoDatos()) {
+      <cap-tab-skeleton />
+    } @else if (store.errorCargaInicial(); as err) {
+      <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
+    } @else if (!store.datos()) {
+      <cap-tab-skeleton />
+    } @else if (store.datos(); as d) {
       <section class="panel-card bloque-seccion">
         <div class="fis-subnav">
           <div>
@@ -401,7 +400,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
           </section>
           } @placeholder {
             <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="240" />
-          } @loading (after 100ms; minimum 200ms) {
+          } @loading (after 50ms; minimum 200ms) {
             <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="240" />
           } @error {
             <div class="defer-error-card bloque-seccion" role="alert">
@@ -683,7 +682,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
           </cap-pro-gate>
           } @placeholder {
             <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="320" />
-          } @loading (after 100ms; minimum 200ms) {
+          } @loading (after 50ms; minimum 200ms) {
             <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="320" />
           } @error {
             <div class="defer-error-card bloque-seccion" role="alert">

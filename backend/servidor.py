@@ -60,6 +60,7 @@ app = Flask(__name__, static_folder=None)
 app.json.sort_keys = False
 _cerrojos_meta_lock = threading.Lock()
 _cerrojos_por_usuario = {}
+_cerrojos_gastos_por_usuario = {}
 
 
 def _obtener_cerrojo(uid=None):
@@ -70,6 +71,17 @@ def _obtener_cerrojo(uid=None):
         if lock is None:
             lock = threading.RLock()
             _cerrojos_por_usuario[clave] = lock
+        return lock
+
+
+def _obtener_cerrojo_gastos(uid=None):
+    """Devuelve un RLock aislado por usuario exclusivo para el módulo de gastos."""
+    clave = uid if uid is not None else "local"
+    with _cerrojos_meta_lock:
+        lock = _cerrojos_gastos_por_usuario.get(clave)
+        if lock is None:
+            lock = threading.RLock()
+            _cerrojos_gastos_por_usuario[clave] = lock
         return lock
 
 

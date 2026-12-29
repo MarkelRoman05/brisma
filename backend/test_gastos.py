@@ -503,3 +503,37 @@ class GastosApiPostgresTests(unittest.TestCase):
             d_may = self.client_a.get("/api/gastos?mes=2026-05").get_json()
             self.assertEqual(d_may["recurrentesAutoCreados"], 0)
             self.assertEqual(len(d_may["gastos"]), 1)
+
+    def test_gastos_no_se_bloquea_con_cerrojo_de_cartera(self):
+        import threading
+        import time
+
+        self._login(self.client_a, self.email_a)
+        uid_a = self.u_a["id"]
+        uid_b = self.u_b["id"]
+        lock_cartera = srv._obtener_cerrojo(uid_a)
+        lock_gastos = srv._obtener_cerrojo_gastos(uid_a)
+        self.assertIsNot(lock_cartera, lock_gastos)
+        self.assertIs(srv._obtener_cerrojo_gastos(uid_a), lock_gastos)
+        self.assertIsNot(srv._obtener_cerrojo_gastos(uid_a), srv._obtener_cerrojo_gastos(uid_b))
+
+        adquirido = threading.Event()
+        liberar = threading.Event()
+
+        def retener_cartera():
+            with lock_cartera:
+                adquirido.set()
+                liberar.wait(timeout=3.0)
+
+        t = threading.Thread(target=retener_cartera, daemon=True)
+        t.start()
+        self.assertTrue(adquirido.wait(timeout=1.0))
+        try:
+            t0 = time.monotonic()
+            resp = self.client_a.get("/api/gastos")
+            elapsed = time.monotonic() - t0
+            self.assertEqual(resp.status_code, 200)
+            self.assertLess(elapsed, 1.0)
+        finally:
+            liberar.set()
+            t.join(timeout=2.0)

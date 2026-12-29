@@ -341,33 +341,42 @@ export interface NavItem {
                     <span class="um-val">{{ store.modoPrivado() ? 'Activo' : 'Inactivo' }}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    class="user-menu-item"
-                    role="menuitem"
-                    (click)="store.alternarTema()"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.85"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      @if (store.tema() === 'oscuro') {
-                        <circle cx="12" cy="12" r="4.5" />
-                        <path
-                          d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"
-                        />
-                      } @else {
-                        <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" />
-                      }
-                    </svg>
-                    Tema
-                    <span class="um-val">{{ store.tema() === 'oscuro' ? 'Claro' : 'Oscuro' }}</span>
-                  </button>
+                  <div class="user-menu-item user-menu-theme" role="group" aria-label="Tema">
+                    <cap-icon [name]="iconoTemaActual()" [size]="16" />
+                    <span>Tema</span>
+                    <div class="um-theme-seg">
+                      <button
+                        type="button"
+                        class="um-theme-btn"
+                        [attr.aria-pressed]="store.temaPreferencia() === 'claro'"
+                        aria-label="Tema claro"
+                        title="Claro"
+                        (click)="store.fijarTema('claro')"
+                      >
+                        <cap-icon name="sun" [size]="14" />
+                      </button>
+                      <button
+                        type="button"
+                        class="um-theme-btn"
+                        [attr.aria-pressed]="store.temaPreferencia() === 'oscuro'"
+                        aria-label="Tema oscuro"
+                        title="Oscuro"
+                        (click)="store.fijarTema('oscuro')"
+                      >
+                        <cap-icon name="moon" [size]="14" />
+                      </button>
+                      <button
+                        type="button"
+                        class="um-theme-btn"
+                        [attr.aria-pressed]="store.temaPreferencia() === 'sistema'"
+                        aria-label="Tema del sistema"
+                        title="Sistema"
+                        (click)="store.fijarTema('sistema')"
+                      >
+                        <cap-icon name="monitor" [size]="14" />
+                      </button>
+                    </div>
+                  </div>
 
                   <button
                     type="button"
@@ -464,6 +473,13 @@ export class NavbarComponent {
     return this.pestanasMas.some(
       (p) => url === p.ruta || url.startsWith(`${p.ruta}/`) || url.startsWith(`${p.ruta}?`),
     );
+  });
+
+  readonly iconoTemaActual = computed(() => {
+    const pref = this.store.temaPreferencia();
+    if (pref === 'claro') return 'sun' as const;
+    if (pref === 'oscuro') return 'moon' as const;
+    return 'monitor' as const;
   });
 
   alternarMenu(): void {

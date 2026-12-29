@@ -9,6 +9,7 @@ import {
   input,
   viewChild,
 } from '@angular/core';
+import { SpinnerComponent } from '../skeleton/skeleton.component';
 import { ChartConfig, ChartRenderFn, ChartService } from '../../services/chart.service';
 
 const DESCRIPCION_POR_TIPO: Record<ChartConfig['tipo'], string> = {
@@ -30,14 +31,23 @@ const DESCRIPCION_POR_TIPO: Record<ChartConfig['tipo'], string> = {
 @Component({
   selector: 'cap-svg-chart',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [SpinnerComponent],
   template: `
-    <div
-      #contenedor
-      class="envGraf"
-      [attr.role]="ariaLabel() ? 'figure' : null"
-      [attr.aria-label]="ariaLabel() || null"
-      [style.min-height.px]="minHeight()"
-    ></div>
+    <div class="svg-chart-host" [style.min-height.px]="minHeight()">
+      @if (!renderFn() && !config()) {
+        <div class="svg-chart-loading" role="status" aria-busy="true">
+          <cap-spinner [size]="32" label="Cargando gráfico" />
+        </div>
+      }
+      <div
+        #contenedor
+        class="envGraf"
+        [hidden]="!renderFn() && !config()"
+        [attr.role]="ariaLabel() ? 'figure' : null"
+        [attr.aria-label]="ariaLabel() || null"
+        [style.min-height.px]="minHeight()"
+      ></div>
+    </div>
   `,
 })
 export class SvgChartComponent implements OnInit, OnDestroy {

@@ -45,14 +45,13 @@ const MESES_HEATMAP = [
     CapTooltipDirective,
   ],
   template: `
-    @if (!store.datos()) {
-      @if (store.errorCargaInicial(); as err) {
-        <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
-      } @else {
-        <cap-tab-skeleton />
-      }
-    }
-    @if (store.datos(); as d) {
+    @if (store.cargandoDatos()) {
+      <cap-tab-skeleton />
+    } @else if (store.errorCargaInicial(); as err) {
+      <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
+    } @else if (!store.datos()) {
+      <cap-tab-skeleton />
+    } @else if (store.datos(); as d) {
       <!-- 1. RENTABILIDAD AÑO A AÑO (TWR) -->
       <section class="panel-card bloque-seccion">
         <div class="card-header">
@@ -210,7 +209,7 @@ const MESES_HEATMAP = [
         </section>
         } @placeholder {
           <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="240" />
-        } @loading (after 100ms; minimum 200ms) {
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="240" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">
@@ -451,7 +450,7 @@ const MESES_HEATMAP = [
         </section>
         } @placeholder {
           <cap-section-skeleton class="bloque-seccion" variant="chart" [minHeight]="380" />
-        } @loading (after 100ms; minimum 200ms) {
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="chart" [minHeight]="380" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">
@@ -516,7 +515,7 @@ const MESES_HEATMAP = [
         </section>
         } @placeholder {
           <cap-section-skeleton class="bloque-seccion" variant="chart" [minHeight]="320" />
-        } @loading (after 100ms; minimum 200ms) {
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="chart" [minHeight]="320" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">
@@ -640,7 +639,7 @@ const MESES_HEATMAP = [
         </section>
         } @placeholder {
           <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="380" />
-        } @loading (after 100ms; minimum 200ms) {
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="380" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">
@@ -828,7 +827,7 @@ const MESES_HEATMAP = [
         </section>
         } @placeholder {
           <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="340" />
-        } @loading (after 100ms; minimum 200ms) {
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="340" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">
@@ -946,7 +945,7 @@ const MESES_HEATMAP = [
         </section>
         } @placeholder {
           <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="260" />
-        } @loading (after 100ms; minimum 200ms) {
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="260" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">

@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { FormatService } from '../../services/format.service';
 import { CapTooltipDirective } from '../../directives/tooltip.directive';
+import { SpinnerComponent } from '../skeleton/skeleton.component';
 import { MetricasCalculadas } from '../../models/portfolio.model';
 
 @Component({
   selector: 'cap-hero-patrimonio',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CapTooltipDirective],
+  imports: [CapTooltipDirective, SpinnerComponent],
   template: `
     @if (store.datos(); as d) {
       <section class="hero-patrimonio">
@@ -94,6 +95,7 @@ import { MetricasCalculadas } from '../../models/portfolio.model';
               [class.en-vivo]="!store.actualizandoPrecios() && store.hayActivosEnVivo()"
             ></span>
             @if (store.actualizandoPrecios()) {
+              <cap-spinner [size]="14" label="Sincronizando mercado" />
               <span>Sincronizando mercado…</span>
             } @else if (store.ultimaActualizacion()) {
               <span>

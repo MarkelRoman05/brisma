@@ -49,6 +49,8 @@ const INTERVALO_FONDOS_FREE_MS = 5 * 60 * 1000;
 const UMBRAL_FRESCURA_VIVO_MS = 15_000;
 const UMBRAL_FRESCURA_FONDOS_MS = 5 * 60 * 1000;
 
+export type TemaPreferencia = 'sistema' | 'claro' | 'oscuro';
+
 @Injectable({ providedIn: 'root' })
 export class PortfolioStoreService implements OnDestroy {
   private readonly auth = inject(AuthService);
@@ -61,6 +63,7 @@ export class PortfolioStoreService implements OnDestroy {
   readonly cargandoInicial = this.auth.cargandoInicial;
   /** Carga inicial de datos de cartera (la UI muestra skeletons/spinners). */
   readonly cargandoDatos = signal<boolean>(false);
+  readonly cargandoCopias = signal<boolean>(false);
   readonly errorCargaInicial = signal<string | null>(null);
   readonly autenticado = this.auth.autenticado;
   readonly modoAuth = this.auth.modoAuth;
@@ -92,6 +95,7 @@ export class PortfolioStoreService implements OnDestroy {
   // UI state
   readonly tabActiva = signal<TabId>('patrimonio');
   readonly subTabDatos = signal<'productos' | 'movimientos' | 'saldos' | 'importar' | 'copias'>('productos');
+  readonly temaPreferencia = signal<TemaPreferencia>('sistema');
   readonly tema = signal<'oscuro' | 'claro'>('oscuro');
   readonly modoPrivado = signal<boolean>(false);
   readonly rango = signal<RangoId>('todo');
@@ -159,6 +163,12 @@ export class PortfolioStoreService implements OnDestroy {
     this.programarSiguienteTickVivo();
     this.programarSiguienteTickFondos();
   };
+  private temaMediaQuery: MediaQueryList | null = null;
+  private readonly onTemaSistemaChange = (e: MediaQueryListEvent): void => {
+    if (this.temaPreferencia() !== 'sistema') return;
+    this.tema.set(e.matches ? 'oscuro' : 'claro');
+    this.aplicarAtributosDocumento();
+  };
   private readonly onOffline = (): void => {
     this.limpiarTimersPolling();
   };
@@ -169,40 +179,69 @@ export class PortfolioStoreService implements OnDestroy {
 
   ngOnDestroy(): void {
     this.detenerPollingVivo();
+    if (this.temaMediaQuery) {
+      this.temaMediaQuery.removeEventListener('change', this.onTemaSistemaChange);
+      this.temaMediaQuery = null;
+    }
     if (this.temporizadorMensaje) {
       clearTimeout(this.temporizadorMensaje);
       this.temporizadorMensaje = null;
     }
   }
 
+  private resolverTema(pref: TemaPreferencia): 'oscuro' | 'claro' {
+    if (pref === 'claro' || pref === 'oscuro') return pref;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+    }
+    return 'oscuro';
+  }
+
   private inicializarTema(): void {
+    let pref: TemaPreferencia = 'sistema';
     try {
       const guardado = localStorage.getItem('capitalia-tema');
-      if (guardado === 'claro' || guardado === 'oscuro') {
-        this.tema.set(guardado);
+      if (guardado === 'claro' || guardado === 'oscuro' || guardado === 'sistema') {
+        pref = guardado;
       }
       this.modoPrivado.set(localStorage.getItem('capitalia-privado') === '1');
     } catch {
       // Ignore storage access errors
+    }
+    this.temaPreferencia.set(pref);
+    this.tema.set(this.resolverTema(pref));
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      this.temaMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      this.temaMediaQuery.addEventListener('change', this.onTemaSistemaChange);
     }
     this.aplicarAtributosDocumento();
   }
 
   aplicarAtributosDocumento(): void {
     if (typeof document === 'undefined') return;
-    document.documentElement.setAttribute('data-theme', this.tema());
+    const temaActual = this.tema();
+    document.documentElement.setAttribute('data-theme', temaActual);
     document.documentElement.setAttribute('data-privado', this.modoPrivado() ? '1' : '0');
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', temaActual === 'claro' ? '#f1f0eb' : '#161617');
+    }
   }
 
-  alternarTema(): void {
-    const nuevo = this.tema() === 'oscuro' ? 'claro' : 'oscuro';
-    this.tema.set(nuevo);
+  fijarTema(pref: TemaPreferencia): void {
+    this.temaPreferencia.set(pref);
+    this.tema.set(this.resolverTema(pref));
     try {
-      localStorage.setItem('capitalia-tema', nuevo);
+      localStorage.setItem('capitalia-tema', pref);
     } catch {
       // ignore
     }
     this.aplicarAtributosDocumento();
+  }
+
+  alternarTema(): void {
+    const nuevo = this.tema() === 'oscuro' ? 'claro' : 'oscuro';
+    this.fijarTema(nuevo);
   }
 
   alternarPrivado(): void {
@@ -1168,6 +1207,7 @@ export class PortfolioStoreService implements OnDestroy {
   }
 
   async cargarEjemplo(): Promise<void> {
+    this.cargandoDatos.set(true);
     try {
       this.actualizandoPrecios.set(true);
       const resp = await this.api.cargarEjemplo();
@@ -1180,10 +1220,12 @@ export class PortfolioStoreService implements OnDestroy {
       );
     } finally {
       this.actualizandoPrecios.set(false);
+      this.cargandoDatos.set(false);
     }
   }
 
   async empezarConMiCartera(): Promise<void> {
+    this.cargandoDatos.set(true);
     try {
       const resp = await this.api.empezarConMiCartera();
       this.aplicarNuevoPanel(resp.panel ?? null);
@@ -1195,10 +1237,13 @@ export class PortfolioStoreService implements OnDestroy {
       this.notificarError(
         this.extraerMensajeError(err, 'No se pudo inicializar la cartera.')
       );
+    } finally {
+      this.cargandoDatos.set(false);
     }
   }
 
   async reiniciarCartera(): Promise<void> {
+    this.cargandoDatos.set(true);
     try {
       const resp = await this.api.reiniciarCartera();
       this.aplicarNuevoPanel(resp.panel ?? null);
@@ -1210,6 +1255,8 @@ export class PortfolioStoreService implements OnDestroy {
       this.notificarError(
         this.extraerMensajeError(err, 'No se pudo vaciar la cartera.')
       );
+    } finally {
+      this.cargandoDatos.set(false);
     }
   }
 
@@ -1503,11 +1550,14 @@ export class PortfolioStoreService implements OnDestroy {
   }
 
   async cargarCopias(): Promise<void> {
+    this.cargandoCopias.set(true);
     try {
       const resp = await this.api.obtenerCopias();
       this.copias.set(resp.copias || []);
     } catch {
       this.copias.set([]);
+    } finally {
+      this.cargandoCopias.set(false);
     }
   }
 

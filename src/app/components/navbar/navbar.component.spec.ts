@@ -2,13 +2,14 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { NavbarComponent } from './navbar.component';
-import { PortfolioStoreService, TabId } from '../../services/portfolio-store.service';
+import { PortfolioStoreService, TabId, TemaPreferencia } from '../../services/portfolio-store.service';
 
 @Component({ template: '' })
 class DummyRouteComponent {}
 
 describe('NavbarComponent', () => {
   const modoPrivado = signal(false);
+  const temaPreferencia = signal<TemaPreferencia>('sistema');
   const tema = signal<'oscuro' | 'claro'>('oscuro');
   const tabActiva = signal<TabId>('patrimonio');
   const usuario = signal({ id: 1, email: 'ana@ejemplo.com', nombre: 'Ana' });
@@ -25,6 +26,7 @@ describe('NavbarComponent', () => {
 
   beforeEach(async () => {
     modoPrivado.set(false);
+    temaPreferencia.set('sistema');
     tema.set('oscuro');
     tabActiva.set('patrimonio');
     await TestBed.configureTestingModule({
@@ -43,6 +45,7 @@ describe('NavbarComponent', () => {
           provide: PortfolioStoreService,
           useValue: {
             modoPrivado,
+            temaPreferencia,
             tema,
             tabActiva,
             usuario,
@@ -53,6 +56,10 @@ describe('NavbarComponent', () => {
             modalPerfilAbierto: signal(false),
             modalAyudaAbierto: signal(false),
             alternarPrivado: () => modoPrivado.update((v) => !v),
+            fijarTema: (pref: TemaPreferencia) => {
+              temaPreferencia.set(pref);
+              if (pref === 'claro' || pref === 'oscuro') tema.set(pref);
+            },
             alternarTema: () => tema.update((v) => (v === 'oscuro' ? 'claro' : 'oscuro')),
             logout: () => Promise.resolve(),
           },
@@ -242,5 +249,38 @@ describe('NavbarComponent', () => {
     expect(el.querySelector('#user-menu-panel')).toBeNull();
     expect(userMenuBtn.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(userMenuBtn);
+  });
+
+  it('muestra en el menú de usuario el selector de tema con solo iconos SVG para claro, oscuro y sistema', async () => {
+    const fixture = TestBed.createComponent(NavbarComponent);
+    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement;
+
+    const userMenuBtn = el.querySelector('.user-menu-btn') as HTMLButtonElement;
+    userMenuBtn.click();
+    await fixture.whenStable();
+
+    const btns = Array.from(el.querySelectorAll('.um-theme-btn')) as HTMLButtonElement[];
+    expect(btns.length).toBe(3);
+    expect(btns.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Tema claro',
+      'Tema oscuro',
+      'Tema del sistema',
+    ]);
+    expect(btns.every((b) => b.querySelector('svg') !== null)).toBe(true);
+    expect(btns.every((b) => (b.textContent || '').trim() === '')).toBe(true);
+    expect(btns[2].getAttribute('aria-pressed')).toBe('true');
+
+    btns[0].click();
+    await fixture.whenStable();
+    expect(temaPreferencia()).toBe('claro');
+    expect(tema()).toBe('claro');
+    expect(btns[0].getAttribute('aria-pressed')).toBe('true');
+
+    btns[1].click();
+    await fixture.whenStable();
+    expect(temaPreferencia()).toBe('oscuro');
+    expect(tema()).toBe('oscuro');
+    expect(btns[1].getAttribute('aria-pressed')).toBe('true');
   });
 });

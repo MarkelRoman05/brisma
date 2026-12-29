@@ -64,7 +64,7 @@ def api_gastos_listar():
     uid = srv.uid_actual()
     sub = srv.suscripcion_actual(uid)
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
-    with srv._obtener_cerrojo(uid):
+    with srv._obtener_cerrojo_gastos(uid):
         cats = store.asegurar_categorias()
         todos = store.listar_gastos()
         if mes_raw is not None and mes_raw.strip():
@@ -85,7 +85,7 @@ def api_gastos_media():
 
     uid = srv.uid_actual()
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
-    with srv._obtener_cerrojo(uid):
+    with srv._obtener_cerrojo_gastos(uid):
         todos = store.listar_gastos()
     return jsonify(ok=True, mediaReal3m=mod_gastos.calcular_media_real_3m(todos))
 
@@ -103,7 +103,7 @@ def api_gastos_crear():
     sub = srv.suscripcion_actual(uid)
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
     try:
-        with srv._obtener_cerrojo(uid):
+        with srv._obtener_cerrojo_gastos(uid):
             store.asegurar_categorias()
             creado = store.crear_gasto(
                 categoria_id=limpio["categoriaId"],
@@ -132,7 +132,7 @@ def api_gastos_actualizar(gasto_id):
     sub = srv.suscripcion_actual(uid)
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
     try:
-        with srv._obtener_cerrojo(uid):
+        with srv._obtener_cerrojo_gastos(uid):
             store.asegurar_categorias()
             actualizado = store.actualizar_gasto(
                 gasto_id=gasto_id,
@@ -163,7 +163,7 @@ def api_gastos_eliminar(gasto_id):
     uid = srv.uid_actual()
     sub = srv.suscripcion_actual(uid)
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
-    with srv._obtener_cerrojo(uid):
+    with srv._obtener_cerrojo_gastos(uid):
         eliminado = store.eliminar_gasto(gasto_id)
         if not eliminado:
             return jsonify(ok=False, error="Gasto no encontrado.", errores=["Gasto no encontrado."]), 404
@@ -193,7 +193,7 @@ def api_gastos_copiar_recurrentes():
     uid = srv.uid_actual()
     sub = srv.suscripcion_actual(uid)
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
-    with srv._obtener_cerrojo(uid):
+    with srv._obtener_cerrojo_gastos(uid):
         store.asegurar_categorias()
         todos = store.listar_gastos()
         if not sub["esPro"]:
@@ -229,7 +229,7 @@ def api_gastos_categorias_listar():
     uid = srv.uid_actual()
     sub = srv.suscripcion_actual(uid)
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
-    with srv._obtener_cerrojo(uid):
+    with srv._obtener_cerrojo_gastos(uid):
         cats = store.asegurar_categorias()
     return jsonify(ok=True, categorias=_categorias_con_gating(cats, sub))
 
@@ -253,7 +253,7 @@ def api_gastos_categorias_crear():
 
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
     try:
-        with srv._obtener_cerrojo(uid):
+        with srv._obtener_cerrojo_gastos(uid):
             store.asegurar_categorias()
             if not sub["esPro"] and store.contar_categorias_activas() >= planes.LIMITES_FREE["maxCategoriasGastos"]:
                 return planes.respuesta_requiere_pro(
@@ -285,7 +285,7 @@ def api_gastos_categorias_actualizar(cat_id):
     sub = srv.suscripcion_actual(uid)
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
 
-    with srv._obtener_cerrojo(uid):
+    with srv._obtener_cerrojo_gastos(uid):
         store.asegurar_categorias()
         actual = store.obtener_categoria(cat_id)
         if not actual:
@@ -359,7 +359,7 @@ def api_gastos_categorias_eliminar(cat_id):
     sub = srv.suscripcion_actual(uid)
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
     try:
-        with srv._obtener_cerrojo(uid):
+        with srv._obtener_cerrojo_gastos(uid):
             store.asegurar_categorias()
             ok, cats = store.eliminar_categoria(cat_id, reasignar_a=reasignar_a)
     except (db.ErrorUsuario, almacen.ErrorValidacion) as exc:
@@ -400,7 +400,7 @@ def api_gastos_exportar_csv():
         nombre = f"brisma_gastos_{mes}.csv"
 
     store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
-    with srv._obtener_cerrojo(uid):
+    with srv._obtener_cerrojo_gastos(uid):
         cats = store.asegurar_categorias()
         todos = store.listar_gastos()
     filtrados = [g for g in todos if str(g.get("fecha") or "").startswith(filtro)]

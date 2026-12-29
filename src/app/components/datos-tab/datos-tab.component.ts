@@ -42,14 +42,13 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
     '(document:keydown.escape)': 'cerrarMenuMovilConFoco()',
   },
   template: `
-    @if (!store.cartera()) {
-      @if (store.errorCargaInicial(); as err) {
-        <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
-      } @else {
-        <cap-tab-skeleton />
-      }
-    }
-    @if (store.cartera(); as c) {
+    @if (store.cargandoDatos()) {
+      <cap-tab-skeleton />
+    } @else if (store.errorCargaInicial(); as err) {
+      <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
+    } @else if (!store.cartera()) {
+      <cap-tab-skeleton />
+    } @else if (store.cartera(); as c) {
       <!-- SUB-NAVEGACIÓN DE MIS DATOS -->
       <div class="datos-subnav-bar">
         <nav class="datos-tabs" role="tablist" aria-label="Secciones de Mis datos">
@@ -252,7 +251,9 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
             (abrirMovimiento)="abrirModalMovimiento($event)"
             (duplicarMovimiento)="duplicarMovimiento($event)"
           />
-        } @loading (after 100ms; minimum 180ms) {
+        } @placeholder {
+          <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">
@@ -268,7 +269,9 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
             (abrirValoracion)="abrirModalValoracion($event)"
             (abrirLoteSaldos)="abrirModalLoteSaldos()"
           />
-        } @loading (after 100ms; minimum 180ms) {
+        } @placeholder {
+          <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">
@@ -280,7 +283,9 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
       @if (store.subTabDatos() === 'importar') {
         @defer (when store.subTabDatos() === 'importar') {
           <cap-importar-subtab [productos]="c.productos" [(importarGrupo)]="importarGrupoActivo" />
-        } @loading (after 100ms; minimum 180ms) {
+        } @placeholder {
+          <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="320" />
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="320" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">
@@ -292,7 +297,9 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
       @if (store.subTabDatos() === 'copias') {
         @defer (when store.subTabDatos() === 'copias') {
           <cap-copias-subtab />
-        } @loading (after 100ms; minimum 180ms) {
+        } @placeholder {
+          <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="320" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">

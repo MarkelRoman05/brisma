@@ -333,3 +333,105 @@ progress.cap-spinner-progress:indeterminate::-moz-progress-bar {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Boot loader full-viewport mientras se resuelve la sesión inicial */
+.app-boot-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  background: var(--bg);
+  color: var(--txt-2);
+}
+
+.app-boot-loader-txt {
+  font-size: 0.92rem;
+  color: var(--txt-2);
+}
+
+/* Barra superior indeterminada al cargar chunks lazy de ruta */
+.route-progress-bar {
+  position: fixed;
+  top: var(--topbar-h, 56px);
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 800;
+  overflow: hidden;
+  background: var(--border-subtle);
+  pointer-events: none;
+}
+
+.route-progress-bar::after {
+  content: '';
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--accent, var(--txt));
+  animation: cap-route-slide 1.15s ease-in-out infinite;
+}
+
+@keyframes cap-route-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(386%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-progress-bar::after {
+    width: 100%;
+    opacity: 0.65;
+    animation: none;
+  }
+}
+
+/* Estado de carga para contenedores de gráficos SVG sin render aún */
+.svg-chart-host {
+  position: relative;
+}
+
+.svg-chart-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: inherit;
+  padding: 1.5rem 0;
+}
+
+/* Transición sutil mientras se recarga un mes o sección con datos previos */
+.is-reloading {
+  opacity: 0.62;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.gastos-reloading-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--txt-2);
+}
+
+.aj-select-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--txt-2);
+  margin-top: 0.3rem;
+}
+
+.btn-spinner-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}

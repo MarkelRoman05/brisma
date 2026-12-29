@@ -38,14 +38,13 @@ interface FilaDetalleMes {
     IconComponent,
   ],
   template: `
-    @if (!store.datos()) {
-      @if (store.errorCargaInicial(); as err) {
-        <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
-      } @else {
-        <cap-tab-skeleton />
-      }
-    }
-    @if (store.datos(); as d) {
+    @if (store.cargandoDatos()) {
+      <cap-tab-skeleton />
+    } @else if (store.errorCargaInicial(); as err) {
+      <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
+    } @else if (!store.datos()) {
+      <cap-tab-skeleton />
+    } @else if (store.datos(); as d) {
       @if (!d.resumenMensual || !d.resumenMensual.length) {
         <section class="panel-card vacio-bloque">
           <h2>Aún no hay cierres mensuales disponibles</h2>
@@ -292,7 +291,7 @@ interface FilaDetalleMes {
           </section>
         } @placeholder {
           <cap-section-skeleton class="bloque-seccion" variant="chart" [minHeight]="340" />
-        } @loading (after 100ms; minimum 200ms) {
+        } @loading (after 50ms; minimum 200ms) {
           <cap-section-skeleton class="bloque-seccion" variant="chart" [minHeight]="340" />
         } @error {
           <div class="defer-error-card bloque-seccion" role="alert">

@@ -234,6 +234,7 @@
 .auth-screen--centered {
   position: relative;
   overflow: hidden;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -251,6 +252,7 @@
     linear-gradient(to right, var(--border-subtle) 1px, transparent 1px),
     linear-gradient(to bottom, var(--border-subtle) 1px, transparent 1px);
   background-size: 48px 48px;
+  background-position: center center;
   opacity: 0.55;
   mask-image: radial-gradient(ellipse 75% 65% at 50% 50%, #000 0%, transparent 82%);
   -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 50%, #000 0%, transparent 82%);
@@ -265,6 +267,7 @@
   z-index: 1;
   width: 100%;
   max-width: 420px;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   align-items: center;

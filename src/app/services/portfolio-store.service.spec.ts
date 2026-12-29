@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
+import { vi } from 'vitest';
 import { DatosPanel, ProductoCalculado } from '../models/portfolio.model';
 import { AuthService } from './auth.service';
 import { PortfolioStoreService } from './portfolio-store.service';
@@ -561,6 +562,67 @@ describe('PortfolioStoreService', () => {
 
         expect(store.errorCargaInicial()).toBeNull();
         expect(store.datos()).not.toBeNull();
+        expect(store.cargandoDatos()).toBe(false);
+      } finally {
+        httpMock.verify();
+      }
+    });
+
+    it('activa cargandoCopias en cargarCopias y cargandoDatos en cargarEjemplo, empezarConMiCartera y reiniciarCartera', async () => {
+      const httpMock = TestBed.inject(HttpTestingController);
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      try {
+        // cargarCopias
+        const pCopias = store.cargarCopias();
+        expect(store.cargandoCopias()).toBe(true);
+        httpMock.expectOne('/api/copias').flush({ ok: true, copias: [] });
+        await pCopias;
+        expect(store.cargandoCopias()).toBe(false);
+
+        // cargarEjemplo
+        const pEjemplo = store.cargarEjemplo();
+        expect(store.cargandoDatos()).toBe(true);
+        httpMock
+          .expectOne('/api/cargar-ejemplo')
+          .flush({ ok: true, panel: crearPanelBase(['2026-12-28'], []) });
+        await Promise.resolve();
+        httpMock
+          .match('/api/cartera')
+          .forEach((req) =>
+            req.flush({ ok: true, cartera: { titular: 'Demo', productos: [], movimientos: [], valoraciones: [] } }),
+          );
+        await pEjemplo;
+        expect(store.cargandoDatos()).toBe(false);
+
+        // empezarConMiCartera
+        const pEmpezar = store.empezarConMiCartera();
+        expect(store.cargandoDatos()).toBe(true);
+        httpMock
+          .expectOne('/api/empezar')
+          .flush({ ok: true, panel: crearPanelBase(['2026-12-28'], []) });
+        await Promise.resolve();
+        httpMock
+          .match('/api/cartera')
+          .forEach((req) =>
+            req.flush({ ok: true, cartera: { titular: 'Yo', productos: [], movimientos: [], valoraciones: [] } }),
+          );
+        await pEmpezar;
+        expect(store.cargandoDatos()).toBe(false);
+
+        // reiniciarCartera
+        const pReiniciar = store.reiniciarCartera();
+        expect(store.cargandoDatos()).toBe(true);
+        httpMock
+          .expectOne('/api/reiniciar')
+          .flush({ ok: true, panel: crearPanelBase(['2026-12-28'], []) });
+        await Promise.resolve();
+        httpMock
+          .match('/api/cartera')
+          .forEach((req) =>
+            req.flush({ ok: true, cartera: { titular: 'Yo', productos: [], movimientos: [], valoraciones: [] } }),
+          );
+        await pReiniciar;
         expect(store.cargandoDatos()).toBe(false);
       } finally {
         httpMock.verify();

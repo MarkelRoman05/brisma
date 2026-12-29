@@ -1,11 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { CarteraConfig, ProductoCfg } from '../../models/portfolio.model';
 import { AuthService } from '../../services/auth.service';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
+import { CopiasSubtabComponent } from './copias-subtab.component';
 import { DatosTabComponent } from './datos-tab.component';
 import { ProductosSubtabComponent } from './productos-subtab.component';
 
@@ -35,7 +36,8 @@ describe('DatosTabComponent y ProductosSubtabComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DatosTabComponent, ProductosSubtabComponent],
+      imports: [DatosTabComponent, ProductosSubtabComponent, CopiasSubtabComponent],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
 
@@ -385,5 +387,55 @@ describe('DatosTabComponent y ProductosSubtabComponent', () => {
     fixture.detectChanges();
     expect(el.querySelector('.datos-card-menu-panel')).toBeNull();
     expect(confirmSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('muestra skeleton cuando cargandoDatos() es true y gestiona @defer placeholder/loading/complete/error en subtabs', async () => {
+    store.cartera.set(carteraDemo(1));
+    store.cargandoDatos.set(true);
+    const fixture = TestBed.createComponent(DatosTabComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('cap-tab-skeleton')).toBeTruthy();
+
+    store.cargandoDatos.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('cap-tab-skeleton')).toBeNull();
+
+    // Subtab movimientos -> @defer placeholder -> loading -> complete
+    store.subTabDatos.set('movimientos');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const defers = await fixture.getDeferBlocks();
+    expect(defers.length).toBeGreaterThanOrEqual(1);
+    await defers[0].render(DeferBlockState.Placeholder);
+    expect(fixture.nativeElement.querySelector('cap-section-skeleton')).toBeTruthy();
+
+    await defers[0].render(DeferBlockState.Loading);
+    expect(fixture.nativeElement.querySelector('cap-section-skeleton')).toBeTruthy();
+
+    await defers[0].render(DeferBlockState.Complete);
+    expect(fixture.nativeElement.querySelector('cap-movimientos-subtab')).toBeTruthy();
+
+    // Error state en otra subtab (@defer saldos)
+    store.subTabDatos.set('saldos');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const defersSaldos = await fixture.getDeferBlocks();
+    await defersSaldos[0].render(DeferBlockState.Error);
+    expect(fixture.nativeElement.querySelector('.defer-error-card')).toBeTruthy();
+  });
+
+  it('CopiasSubtabComponent muestra skeleton mientras cargandoCopias() es true', async () => {
+    store.copias.set([]);
+    store.cargandoCopias.set(true);
+    const fixture = TestBed.createComponent(CopiasSubtabComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('cap-section-skeleton')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).not.toContain('Aún no se han generado copias');
+
+    store.cargandoCopias.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('cap-section-skeleton')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Aún no se han generado copias');
   });
 });

@@ -58,14 +58,13 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
     ProGateComponent,
   ],
   template: `
-    @if (!store.datos()) {
-      @if (store.errorCargaInicial(); as err) {
-        <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
-      } @else {
-        <cap-tab-skeleton variant="productos" />
-      }
-    }
-    @if (store.datos(); as d) {
+    @if (store.cargandoDatos()) {
+      <cap-tab-skeleton variant="productos" />
+    } @else if (store.errorCargaInicial(); as err) {
+      <cap-load-error-card [mensaje]="err" (reintentar)="store.reintentarCargaInicial()" />
+    } @else if (!store.datos()) {
+      <cap-tab-skeleton variant="productos" />
+    } @else if (store.datos(); as d) {
       @if (!d.productos?.length && !hayEspecializados(d.especializados)) {
         <section class="panel-card vacio-bloque">
           <h2>No hay fondos, ETFs ni acciones con seguimiento de compras</h2>
@@ -89,6 +88,16 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
               <span class="prod-mobile-trigger-left">
                 <span class="dot" [style.background]="resumenActivoMovil().color"></span>
                 <span class="prod-mobile-trigger-name">{{ resumenActivoMovil().nombre }}</span>
+                @if (logoEntidad(resumenActivoMovil().entidad); as logoMovil) {
+                  <img
+                    class="prod-nav-bank-logo"
+                    [src]="logoMovil"
+                    [title]="resumenActivoMovil().entidad || ''"
+                    alt=""
+                    loading="lazy"
+                    (error)="marcarLogoFallido(logoMovil)"
+                  />
+                }
                 <span class="prod-mobile-trigger-val mono valor-privado">
                   {{ fmt.eurCompacto(resumenActivoMovil().valor) }}
                 </span>
@@ -164,6 +173,16 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                         <span class="prod-nav-top">
                           <span class="dot" [style.background]="el.color"></span>
                           <span class="prod-nav-name">{{ el.nombre }}</span>
+                          @if (logoEntidad(el.entidad); as logoGrp) {
+                            <img
+                              class="prod-nav-bank-logo"
+                              [src]="logoGrp"
+                              [title]="el.entidad || ''"
+                              alt=""
+                              loading="lazy"
+                              (error)="marcarLogoFallido(logoGrp)"
+                            />
+                          }
                           <span class="prod-nav-count mono">{{ el.miembros.length }}</span>
                           <span
                             class="prod-nav-expand"
@@ -222,6 +241,18 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                               <span class="prod-nav-sub-left">
                                 <span class="dot" [style.background]="colorPrimario(m)"></span>
                                 <span class="prod-nav-sub-name">{{ m.corto || m.nombre }}</span>
+                                @if (m.entidad && m.entidad !== el.entidad) {
+                                  @if (logoEntidad(m.entidad); as logoSub) {
+                                    <img
+                                      class="prod-nav-bank-logo prod-nav-bank-logo-sm"
+                                      [src]="logoSub"
+                                      [title]="m.entidad"
+                                      alt=""
+                                      loading="lazy"
+                                      (error)="marcarLogoFallido(logoSub)"
+                                    />
+                                  }
+                                }
                               </span>
                               <span class="prod-nav-sub-val mono valor-privado">
                                 {{ fmt.eurCompacto(store.valorProductoConVivo(m)) }}
@@ -247,6 +278,16 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                       <span class="prod-nav-top">
                         <span class="dot" [style.background]="colorPrimario(comp)"></span>
                         <span class="prod-nav-name">{{ comp.corto || comp.nombre }}</span>
+                        @if (logoEntidad(comp.entidad); as logoProd) {
+                          <img
+                            class="prod-nav-bank-logo"
+                            [src]="logoProd"
+                            [title]="comp.entidad || ''"
+                            alt=""
+                            loading="lazy"
+                            (error)="marcarLogoFallido(logoProd)"
+                          />
+                        }
                       </span>
                       <span class="prod-nav-bottom">
                         <strong class="prod-nav-val mono valor-privado">
@@ -278,25 +319,32 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
               <!-- VISTA CONSOLIDADA DE CARTERA AGRUPADA -->
               <div class="producto-workspace themed-product" [style.--p-accent]="grp.color">
                 <section class="panel-card bloque-seccion ficha-producto">
-                  <div class="ficha-cab">
-                    <div>
-                      <div class="prod-tags">
-                        <span class="pm-type-badge prod-type-pill">Cartera indexada agrupada</span>
-                        <span class="tag">{{ grp.miembros.length }} productos incluidos</span>
-                        @if (grp.entidad) {
-                          <span class="tag">{{ grp.entidad }}</span>
+                  <div class="prod-tags ficha-tags">
+                    <span class="pm-type-badge prod-type-pill">Cartera indexada agrupada</span>
+                    <span class="tag">{{ grp.miembros.length }} productos incluidos</span>
+                    @if (grp.entidad) {
+                      <span class="tag prod-bank-tag">
+                        @if (logoEntidad(grp.entidad); as logoUrl) {
+                          <img
+                            [src]="logoUrl"
+                            alt=""
+                            loading="lazy"
+                            (error)="marcarLogoFallido(logoUrl)"
+                          />
                         }
-                      </div>
-                      <div class="ficha-titulo-row">
-                        <span class="dot" [style.background]="grp.color"></span>
-                        <h2 class="ficha-titulo">{{ grp.nombre }}</h2>
-                      </div>
+                        {{ grp.entidad }}
+                      </span>
+                    }
+                  </div>
+                  <div class="ficha-cab">
+                    <div class="ficha-ident">
+                      <h2 class="ficha-titulo">{{ grp.nombre }}</h2>
                     </div>
 
                     <div class="ficha-valor-der">
-                      <span class="kpi-label">Valor total de la cartera</span>
-                      <div class="ficha-cifra valor-privado">{{ fmt.eur(grp.valor, 2) }}</div>
-                      <div class="hero-badges">
+                      <span class="ficha-valor-etq">Valor total de la cartera</span>
+                      <div class="ficha-cifra mono valor-privado">{{ fmt.eur(grp.valor, 2) }}</div>
+                      <div class="ficha-valor-badges">
                         @if (grp.plusvalia !== null && grp.plusvalia !== undefined) {
                           <span
                             class="chip-rent"
@@ -331,6 +379,14 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                           d.total.patrimonio > 0 ? fmt.pct(grp.valor / d.total.patrimonio, 2) : '—'
                         }}
                       </strong>
+                      @if (d.total.patrimonio > 0) {
+                        <div class="ficha-peso-bar" aria-hidden="true">
+                          <div
+                            class="ficha-peso-fill"
+                            [style.width.%]="clampPct((grp.valor / d.total.patrimonio) * 100)"
+                          ></div>
+                        </div>
+                      }
                     </div>
                   </div>
                 </section>
@@ -476,7 +532,7 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                     />
                   } @placeholder {
                     <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="240" />
-                  } @loading (after 100ms; minimum 200ms) {
+                  } @loading (after 50ms; minimum 200ms) {
                     <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="240" />
                   } @error {
                     <div class="defer-error-card bloque-seccion" role="alert">
@@ -491,44 +547,51 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
               <!-- FICHA TÉCNICA Y MÉTRICAS DEL PRODUCTO -->
               <div class="producto-workspace themed-product" [style.--p-accent]="colorPrimario(p)">
                 <section class="panel-card bloque-seccion ficha-producto">
+                  <div class="prod-tags ficha-tags">
+                    <span class="pm-type-badge prod-type-pill">{{ p.tipo }}</span>
+                    @if (p.identificador || p.isin) {
+                      <span class="tag mono">{{ p.identificador || p.isin }}</span>
+                    }
+                    @if (p.entidad) {
+                      <span class="tag prod-bank-tag">
+                        @if (logoEntidad(p.entidad); as logoUrl) {
+                          <img
+                            [src]="logoUrl"
+                            alt=""
+                            loading="lazy"
+                            (error)="marcarLogoFallido(logoUrl)"
+                          />
+                        }
+                        {{ p.entidad }}
+                      </span>
+                    }
+                    @if (p.gestora) {
+                      <span class="tag">{{ p.gestora }}</span>
+                    }
+                    @if (p.clase) {
+                      <span class="tag">{{ p.clase }}</span>
+                    }
+                    @if (p.ter) {
+                      <span class="tag">TER {{ fmt.pct(p.ter, 2) }}</span>
+                    }
+                    @if (p.riesgo) {
+                      <span class="tag">Riesgo {{ p.riesgo }}/7</span>
+                    }
+                  </div>
                   <div class="ficha-cab">
-                    <div>
-                      <div class="prod-tags">
-                        <span class="pm-type-badge prod-type-pill">{{ p.tipo }}</span>
-                        @if (p.identificador || p.isin) {
-                          <span class="tag mono">{{ p.identificador || p.isin }}</span>
-                        }
-                        @if (p.entidad) {
-                          <span class="tag">{{ p.entidad }}</span>
-                        }
-                        @if (p.gestora) {
-                          <span class="tag">{{ p.gestora }}</span>
-                        }
-                        @if (p.clase) {
-                          <span class="tag">{{ p.clase }}</span>
-                        }
-                        @if (p.ter) {
-                          <span class="tag">TER {{ fmt.pct(p.ter, 2) }}</span>
-                        }
-                        @if (p.riesgo) {
-                          <span class="tag">Riesgo {{ p.riesgo }}/7</span>
-                        }
-                      </div>
-                      <div class="ficha-titulo-row">
-                        <span class="dot" [style.background]="colorPrimario(p)"></span>
-                        <h2 class="ficha-titulo">{{ p.nombre }}</h2>
-                      </div>
+                    <div class="ficha-ident">
+                      <h2 class="ficha-titulo">{{ p.nombre }}</h2>
                       @if (p.papel || p.indiceDetalle) {
                         <p class="ficha-desc">{{ p.papel || p.indiceDetalle }}</p>
                       }
                     </div>
 
                     <div class="ficha-valor-der">
-                      <span class="kpi-label">Valor actual de la posición</span>
-                      <div class="ficha-cifra valor-privado">
+                      <span class="ficha-valor-etq">Valor actual de la posición</span>
+                      <div class="ficha-cifra mono valor-privado">
                         {{ fmt.eur(store.valorProductoConVivo(p), 2) }}
                       </div>
-                      <div class="hero-badges">
+                      <div class="ficha-valor-badges">
                         @let plusProd = store.plusvaliaProductoConVivo(p);
                         @let rentProd = store.rentabilidadProductoConVivo(p);
                         @if (plusProd !== null && plusProd !== undefined) {
@@ -585,6 +648,12 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                     <div class="ficha-kpi">
                       <span>Peso en cartera</span>
                       <strong class="mono">{{ fmt.pct(p.peso ?? 0, 2) }}</strong>
+                      <div class="ficha-peso-bar" aria-hidden="true">
+                        <div
+                          class="ficha-peso-fill"
+                          [style.width.%]="clampPct((p.peso ?? 0) * 100)"
+                        ></div>
+                      </div>
                     </div>
                     <div class="ficha-kpi">
                       <span>Fuente de precios</span>
@@ -785,7 +854,7 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                     </section>
                   } @placeholder {
                     <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="280" />
-                  } @loading (after 100ms; minimum 200ms) {
+                  } @loading (after 50ms; minimum 200ms) {
                     <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="280" />
                   } @error {
                     <div class="defer-error-card bloque-seccion" role="alert">
@@ -853,7 +922,7 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                   </section>
                 } @placeholder {
                   <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="260" />
-                } @loading (after 100ms; minimum 200ms) {
+                } @loading (after 50ms; minimum 200ms) {
                   <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="260" />
                 } @error {
                   <div class="defer-error-card bloque-seccion" role="alert">
@@ -873,7 +942,7 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                     />
                   } @placeholder {
                     <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="240" />
-                  } @loading (after 100ms; minimum 200ms) {
+                  } @loading (after 50ms; minimum 200ms) {
                     <cap-section-skeleton class="bloque-seccion" variant="table" [minHeight]="240" />
                   } @error {
                     <div class="defer-error-card bloque-seccion" role="alert">
@@ -893,7 +962,7 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
             <cap-especializados-panel [especializados]="esp" />
           } @placeholder {
             <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="320" />
-          } @loading (after 100ms; minimum 200ms) {
+          } @loading (after 50ms; minimum 200ms) {
             <cap-section-skeleton class="bloque-seccion" variant="cards" [minHeight]="320" />
           } @error {
             <div class="defer-error-card bloque-seccion" role="alert">
@@ -1024,6 +1093,40 @@ export class ProductosTabComponent {
   readonly filtroSidebar = signal<string>('');
   readonly selectorMovilAbierto = signal<boolean>(false);
   readonly gruposExpandidos = signal<Set<string>>(new Set());
+  readonly logosFallidos = signal<Set<string>>(new Set());
+
+  readonly logosBancos = computed<Map<string, string>>(() => {
+    const mapa = new Map<string, string>();
+    for (const lista of [this.store.bancosCatalogo(), this.store.bancosRecientes()]) {
+      for (const b of lista) {
+        if (b.logo) {
+          mapa.set(b.nombre.trim().toLowerCase(), b.logo);
+        }
+      }
+    }
+    return mapa;
+  });
+
+  constructor() {
+    void this.store.cargarBancosIniciales();
+  }
+
+  logoEntidad(entidad?: string | null): string | null {
+    const clave = (entidad || '').trim().toLowerCase();
+    if (!clave) return null;
+    const url = this.logosBancos().get(clave) || null;
+    if (!url || this.logosFallidos().has(url)) return null;
+    return url;
+  }
+
+  marcarLogoFallido(url: string): void {
+    this.logosFallidos.update((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  }
 
   readonly clavesVentanas = [
     { clave: '1m', etiqueta: '1 mes' },
@@ -1161,6 +1264,7 @@ export class ProductosTabComponent {
     if (p) {
       return {
         nombre: p.corto || p.nombre,
+        entidad: p.entidad || null,
         color: this.colorPrimario(p),
         valor: this.store.valorProductoConVivo(p),
         rentabilidad: this.store.rentabilidadProductoConVivo(p) ?? null,
@@ -1170,6 +1274,7 @@ export class ProductosTabComponent {
     if (g) {
       return {
         nombre: g.nombre,
+        entidad: g.entidad || null,
         color: g.color,
         valor: g.valor,
         rentabilidad: g.rentabilidad ?? null,
@@ -1177,6 +1282,7 @@ export class ProductosTabComponent {
     }
     return {
       nombre: 'Seleccionar posición',
+      entidad: null as string | null,
       color: this.prodTheme.colorDeTipo('fondo', this.store.tema() === 'oscuro'),
       valor: 0,
       rentabilidad: null as number | null,
@@ -1272,6 +1378,11 @@ export class ProductosTabComponent {
 
   colorPrimario(p: ProductoCalculado): string {
     return this.prodTheme.colorDeProducto(p, this.store.tema() === 'oscuro');
+  }
+
+  clampPct(val: number): number {
+    if (!Number.isFinite(val)) return 0;
+    return Math.min(100, Math.max(0, val));
   }
 
   readonly renderGraficoProductoFn = computed<ChartRenderFn>(() => {
