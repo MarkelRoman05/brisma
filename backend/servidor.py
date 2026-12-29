@@ -408,7 +408,7 @@ def main():
     if db.activo():
         try:
             _asegurar_bd()
-            print("  [OK] Base de datos PostgreSQL (capitalia) lista.")
+            print("  [OK] Base de datos PostgreSQL (brisma) lista.")
         except Exception as e:
             print(f"  [!] Error preparando PostgreSQL: {e}")
 

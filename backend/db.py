@@ -107,7 +107,7 @@ def _cfg():
     return {
         "host": host,
         "port": obt("CAPITALIA_DB_PORT", defecto="5432"),
-        "dbname": obt("CAPITALIA_DB_NAME", defecto="capitalia"),
+        "dbname": obt("CAPITALIA_DB_NAME", defecto="brisma"),
         "user": user or "postgres",
         "password": password or "",
     }
@@ -375,7 +375,7 @@ def _crea_tablas():
 
 
 def inicia():
-    """Crea la base de datos `capitalia` (si no existe) y todas las tablas. Idempotente."""
+    """Crea la base de datos `brisma` (si no existe) y todas las tablas. Idempotente."""
     if not activo():
         return
     try:
