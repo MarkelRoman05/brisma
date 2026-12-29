@@ -22,11 +22,11 @@ COPY backend/ ./backend/
 COPY demo/ ./demo/
 COPY --from=frontend-builder /build/dist/brisma/browser ./dist/brisma/browser
 
-RUN useradd -u 1001 -m -s /usr/sbin/nologin capitalia \
+RUN useradd -u 1001 -m -s /usr/sbin/nologin brisma \
     && mkdir -p /app/datos \
-    && chown -R capitalia:capitalia /app
+    && chown -R brisma:brisma /app
 
-USER capitalia
+USER brisma
 EXPOSE 8766
 
 CMD ["python", "-m", "backend"]
