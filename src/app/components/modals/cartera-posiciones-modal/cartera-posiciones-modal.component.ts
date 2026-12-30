@@ -75,18 +75,21 @@ interface FilaPosicionCartera {
                   </div>
 
                   <div class="campo">
-                    <label for="cp-total">Repartir un importe total según pesos (€, opcional)</label>
+                    <label for="cp-total">Repartir un importe total según pesos (opcional)</label>
                     <div class="cp-dist-box">
-                      <input
-                        id="cp-total"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        [ngModel]="importeGlobal()"
-                        (ngModelChange)="importeGlobal.set($event)"
-                        name="importeGlobal"
-                        placeholder="Ej. 5000"
-                      />
+                      <div class="input-eur-wrap">
+                        <input
+                          id="cp-total"
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          [ngModel]="importeGlobal()"
+                          (ngModelChange)="importeGlobal.set($event)"
+                          name="importeGlobal"
+                          placeholder="Ej. 5000"
+                        />
+                        <span class="input-eur-symbol" aria-hidden="true">€</span>
+                      </div>
                       <button
                         type="button"
                         class="btn-secundario btn-sm"
@@ -143,16 +146,19 @@ interface FilaPosicionCartera {
 
                     <div class="cp-row-inputs">
                       <div class="campo">
-                        <label [for]="'cp-imp-' + f.prodId">Importe (€)</label>
-                        <input
-                          [id]="'cp-imp-' + f.prodId"
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          [ngModel]="f.importe"
-                          (ngModelChange)="actualizarImporte(f.prodId, $event)"
-                          placeholder="0,00"
-                        />
+                        <label [for]="'cp-imp-' + f.prodId">Importe</label>
+                        <div class="input-eur-wrap">
+                          <input
+                            [id]="'cp-imp-' + f.prodId"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            [ngModel]="f.importe"
+                            (ngModelChange)="actualizarImporte(f.prodId, $event)"
+                            placeholder="0,00"
+                          />
+                          <span class="input-eur-symbol" aria-hidden="true">€</span>
+                        </div>
                       </div>
                       <div class="campo">
                         <label [for]="'cp-uni-' + f.prodId">Participaciones (opc.)</label>

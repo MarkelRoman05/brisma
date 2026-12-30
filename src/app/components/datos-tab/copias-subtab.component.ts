@@ -18,7 +18,12 @@ import { SectionSkeletonComponent } from '../skeleton/skeleton.component';
           JSON completo en cualquier momento.
         </p>
         <div class="header-btns copias-acciones">
-          <a href="/api/copia/descargar" download class="btn-primario">
+          <a
+            href="/api/copia/descargar"
+            download
+            class="btn-primario"
+            (click)="store.notificarInfo('Descargando copia de seguridad (.json)…')"
+          >
             Descargar cartera (.json)
           </a>
           <label class="btn-secundario">
@@ -62,6 +67,7 @@ import { SectionSkeletonComponent } from '../skeleton/skeleton.component';
               [href]="'/api/exportar-web?ocultar=' + (ocultarImportesWeb() ? '1' : '0')"
               download
               class="btn-secundario"
+              (click)="store.notificarInfo('Generando informe web interactivo (.html)…')"
             >
               Descargar página web interactiva (.html)
             </a>

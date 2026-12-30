@@ -124,18 +124,21 @@ import { IconComponent } from '../../icon/icon.component';
               </div>
 
               <div class="campo">
-                <label>Pérdidas pendientes de ejercicios anteriores (€) — opcional</label>
+                <label>Pérdidas pendientes de ejercicios anteriores — opcional</label>
                 <div class="perfil-perdidas-grid">
                   @for (anio of aniosPerdidas; track anio) {
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      [(ngModel)]="perdidas[anio]"
-                      [name]="'perd_' + anio"
-                      [attr.aria-label]="'Pérdidas pendientes de ' + anio"
-                      [placeholder]="anio + ' (€)'"
-                    />
+                    <div class="input-eur-wrap">
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        [(ngModel)]="perdidas[anio]"
+                        [name]="'perd_' + anio"
+                        [attr.aria-label]="'Pérdidas pendientes de ' + anio + ' en euros'"
+                        [placeholder]="anio"
+                      />
+                      <span class="input-eur-symbol" aria-hidden="true">€</span>
+                    </div>
                   }
                 </div>
               </div>

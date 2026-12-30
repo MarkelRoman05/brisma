@@ -14,6 +14,18 @@ export const PALETA_SLOTS: Record<number, [string, string]> = {
   10: ['#B52B40', '#E6687A'], // granate contenido
   11: ['#1F7A6B', '#73C7B8'], // jade salvia
   12: ['#5E5A53', '#ABA69E'], // piedra cálida
+  13: ['#3B49B8', '#7C8CFF'], // índigo
+  14: ['#0C6E9E', '#38BDF8'], // cian
+  15: ['#C44536', '#F47C6A'], // coral
+  16: ['#8C2D8C', '#D67CE0'], // ciruela
+  17: ['#5A6E1C', '#A3BE54'], // oliva
+  18: ['#A85D0C', '#F2A93B'], // ámbar
+  19: ['#B8336A', '#EC72A3'], // rosa
+  20: ['#147D64', '#4AD4B1'], // menta
+  21: ['#9E4A24', '#DF8659'], // terracota
+  22: ['#5C4BB8', '#9D8FF5'], // lavanda
+  23: ['#2E6F40', '#6AC283'], // musgo
+  24: ['#3E5066', '#889EB8'], // grafito
 };
 
 export const PALETA_NOMBRES: Record<number, string> = {
@@ -29,6 +41,18 @@ export const PALETA_NOMBRES: Record<number, string> = {
   10: 'Granate',
   11: 'Jade salvia',
   12: 'Piedra',
+  13: 'Índigo',
+  14: 'Cian',
+  15: 'Coral',
+  16: 'Ciruela',
+  17: 'Oliva',
+  18: 'Ámbar',
+  19: 'Rosa',
+  20: 'Menta',
+  21: 'Terracota',
+  22: 'Lavanda',
+  23: 'Musgo',
+  24: 'Grafito',
 };
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];

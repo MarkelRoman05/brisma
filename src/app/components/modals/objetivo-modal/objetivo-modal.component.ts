@@ -56,29 +56,35 @@ import { IconComponent } from '../../icon/icon.component';
             </div>
 
             <div class="campo">
-              <label for="obj-imp">Importe objetivo (€)</label>
-              <input
-                id="obj-imp"
-                type="number"
-                step="100"
-                min="100"
-                [(ngModel)]="objImporte"
-                name="importe"
-                required
-              />
+              <label for="obj-imp">Importe objetivo</label>
+              <div class="input-eur-wrap">
+                <input
+                  id="obj-imp"
+                  type="number"
+                  step="100"
+                  min="100"
+                  [(ngModel)]="objImporte"
+                  name="importe"
+                  required
+                />
+                <span class="input-eur-symbol" aria-hidden="true">€</span>
+              </div>
             </div>
 
             <div class="campo">
-              <label for="obj-gasto">Gasto mensual medio (€/mes, opcional)</label>
-              <input
-                id="obj-gasto"
-                type="number"
-                step="50"
-                min="0"
-                [(ngModel)]="objGastoMensual"
-                name="gastoMensual"
-                placeholder="Ej. 1800 (para calcular meses de colchón)"
-              />
+              <label for="obj-gasto">Gasto mensual medio (opcional)</label>
+              <div class="input-eur-wrap input-eur-wrap--wide">
+                <input
+                  id="obj-gasto"
+                  type="number"
+                  step="50"
+                  min="0"
+                  [(ngModel)]="objGastoMensual"
+                  name="gastoMensual"
+                  placeholder="Ej. 1800 (para calcular meses de colchón)"
+                />
+                <span class="input-eur-symbol" aria-hidden="true">€/mes</span>
+              </div>
               @if (gastosStore.mediaReal3m(); as mr) {
                 @if (mr.media && mr.media > 0) {
                   <div class="gastos-colchon-hint">

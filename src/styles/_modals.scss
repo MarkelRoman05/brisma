@@ -21,6 +21,7 @@
 .pm-body {
   flex: 1 1 auto;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.25rem 1.5rem;
   display: flex;
   flex-direction: column;
@@ -1372,6 +1373,38 @@ html[data-theme='claro'] .pm-type-deuda {
   font-size: 0.8rem;
 }
 
+.mv-simple-importe {
+  margin-bottom: 0;
+}
+
+.mv-auto-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin: 0.45rem 0 0.95rem;
+  padding: 0;
+  color: var(--txt-2);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.mv-auto-preview strong {
+  color: var(--txt);
+  font-weight: 600;
+}
+
+.mv-auto-preview--activo {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--primary) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
+}
+
+.form-grid-2 .mv-auto-preview {
+  margin: 0;
+}
+
 .mv-hint-bar {
   display: flex;
   align-items: center;
@@ -1453,6 +1486,7 @@ html[data-theme='claro'] .pm-type-deuda {
   align-items: center;
   justify-content: center;
   padding: 1.25rem;
+  overscroll-behavior: contain;
   animation: modal-fade 0.16s ease-out;
 }
 
@@ -1461,6 +1495,7 @@ html[data-theme='claro'] .pm-type-deuda {
   max-width: 520px;
   max-height: min(90vh, calc(100dvh - 1.5rem));
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-lg);

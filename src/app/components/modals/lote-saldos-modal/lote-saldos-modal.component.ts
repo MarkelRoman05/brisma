@@ -55,7 +55,7 @@ import { IconComponent } from '../../icon/icon.component';
                       <tr>
                         <th>Activo / Cuenta</th>
                         <th>Tipo</th>
-                        <th class="num">Saldo o valor (€)</th>
+                        <th class="num">Saldo o valor</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -68,14 +68,17 @@ import { IconComponent } from '../../icon/icon.component';
                             <span class="tag">{{ etiquetaTipo(item.tipo) }}</span>
                           </td>
                           <td class="num">
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              class="input-inline-num"
-                              [(ngModel)]="item.valor"
-                              [name]="'lote_' + item.producto"
-                            />
+                            <span class="input-eur-wrap input-eur-wrap--inline">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                class="input-inline-num"
+                                [(ngModel)]="item.valor"
+                                [name]="'lote_' + item.producto"
+                              />
+                              <span class="input-eur-symbol" aria-hidden="true">€</span>
+                            </span>
                           </td>
                         </tr>
                       }

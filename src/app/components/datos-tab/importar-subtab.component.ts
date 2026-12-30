@@ -132,10 +132,20 @@ export interface GrupoImportarActivo {
             mensuales y súbela para previsualizar.
           </p>
           <div class="header-btns import-header-btns">
-            <a href="/api/plantilla.xlsx" download class="btn-secundario btn-sm">
+            <a
+              href="/api/plantilla.xlsx"
+              download
+              class="btn-secundario btn-sm"
+              (click)="store.notificarInfo('Descargando plantilla Excel (.xlsx)…')"
+            >
               Descargar Plantilla Excel (.xlsx)
             </a>
-            <a href="/api/plantilla.csv" download class="btn-fantasma btn-sm">
+            <a
+              href="/api/plantilla.csv"
+              download
+              class="btn-fantasma btn-sm"
+              (click)="store.notificarInfo('Descargando plantilla CSV (.csv)…')"
+            >
               Descargar Plantilla CSV (.csv)
             </a>
           </div>
@@ -415,6 +425,7 @@ export class ImportarSubtabComponent {
       if (txt && navigator.clipboard) {
         await navigator.clipboard.writeText(txt);
         this.promptCopiado.set(true);
+        this.store.notificarExito('Prompt de Asistente IA copiado al portapapeles.');
         setTimeout(() => this.promptCopiado.set(false), 3500);
       }
     } catch {

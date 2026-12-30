@@ -16,6 +16,8 @@ import re
 
 from . import almacen, db
 
+MAX_SLOT_GASTO = 24
+
 ICONOS_GASTO_VALIDOS = (
     "home",
     "cart",
@@ -26,6 +28,33 @@ ICONOS_GASTO_VALIDOS = (
     "receipt",
     "tag",
     "repeat",
+    "coffee",
+    "beer",
+    "pizza",
+    "shirt",
+    "shopping-bag",
+    "plane",
+    "train",
+    "fuel",
+    "bike",
+    "dumbbell",
+    "pill",
+    "paw",
+    "graduation-cap",
+    "book",
+    "music",
+    "gamepad",
+    "film",
+    "gift",
+    "smartphone",
+    "wifi",
+    "zap",
+    "droplet",
+    "wrench",
+    "briefcase",
+    "baby",
+    "scissors",
+    "piggy-bank",
 )
 
 CATEGORIAS_DEFECTO = (
@@ -159,10 +188,10 @@ def validar_categoria(datos):
     else:
         try:
             s_int = int(slot_raw)
-            if 1 <= s_int <= 12 and (isinstance(slot_raw, int) or str(slot_raw).strip() == str(s_int)):
+            if 1 <= s_int <= MAX_SLOT_GASTO and (isinstance(slot_raw, int) or str(slot_raw).strip() == str(s_int)):
                 slot = s_int
             else:
-                errores.append("El color debe estar entre 1 y 12.")
+                errores.append(f"El color debe estar entre 1 y {MAX_SLOT_GASTO}.")
         except (TypeError, ValueError):
             errores.append("El color seleccionado no es válido.")
 
@@ -609,8 +638,15 @@ class StoreGastosLocal:
 
     def crear_categoria(self, nombre, slot, icono, presupuesto_mensual=None):
         est = _cargar_local(self.datos_base)
-        if any(not c.get("archivada") and c["nombre"].lower() == nombre.lower() for c in est["categorias"]):
+        activas = [c for c in est["categorias"] if not c.get("archivada")]
+        if any(c["nombre"].lower() == nombre.lower() for c in activas):
             raise db.ErrorUsuario([f"Ya tienes una categoría activa llamada «{nombre}»."])
+        slots_usados = {int(c["slot"]) for c in activas}
+        if len(slots_usados) < MAX_SLOT_GASTO and int(slot) in slots_usados:
+            raise db.ErrorUsuario(["Ese color ya está en uso por otra categoría activa."])
+        iconos_usados = {str(c["icono"]) for c in activas}
+        if len(iconos_usados) < len(ICONOS_GASTO_VALIDOS) and icono in iconos_usados:
+            raise db.ErrorUsuario(["Ese icono ya está en uso por otra categoría activa."])
         cid = int(est.get("nextCatId", 1))
         orden = max((int(c.get("orden", 0)) for c in est["categorias"]), default=-1) + 1
         est["categorias"].append({
@@ -637,13 +673,21 @@ class StoreGastosLocal:
             return None, None
         nuevo_nombre = campos.get("nombre", obj["nombre"])
         nueva_arch = bool(campos.get("archivada", obj.get("archivada", False)))
-        if not nueva_arch and any(
-            int(c["id"]) != int(cat_id)
-            and not c.get("archivada")
-            and c["nombre"].lower() == nuevo_nombre.lower()
-            for c in est["categorias"]
-        ):
+        otras_activas = [
+            c for c in est["categorias"]
+            if int(c["id"]) != int(cat_id) and not c.get("archivada")
+        ]
+        if not nueva_arch and any(c["nombre"].lower() == nuevo_nombre.lower() for c in otras_activas):
             raise db.ErrorUsuario([f"Ya tienes otra categoría activa llamada «{nuevo_nombre}»."])
+        if not nueva_arch and not obj.get("archivada", False):
+            if "slot" in campos and int(campos["slot"]) != int(obj["slot"]):
+                slots_usados = {int(c["slot"]) for c in otras_activas}
+                if len(slots_usados) < MAX_SLOT_GASTO and int(campos["slot"]) in slots_usados:
+                    raise db.ErrorUsuario(["Ese color ya está en uso por otra categoría activa."])
+            if "icono" in campos and campos["icono"] != obj["icono"]:
+                iconos_usados = {str(c["icono"]) for c in otras_activas}
+                if len(iconos_usados) < len(ICONOS_GASTO_VALIDOS) and campos["icono"] in iconos_usados:
+                    raise db.ErrorUsuario(["Ese icono ya está en uso por otra categoría activa."])
         obj["nombre"] = nuevo_nombre
         if "slot" in campos:
             obj["slot"] = int(campos["slot"])
@@ -657,6 +701,26 @@ class StoreGastosLocal:
         _guardar_local(self.datos_base, est)
         cats = _categorias_local_con_conteo(est)
         return next(c for c in cats if c["id"] == int(cat_id)), cats
+
+    def reordenar_categorias(self, orden_ids):
+        est = _cargar_local(self.datos_base)
+        por_id = {int(c["id"]): c for c in est["categorias"]}
+        for cid in orden_ids:
+            if int(cid) not in por_id:
+                raise db.ErrorUsuario(["Alguna categoría indicada no existe."], codigo="NO_ENCONTRADO")
+        existentes = sorted(
+            est["categorias"],
+            key=lambda x: (bool(x.get("archivada", False)), int(x.get("orden", 0)), int(x["id"])),
+        )
+        en_orden = {int(cid) for cid in orden_ids}
+        for idx, cid in enumerate(orden_ids):
+            por_id[int(cid)]["orden"] = idx
+        resto = [c for c in existentes if int(c["id"]) not in en_orden]
+        base = len(orden_ids)
+        for i, c in enumerate(resto):
+            c["orden"] = base + i
+        _guardar_local(self.datos_base, est)
+        return _categorias_local_con_conteo(est)
 
     def eliminar_categoria(self, cat_id, reasignar_a=None):
         est = _cargar_local(self.datos_base)
@@ -837,6 +901,9 @@ class StoreGastosPostgres:
 
     def actualizar_categoria(self, cat_id, campos):
         return db.actualizar_categoria_gasto(self.uid, cat_id, campos)
+
+    def reordenar_categorias(self, orden_ids):
+        return db.reordenar_categorias_gasto(self.uid, orden_ids)
 
     def eliminar_categoria(self, cat_id, reasignar_a=None):
         return db.eliminar_categoria_gasto(self.uid, cat_id, reasignar_a)

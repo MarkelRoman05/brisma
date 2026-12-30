@@ -42,7 +42,7 @@ class GastosDominioYLocalTests(unittest.TestCase):
             {"nombre": "", "slot": 1, "icono": "tag"},
             {"nombre": "a" * 41, "slot": 1, "icono": "tag"},
             {"nombre": "Casa", "slot": 0, "icono": "home"},
-            {"nombre": "Casa", "slot": 13, "icono": "home"},
+            {"nombre": "Casa", "slot": 25, "icono": "home"},
             {"nombre": "Casa", "slot": True, "icono": "home"},
             {"nombre": "Casa", "slot": 1, "icono": "emoji_invalido"},
             {"nombre": "Casa", "slot": 1, "icono": "home", "presupuestoMensual": -10},
@@ -52,9 +52,11 @@ class GastosDominioYLocalTests(unittest.TestCase):
             self.assertTrue(errores, f"Debió fallar con: {payload}")
 
         ok_data, errs = mod_gastos.validar_categoria(
-            {"nombre": "Hogar", "slot": 3, "icono": "home", "presupuestoMensual": 850}
+            {"nombre": "Gimnasio", "slot": 24, "icono": "dumbbell", "presupuestoMensual": 850}
         )
         self.assertEqual(errs, [])
+        self.assertEqual(ok_data["slot"], 24)
+        self.assertEqual(ok_data["icono"], "dumbbell")
         self.assertEqual(ok_data["presupuestoMensual"], 850.0)
 
     def test_clonar_fecha_mes_ajusta_fin_de_mes_y_bisiesto(self):
@@ -231,6 +233,101 @@ class GastosDominioYLocalTests(unittest.TestCase):
                     self.assertEqual(d_jul["recurrentesAutoCreados"], 0)
                     self.assertEqual(len(d_jul["gastos"]), 0)
 
+    def test_unicidad_color_icono_y_reordenacion_local(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(db, "activo", return_value=False), patch.object(srv, "DATOS_BASE", tmp):
+                client = srv.app.test_client()
+                hdrs = {"X-Capitalia-CSRF": "1"}
+
+                d0 = client.get("/api/gastos").get_json()
+                cats = d0["categorias"]
+                primera = cats[0]  # Vivienda, slot 1, icono home
+                segunda = cats[1]  # Supermercado, slot 5, icono cart
+
+                # Rechaza crear con slot ya usado por activa
+                r_dup_slot = client.post(
+                    "/api/gastos/categorias",
+                    json={"nombre": "Dup Color", "slot": primera["slot"], "icono": "dumbbell"},
+                    headers=hdrs,
+                )
+                self.assertEqual(r_dup_slot.status_code, 400)
+
+                # Rechaza crear con icono ya usado por activa
+                r_dup_ico = client.post(
+                    "/api/gastos/categorias",
+                    json={"nombre": "Dup Icono", "slot": 20, "icono": primera["icono"]},
+                    headers=hdrs,
+                )
+                self.assertEqual(r_dup_ico.status_code, 400)
+
+                # Crear con color e icono libres funciona
+                r_ok = client.post(
+                    "/api/gastos/categorias",
+                    json={"nombre": "Gimnasio", "slot": 20, "icono": "dumbbell"},
+                    headers=hdrs,
+                )
+                self.assertEqual(r_ok.status_code, 201)
+                gym_id = r_ok.get_json()["categoria"]["id"]
+
+                # Renombrar sin cambiar su color/icono funciona
+                r_ren = client.put(
+                    f"/api/gastos/categorias/{gym_id}",
+                    json={"nombre": "Deporte"},
+                    headers=hdrs,
+                )
+                self.assertEqual(r_ren.status_code, 200)
+
+                # Editar a un color o icono ya usado por otra activa falla
+                r_ed_slot = client.put(
+                    f"/api/gastos/categorias/{gym_id}",
+                    json={"slot": segunda["slot"]},
+                    headers=hdrs,
+                )
+                self.assertEqual(r_ed_slot.status_code, 400)
+
+                r_ed_ico = client.put(
+                    f"/api/gastos/categorias/{gym_id}",
+                    json={"icono": segunda["icono"]},
+                    headers=hdrs,
+                )
+                self.assertEqual(r_ed_ico.status_code, 400)
+
+                # Archivar primera libera su color e icono
+                r_arch = client.put(
+                    f"/api/gastos/categorias/{primera['id']}",
+                    json={"archivada": True},
+                    headers=hdrs,
+                )
+                self.assertEqual(r_arch.status_code, 200)
+
+                r_reuse = client.put(
+                    f"/api/gastos/categorias/{gym_id}",
+                    json={"slot": primera["slot"], "icono": primera["icono"]},
+                    headers=hdrs,
+                )
+                self.assertEqual(r_reuse.status_code, 200)
+
+                # Reordenar categorías
+                activas_ids = [c["id"] for c in r_reuse.get_json()["categorias"] if not c["archivada"]]
+                nuevo_orden = list(reversed(activas_ids))
+                r_ord = client.put(
+                    "/api/gastos/categorias/orden",
+                    json={"orden": nuevo_orden},
+                    headers=hdrs,
+                )
+                self.assertEqual(r_ord.status_code, 200)
+                activas_tras = [c["id"] for c in r_ord.get_json()["categorias"] if not c["archivada"]]
+                self.assertEqual(activas_tras, nuevo_orden)
+
+                # Rechaza órdenes inválidos
+                for bad in ([], "abc", [True], [gym_id, gym_id], [999999]):
+                    r_bad = client.put(
+                        "/api/gastos/categorias/orden",
+                        json={"orden": bad},
+                        headers=hdrs,
+                    )
+                    self.assertIn(r_bad.status_code, (400, 404))
+
 
 class GastosApiPostgresTests(unittest.TestCase):
     def setUp(self):
@@ -348,6 +445,16 @@ class GastosApiPostgresTests(unittest.TestCase):
             404,
         )
 
+        # B no puede reordenar categorías de A (IDOR)
+        self.assertEqual(
+            self.client_b.put(
+                "/api/gastos/categorias/orden",
+                json={"orden": [cat_a1]},
+                headers=self.hdrs,
+            ).status_code,
+            404,
+        )
+
         # Clonado idempotente de agosto -> septiembre
         rc1 = self.client_a.post(
             "/api/gastos/copiar-recurrentes",
@@ -437,18 +544,22 @@ class GastosApiPostgresTests(unittest.TestCase):
         self.assertEqual(rm.status_code, 200)
         self.assertIsNotNone(rm.get_json()["mediaReal3m"]["media"])
 
-        # Límite de 20 categorías activas en Free
-        activas = sum(1 for c in df["categorias"] if not c["archivada"])
-        for i in range(planes.LIMITES_FREE["maxCategoriasGastos"] - activas):
+        # Límite de 20 categorías activas en Free (usando slots e iconos libres)
+        activas_lista = [c for c in df["categorias"] if not c["archivada"]]
+        slots_usados = {int(c["slot"]) for c in activas_lista}
+        iconos_usados = {str(c["icono"]) for c in activas_lista}
+        slots_libres = [s for s in range(1, mod_gastos.MAX_SLOT_GASTO + 1) if s not in slots_usados]
+        iconos_libres = [ic for ic in mod_gastos.ICONOS_GASTO_VALIDOS if ic not in iconos_usados]
+        for i in range(planes.LIMITES_FREE["maxCategoriasGastos"] - len(activas_lista)):
             rc = self.client_a.post(
                 "/api/gastos/categorias",
-                json={"nombre": f"Extra {i}", "slot": (i % 12) + 1, "icono": "tag"},
+                json={"nombre": f"Extra {i}", "slot": slots_libres[i], "icono": iconos_libres[i]},
                 headers=self.hdrs,
             )
             self.assertEqual(rc.status_code, 201)
         rc_over = self.client_a.post(
             "/api/gastos/categorias",
-            json={"nombre": "Demasiadas", "slot": 1, "icono": "tag"},
+            json={"nombre": "Demasiadas", "slot": slots_libres[-1], "icono": iconos_libres[-1]},
             headers=self.hdrs,
         )
         self.assertEqual(rc_over.status_code, 402)

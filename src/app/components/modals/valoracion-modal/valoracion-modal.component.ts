@@ -66,16 +66,19 @@ import { IconComponent } from '../../icon/icon.component';
                     />
                   </div>
                   <div class="campo">
-                    <label for="vl-valor">Saldo o valor actual (€)</label>
-                    <input
-                      id="vl-valor"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      [(ngModel)]="formVal.valor"
-                      name="valor"
-                      required
-                    />
+                    <label for="vl-valor">Saldo o valor actual</label>
+                    <div class="input-eur-wrap">
+                      <input
+                        id="vl-valor"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        [(ngModel)]="formVal.valor"
+                        name="valor"
+                        required
+                      />
+                      <span class="input-eur-symbol" aria-hidden="true">€</span>
+                    </div>
                   </div>
                 </div>
 
@@ -83,15 +86,18 @@ import { IconComponent } from '../../icon/icon.component';
                   <label for="vl-aportado">
                     Coste de adquisición / Capital aportado (opcional)
                   </label>
-                  <input
-                    id="vl-aportado"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    [(ngModel)]="formVal.aportado"
-                    name="aportado"
-                    placeholder="Déjalo vacío para cuentas corrientes o deudas"
-                  />
+                  <div class="input-eur-wrap">
+                    <input
+                      id="vl-aportado"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      [(ngModel)]="formVal.aportado"
+                      name="aportado"
+                      placeholder="Déjalo vacío para cuentas corrientes o deudas"
+                    />
+                    <span class="input-eur-symbol" aria-hidden="true">€</span>
+                  </div>
                 </div>
               </section>
             </form>

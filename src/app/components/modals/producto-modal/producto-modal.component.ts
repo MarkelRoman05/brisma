@@ -451,17 +451,20 @@ import {
                   @if (formProd.tipo === 'pension') {
                     <div class="form-grid-2">
                       <div class="campo">
-                        <label for="pr-lim-anual">Límite legal anual (€)</label>
-                        <input
-                          id="pr-lim-anual"
-                          type="number"
-                          step="50"
-                          min="0"
-                          max="10000"
-                          [(ngModel)]="formProd.limiteAnual"
-                          name="limiteAnual"
-                          placeholder="1500"
-                        />
+                        <label for="pr-lim-anual">Límite legal anual</label>
+                        <div class="input-eur-wrap">
+                          <input
+                            id="pr-lim-anual"
+                            type="number"
+                            step="50"
+                            min="0"
+                            max="10000"
+                            [(ngModel)]="formProd.limiteAnual"
+                            name="limiteAnual"
+                            placeholder="1500"
+                          />
+                          <span class="input-eur-symbol" aria-hidden="true">€</span>
+                        </div>
                         <div class="pm-presets-row">
                           <button
                             type="button"
@@ -532,16 +535,19 @@ import {
                         </select>
                       </div>
                       <div class="campo">
-                        <label for="pr-cuota">Cuota mensual (€)</label>
-                        <input
-                          id="pr-cuota"
-                          type="number"
-                          step="1"
-                          min="0"
-                          [(ngModel)]="formProd.cuotaMensual"
-                          name="cuotaMensual"
-                          placeholder="Ej. 850"
-                        />
+                        <label for="pr-cuota">Cuota mensual</label>
+                        <div class="input-eur-wrap">
+                          <input
+                            id="pr-cuota"
+                            type="number"
+                            step="1"
+                            min="0"
+                            [(ngModel)]="formProd.cuotaMensual"
+                            name="cuotaMensual"
+                            placeholder="Ej. 850"
+                          />
+                          <span class="input-eur-symbol" aria-hidden="true">€</span>
+                        </div>
                       </div>
                       <div class="campo">
                         <label for="pr-fvto-deuda">Fecha de vencimiento</label>
@@ -573,28 +579,34 @@ import {
                   @if (formProd.tipo === 'inmueble') {
                     <div class="form-grid-2">
                       <div class="campo">
-                        <label for="pr-alquiler">Alquiler mensual bruto (€/mes)</label>
-                        <input
-                          id="pr-alquiler"
-                          type="number"
-                          step="10"
-                          min="0"
-                          [(ngModel)]="formProd.alquilerMensual"
-                          name="alquilerMensual"
-                          placeholder="Ej. 950"
-                        />
+                        <label for="pr-alquiler">Alquiler mensual bruto</label>
+                        <div class="input-eur-wrap input-eur-wrap--wide">
+                          <input
+                            id="pr-alquiler"
+                            type="number"
+                            step="10"
+                            min="0"
+                            [(ngModel)]="formProd.alquilerMensual"
+                            name="alquilerMensual"
+                            placeholder="Ej. 950"
+                          />
+                          <span class="input-eur-symbol" aria-hidden="true">€/mes</span>
+                        </div>
                       </div>
                       <div class="campo">
-                        <label for="pr-gastos-anuales">Gastos anuales (€/año)</label>
-                        <input
-                          id="pr-gastos-anuales"
-                          type="number"
-                          step="10"
-                          min="0"
-                          [(ngModel)]="formProd.gastosAnuales"
-                          name="gastosAnuales"
-                          placeholder="IBI, comunidad, seguro..."
-                        />
+                        <label for="pr-gastos-anuales">Gastos anuales</label>
+                        <div class="input-eur-wrap input-eur-wrap--wide">
+                          <input
+                            id="pr-gastos-anuales"
+                            type="number"
+                            step="10"
+                            min="0"
+                            [(ngModel)]="formProd.gastosAnuales"
+                            name="gastosAnuales"
+                            placeholder="IBI, comunidad, seguro..."
+                          />
+                          <span class="input-eur-symbol" aria-hidden="true">€/año</span>
+                        </div>
                       </div>
                     </div>
                   }

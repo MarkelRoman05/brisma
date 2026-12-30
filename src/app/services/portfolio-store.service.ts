@@ -21,6 +21,7 @@ import { AuthService } from './auth.service';
 import { FormatService } from './format.service';
 import { PortfolioApiService } from './portfolio-api.service';
 import { calcularMetricasCartera, calcularXirr } from './portfolio-metrics.util';
+import { ToastOpciones, ToastService } from './toast.service';
 
 export type TabId =
   | 'patrimonio'
@@ -57,6 +58,7 @@ export class PortfolioStoreService implements OnDestroy {
   private readonly api = inject(PortfolioApiService);
   private readonly fmt = inject(FormatService);
   private readonly router = inject(Router);
+  readonly toast = inject(ToastService);
   private initPromise: Promise<void> | null = null;
 
   // Auth state (delegated to AuthService)
@@ -229,6 +231,7 @@ export class PortfolioStoreService implements OnDestroy {
   }
 
   fijarTema(pref: TemaPreferencia): void {
+    const anterior = this.temaPreferencia();
     this.temaPreferencia.set(pref);
     this.tema.set(this.resolverTema(pref));
     try {
@@ -237,6 +240,15 @@ export class PortfolioStoreService implements OnDestroy {
       // ignore
     }
     this.aplicarAtributosDocumento();
+    if (pref !== anterior) {
+      const etiqueta =
+        pref === 'claro'
+          ? 'Tema claro activado.'
+          : pref === 'oscuro'
+            ? 'Tema oscuro activado.'
+            : 'Tema sincronizado con el sistema.';
+      this.notificarInfo(etiqueta, { dedupeKey: 'tema', duracionMs: 2800 });
+    }
   }
 
   alternarTema(): void {
@@ -253,26 +265,58 @@ export class PortfolioStoreService implements OnDestroy {
       // ignore
     }
     this.aplicarAtributosDocumento();
+    this.notificarInfo(
+      nuevo ? 'Modo discreto activado.' : 'Modo discreto desactivado.',
+      {
+        dedupeKey: 'modo-privado',
+        duracionMs: 3000,
+      },
+    );
   }
 
-  notificarExito(msg: string): void {
+  notificarExito(msg: string, opciones?: ToastOpciones): void {
     this.mensajeExito.set(msg);
     this.errorGlobal.set(null);
     this.alertaPro.set(null);
     if (this.temporizadorMensaje) clearTimeout(this.temporizadorMensaje);
     this.temporizadorMensaje = setTimeout(() => {
       this.mensajeExito.set(null);
-    }, 4500);
+    }, opciones?.duracionMs ?? 4500);
+    this.toast.exito(msg, opciones);
   }
 
   notificarError(msg: string, proInfo?: { feature?: string }): void {
+    const alertaActual = this.alertaPro();
+    const esPro = Boolean(proInfo) || alertaActual?.mensaje === msg;
+    const feature = proInfo?.feature ?? (alertaActual?.mensaje === msg ? alertaActual?.feature : undefined);
+
     this.errorGlobal.set(msg);
-    this.alertaPro.set(proInfo ? { mensaje: msg, feature: proInfo.feature } : null);
+    this.alertaPro.set(esPro ? { mensaje: msg, feature } : null);
     if (this.temporizadorMensaje) clearTimeout(this.temporizadorMensaje);
     this.temporizadorMensaje = setTimeout(() => {
       this.errorGlobal.set(null);
       this.alertaPro.set(null);
     }, 7000);
+    this.toast.error(
+      msg,
+      esPro
+        ? {
+            accion: {
+              etiqueta: 'Ver Brisma Pro',
+              ruta: ['/planes'],
+              queryParams: feature ? { feature } : undefined,
+            },
+          }
+        : undefined,
+    );
+  }
+
+  notificarInfo(msg: string, opciones?: ToastOpciones): void {
+    this.toast.info(msg, opciones);
+  }
+
+  notificarAviso(msg: string, opciones?: ToastOpciones): void {
+    this.toast.aviso(msg, opciones);
   }
 
   pedirConfirmacion(dialogo: ConfirmacionDialog): void {
@@ -643,7 +687,9 @@ export class PortfolioStoreService implements OnDestroy {
         } else if (datos.provincia !== undefined || datos.perfilFiscal !== undefined) {
           await this.cargarPanel();
         }
-        this.notificarExito('Perfil y configuración fiscal actualizados.');
+        this.notificarExito(
+          datos.passwordNueva ? 'Contraseña actualizada.' : 'Perfil y configuración fiscal actualizados.',
+        );
         return null;
       }
       return resp.errores?.[0] || 'No se pudo actualizar el perfil.';
@@ -735,6 +781,7 @@ export class PortfolioStoreService implements OnDestroy {
     this.ultimaActualizacion.set(null);
     this.datos.set(null);
     this.cartera.set(null);
+    this.notificarExito('Sesión cerrada correctamente.');
     void this.router.navigate(['/login']);
   }
 
@@ -1183,7 +1230,7 @@ export class PortfolioStoreService implements OnDestroy {
         await this.cargarCarteraConfig();
       }
       if (!opciones?.silencioso) {
-        this.notificarExito('Precios de mercado y series históricas actualizados.');
+        this.notificarExito('Precios actualizados.');
       }
     } catch (err: unknown) {
       if (!opciones?.silencioso) {
@@ -1216,7 +1263,7 @@ export class PortfolioStoreService implements OnDestroy {
       const resp = await this.api.guardarObjetivo(payload);
       this.aplicarNuevoPanel(resp.panel ?? null);
       await this.cargarCarteraConfig();
-      this.notificarExito('Objetivo de patrimonio actualizado.');
+      this.notificarExito('Objetivo guardado.');
       return true;
     } catch (err: unknown) {
       this.notificarError(
@@ -1326,7 +1373,7 @@ export class PortfolioStoreService implements OnDestroy {
             : `Añadidos ${totGrupo} productos de la cartera${sufijo}`
         );
       } else {
-        this.notificarExito('Todos los productos de esta cartera ya estaban agrupados.');
+        this.notificarInfo('Todos los productos de esta cartera ya estaban agrupados.');
       }
       return info;
     } catch (err: unknown) {
@@ -1420,9 +1467,7 @@ export class PortfolioStoreService implements OnDestroy {
       const resp = await this.api.guardarProducto(prod, idExistente);
       this.aplicarNuevoPanel(resp.panel ?? null);
       await this.cargarCarteraConfig();
-      this.notificarExito(
-        idExistente ? 'Producto actualizado.' : 'Producto añadido a la cartera.'
-      );
+      this.notificarExito(idExistente ? 'Producto actualizado.' : 'Producto añadido.');
       return resp.item ?? (prod as ProductoCfg);
     } catch (err: unknown) {
       this.notificarError(
@@ -1469,9 +1514,7 @@ export class PortfolioStoreService implements OnDestroy {
       const resp = await this.api.guardarMovimiento(mov, idExistente);
       this.aplicarNuevoPanel(resp.panel ?? null);
       await this.cargarCarteraConfig();
-      this.notificarExito(
-        idExistente ? 'Movimiento actualizado.' : 'Movimiento registrado.'
-      );
+      this.notificarExito(idExistente ? 'Movimiento actualizado.' : 'Movimiento registrado.');
       return true;
     } catch (err: unknown) {
       this.notificarError(
@@ -1507,7 +1550,7 @@ export class PortfolioStoreService implements OnDestroy {
       const resp = await this.api.guardarValoracion(val, idExistente);
       this.aplicarNuevoPanel(resp.panel ?? null);
       await this.cargarCarteraConfig();
-      this.notificarExito('Saldos guardados correctamente.');
+      this.notificarExito('Saldos guardados.');
       return true;
     } catch (err: unknown) {
       this.notificarError(
@@ -1554,7 +1597,7 @@ export class PortfolioStoreService implements OnDestroy {
       const resp = await this.api.confirmarImportacion(payload);
       this.aplicarNuevoPanel(resp.panel ?? null);
       await this.cargarCarteraConfig();
-      this.notificarExito('Importación completada con éxito.');
+      this.notificarExito('Importación completada.');
       return resp.informe;
     } catch (err: unknown) {
       this.notificarError(

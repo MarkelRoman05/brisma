@@ -276,6 +276,41 @@ def api_gastos_categorias_crear():
     ), 201
 
 
+@gastos_bp.put("/api/gastos/categorias/orden")
+def api_gastos_categorias_reordenar():
+    from .. import servidor as srv
+
+    datos = request.get_json(silent=True) or {}
+    orden_raw = datos.get("orden")
+    if not isinstance(orden_raw, list) or len(orden_raw) == 0:
+        msg = "El orden de categorías no es válido."
+        return jsonify(ok=False, error=msg, errores=[msg]), 400
+
+    orden_ids = []
+    vistos = set()
+    for item in orden_raw:
+        if isinstance(item, bool) or not isinstance(item, int) or item <= 0:
+            msg = "Los identificadores de categoría no son válidos."
+            return jsonify(ok=False, error=msg, errores=[msg]), 400
+        if item in vistos:
+            msg = "No se pueden repetir categorías en el orden."
+            return jsonify(ok=False, error=msg, errores=[msg]), 400
+        vistos.add(item)
+        orden_ids.append(item)
+
+    uid = srv.uid_actual()
+    sub = srv.suscripcion_actual(uid)
+    store = mod_gastos.obtener_store_gastos(uid, srv.DATOS_BASE)
+    try:
+        with srv._obtener_cerrojo_gastos(uid):
+            store.asegurar_categorias()
+            cats = store.reordenar_categorias(orden_ids)
+    except (db.ErrorUsuario, almacen.ErrorValidacion) as exc:
+        return _error_respuesta(exc)
+
+    return jsonify(ok=True, categorias=_categorias_con_gating(cats, sub))
+
+
 @gastos_bp.put("/api/gastos/categorias/<int:cat_id>")
 def api_gastos_categorias_actualizar(cat_id):
     from .. import servidor as srv

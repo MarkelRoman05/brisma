@@ -1711,6 +1711,8 @@ def obtener_categoria_gasto(uid, cat_id):
 
 
 def crear_categoria_gasto(uid, nombre, slot, icono, presupuesto_mensual=None):
+    from . import gastos as mod_gastos
+
     with _conectar() as con, con.cursor() as cur:
         cur.execute(
             """
@@ -1722,6 +1724,21 @@ def crear_categoria_gasto(uid, nombre, slot, icono, presupuesto_mensual=None):
         )
         if cur.fetchone():
             raise ErrorUsuario([f"Ya tienes una categoría activa llamada «{nombre}»."])
+
+        cur.execute(
+            """
+            SELECT slot, icono FROM gastos_categorias
+            WHERE usuario_id = %s AND archivada = FALSE
+            """,
+            (uid,),
+        )
+        activas = cur.fetchall()
+        slots_usados = {int(r["slot"]) for r in activas}
+        if len(slots_usados) < mod_gastos.MAX_SLOT_GASTO and int(slot) in slots_usados:
+            raise ErrorUsuario(["Ese color ya está en uso por otra categoría activa."])
+        iconos_usados = {str(r["icono"]) for r in activas}
+        if len(iconos_usados) < len(mod_gastos.ICONOS_GASTO_VALIDOS) and icono in iconos_usados:
+            raise ErrorUsuario(["Ese icono ya está en uso por otra categoría activa."])
 
         cur.execute(
             "SELECT COALESCE(MAX(orden), -1)::int + 1 AS sig FROM gastos_categorias WHERE usuario_id = %s",
@@ -1746,6 +1763,8 @@ def crear_categoria_gasto(uid, nombre, slot, icono, presupuesto_mensual=None):
 
 
 def actualizar_categoria_gasto(uid, cat_id, campos):
+    from . import gastos as mod_gastos
+
     with _conectar() as con, con.cursor() as cur:
         cur.execute(
             """
@@ -1784,6 +1803,27 @@ def actualizar_categoria_gasto(uid, cat_id, campos):
             if cur.fetchone():
                 raise ErrorUsuario([f"Ya tienes otra categoría activa llamada «{nuevo_nombre}»."])
 
+        if not nueva_arch and not actual["archivada"]:
+            cambio_slot = "slot" in campos and nuevo_slot != int(actual["slot"])
+            cambio_icono = "icono" in campos and nuevo_icono != actual["icono"]
+            if cambio_slot or cambio_icono:
+                cur.execute(
+                    """
+                    SELECT slot, icono FROM gastos_categorias
+                    WHERE usuario_id = %s AND id <> %s AND archivada = FALSE
+                    """,
+                    (uid, cat_id),
+                )
+                otras = cur.fetchall()
+                if cambio_slot:
+                    slots_usados = {int(r["slot"]) for r in otras}
+                    if len(slots_usados) < mod_gastos.MAX_SLOT_GASTO and nuevo_slot in slots_usados:
+                        raise ErrorUsuario(["Ese color ya está en uso por otra categoría activa."])
+                if cambio_icono:
+                    iconos_usados = {str(r["icono"]) for r in otras}
+                    if len(iconos_usados) < len(mod_gastos.ICONOS_GASTO_VALIDOS) and nuevo_icono in iconos_usados:
+                        raise ErrorUsuario(["Ese icono ya está en uso por otra categoría activa."])
+
         cur.execute(
             """
             UPDATE gastos_categorias
@@ -1797,6 +1837,37 @@ def actualizar_categoria_gasto(uid, cat_id, campos):
         con.commit()
     cat = next((c for c in cats if c["id"] == int(cat_id)), None)
     return cat, cats
+
+
+def reordenar_categorias_gasto(uid, orden_ids):
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id FROM gastos_categorias
+            WHERE usuario_id = %s
+            ORDER BY archivada ASC, orden ASC, id ASC
+            """,
+            (uid,),
+        )
+        existentes = [int(r["id"]) for r in cur.fetchall()]
+        existentes_set = set(existentes)
+        for cid in orden_ids:
+            if int(cid) not in existentes_set:
+                raise ErrorUsuario(["Alguna categoría indicada no existe."], codigo="NO_ENCONTRADO")
+        en_orden = {int(cid) for cid in orden_ids}
+        lista_final = [int(cid) for cid in orden_ids] + [cid for cid in existentes if cid not in en_orden]
+        for idx, cid in enumerate(lista_final):
+            cur.execute(
+                """
+                UPDATE gastos_categorias
+                SET orden = %s
+                WHERE usuario_id = %s AND id = %s
+                """,
+                (idx, uid, cid),
+            )
+        cats = _listar_categorias_gasto_cur(cur, uid)
+        con.commit()
+    return cats
 
 
 def eliminar_categoria_gasto(uid, cat_id, reasignar_a=None):

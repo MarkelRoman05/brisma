@@ -43,18 +43,20 @@ import { IconComponent } from '../../icon/icon.component';
 
           <div class="gastos-add-fields">
             <div class="campo gastos-field--imp">
-              <label for="ed-gasto-imp">Importe (€)</label>
-              <input
-                id="ed-gasto-imp"
-                type="text"
-                inputmode="decimal"
-                [(ngModel)]="importeTxt"
-                name="importe"
-                placeholder="0,00"
-                autocomplete="off"
-                autofocus
-                required
-              />
+              <label for="ed-gasto-imp">Importe</label>
+              <div class="input-eur-wrap">
+                <input
+                  id="ed-gasto-imp"
+                  type="text"
+                  inputmode="decimal"
+                  [(ngModel)]="importeTxt"
+                  name="importe"
+                  placeholder="0,00"
+                  autocomplete="off"
+                  required
+                />
+                <span class="input-eur-symbol" aria-hidden="true">€</span>
+              </div>
             </div>
 
             <div class="campo gastos-field--nota">

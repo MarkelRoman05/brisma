@@ -89,15 +89,6 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
       </div>
     }
 
-    @if (mensajeOk()) {
-      <div class="toast toast-exito bloque-seccion" role="status">
-        <span class="toast-msg">
-          <cap-icon name="check" [size]="16" />
-          <span>{{ mensajeOk() }}</span>
-        </span>
-      </div>
-    }
-
     <div class="planes-grid bloque-seccion">
       @for (p of planesLista(); track p.id) {
         <article
@@ -312,7 +303,6 @@ export class PlanesComponent implements OnInit {
   readonly store = inject(PortfolioStoreService);
   private readonly route = inject(ActivatedRoute);
 
-  readonly mensajeOk = signal<string | null>(null);
   readonly featureParam = signal<string>('');
 
   readonly featureEtiqueta = computed<string>(() => {
@@ -406,11 +396,10 @@ export class PlanesComponent implements OnInit {
 
   async elegirPlan(planId: string): Promise<void> {
     if (planId !== 'founding' && planId !== 'pro_mensual') return;
-    this.mensajeOk.set(null);
     const resp = await this.billing.iniciarCheckout(planId);
     if (resp?.ok) {
       this.store.aplicarPanelDesdeBilling(resp.datos);
-      this.mensajeOk.set(
+      this.store.notificarExito(
         planId === 'founding'
           ? 'Plan Fundador activado en modo PoC. Todas las funciones Pro están desbloqueadas.'
           : 'Pro Mensual activado en modo PoC. Todas las funciones Pro están desbloqueadas.',
@@ -419,7 +408,6 @@ export class PlanesComponent implements OnInit {
   }
 
   async simularPoc(accion: AccionPlanPoc): Promise<void> {
-    this.mensajeOk.set(null);
     const resp = await this.billing.cambiarPlanPoc(accion);
     if (resp?.ok) {
       this.store.aplicarPanelDesdeBilling(resp.datos);
@@ -430,7 +418,7 @@ export class PlanesComponent implements OnInit {
         pro_mensual: 'Pro Mensual (2,99 €/mes)',
         past_due: 'Pago pendiente (periodo de gracia)',
       };
-      this.mensajeOk.set(`Estado simulado actualizado a: ${nombres[accion]}.`);
+      this.store.notificarExito(`Estado simulado actualizado a: ${nombres[accion]}.`);
     }
   }
 }

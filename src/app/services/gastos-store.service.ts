@@ -267,9 +267,9 @@ export class GastosStoreService {
           `Se han traído ${resp.creados} gasto(s) fijo(s)${suf}.`
         );
       } else if (resp.omitidos > 0) {
-        this.portfolioStore.notificarExito('Todos los gastos fijos del mes anterior ya están copiados.');
+        this.portfolioStore.notificarInfo('Todos los gastos fijos del mes anterior ya están copiados.');
       } else {
-        this.portfolioStore.notificarExito('No había gastos fijos en el mes anterior.');
+        this.portfolioStore.notificarInfo('No había gastos fijos en el mes anterior.');
       }
       return true;
     } catch (err: unknown) {
@@ -336,6 +336,37 @@ export class GastosStoreService {
       return false;
     } finally {
       this.guardando.set(false);
+    }
+  }
+
+  async reordenarCategorias(ordenIds: number[]): Promise<boolean> {
+    if (!ordenIds.length) return false;
+    const previas = this.categorias();
+    const posMapa = new Map<number, number>();
+    ordenIds.forEach((id, idx) => posMapa.set(id, idx));
+    const base = ordenIds.length;
+    const optimistas = previas
+      .map((c, idx) => ({
+        ...c,
+        orden: posMapa.has(c.id) ? (posMapa.get(c.id) as number) : base + idx,
+      }))
+      .sort((a, b) => {
+        if (a.archivada !== b.archivada) return a.archivada ? 1 : -1;
+        if (a.orden !== b.orden) return a.orden - b.orden;
+        return a.id - b.id;
+      });
+    this.categorias.set(optimistas);
+
+    try {
+      const resp = await this.api.reordenarCategorias(ordenIds);
+      this.categorias.set(resp.categorias || []);
+      return true;
+    } catch (err: unknown) {
+      this.categorias.set(previas);
+      this.portfolioStore.notificarError(
+        this.extraerMensajeError(err, 'No se pudo guardar el nuevo orden de categorías.')
+      );
+      return false;
     }
   }
 

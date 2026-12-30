@@ -196,4 +196,35 @@ describe('GastosStoreService', () => {
     expect(await p2).toBe(true);
     expect(spy).toHaveBeenCalledWith('Se han añadido automáticamente 3 gastos fijos del mes anterior.');
   });
+
+  it('reordena categorías de forma optimista y revierte si falla la API', async () => {
+    const pLoad = store.cargarMes('2026-12');
+    httpMock.expectOne('/api/gastos?mes=2026-12').flush(respuestaMesDemo());
+    await pLoad;
+    expect(store.categoriasActivas().map((c) => c.id)).toEqual([1, 2]);
+
+    // Éxito: actualiza de inmediato y persiste con PUT
+    const pOk = store.reordenarCategorias([2, 1]);
+    expect(store.categoriasActivas().map((c) => c.id)).toEqual([2, 1]);
+    const reqOk = httpMock.expectOne('/api/gastos/categorias/orden');
+    expect(reqOk.request.method).toBe('PUT');
+    expect(reqOk.request.body).toEqual({ orden: [2, 1] });
+    reqOk.flush({
+      ok: true,
+      categorias: [
+        { ...respuestaMesDemo().categorias[1], orden: 0 },
+        { ...respuestaMesDemo().categorias[0], orden: 1 },
+      ],
+    });
+    expect(await pOk).toBe(true);
+    expect(store.categoriasActivas().map((c) => c.id)).toEqual([2, 1]);
+
+    // Error: revierte al orden anterior
+    const pFail = store.reordenarCategorias([1, 2]);
+    expect(store.categoriasActivas().map((c) => c.id)).toEqual([1, 2]);
+    const reqFail = httpMock.expectOne('/api/gastos/categorias/orden');
+    reqFail.flush({ ok: false, error: 'Error de red' }, { status: 500, statusText: 'Error' });
+    expect(await pFail).toBe(false);
+    expect(store.categoriasActivas().map((c) => c.id)).toEqual([2, 1]);
+  });
 });

@@ -63,6 +63,12 @@ export class GastosApiService {
     );
   }
 
+  reordenarCategorias(orden: number[]): Promise<RespuestaCategoriasGasto> {
+    return firstValueFrom(
+      this.http.put<RespuestaCategoriasGasto>('/api/gastos/categorias/orden', { orden })
+    );
+  }
+
   eliminarCategoria(id: number, reasignarA?: number | null): Promise<RespuestaCategoriasGasto> {
     const params =
       reasignarA !== null && reasignarA !== undefined

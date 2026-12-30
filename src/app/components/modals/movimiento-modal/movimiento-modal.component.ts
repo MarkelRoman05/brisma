@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PortfolioStoreService } from '../../../services/portfolio-store.service';
 import { FormatService } from '../../../services/format.service';
@@ -138,7 +138,7 @@ type TipoMov = 'compra' | 'venta' | 'dividendo' | 'comision' | 'traspaso';
                             }
                           </span>
                           <span class="mv-hint-actions">
-                            @if ((tipoMov() === 'compra' || tipoMov() === 'venta') && info.precio) {
+                            @if (mostrarCamposAvanzados() && (tipoMov() === 'compra' || tipoMov() === 'venta') && info.precio) {
                               <button
                                 type="button"
                                 class="mv-inline-chip"
@@ -188,71 +188,126 @@ type TipoMov = 'compra' | 'venta' | 'dividendo' | 'comision' | 'traspaso';
                 @if (tipoMov() === 'compra' || tipoMov() === 'venta') {
                   <section class="pm-section mv-calc-card">
                     <div class="pm-section-head">
-                      <h4 class="pm-section-title">Calculadora de importes y participaciones</h4>
-                      @if (precioUnitario() && precioUnitario()! > 0) {
-                        <span class="tag mono">1 título = {{ fmt.eur(precioUnitario()!, 4) }}</span>
+                      <h4 class="pm-section-title">Importe y participaciones</h4>
+                      @if (!movimientoEditar() && productoSeleccionadoInfo()?.precio) {
+                        <button
+                          type="button"
+                          class="mv-inline-chip"
+                          [attr.aria-expanded]="mostrarCamposAvanzados()"
+                          (click)="ajusteManual.set(!ajusteManual())"
+                        >
+                          {{ mostrarCamposAvanzados() ? 'Modo simple' : 'Ajuste manual' }}
+                        </button>
                       }
                     </div>
 
-                    <div class="mv-calc-grid">
-                      <div class="campo">
-                        <label for="mv-unidades">Participaciones / Títulos</label>
-                        <input
-                          id="mv-unidades"
-                          type="number"
-                          step="any"
-                          min="0.00000001"
-                          [ngModel]="unidades()"
-                          (ngModelChange)="alCambiarUnidades($event)"
-                          name="unidades"
-                          placeholder="Ej. 10.5234"
-                          required
-                        />
+                    @if (mostrarCamposAvanzados()) {
+                      <div class="mv-calc-grid">
+                        <div class="campo">
+                          <label for="mv-importe">Importe total</label>
+                          <div class="input-eur-wrap">
+                            <input
+                              id="mv-importe"
+                              type="number"
+                              step="0.01"
+                              min="0.01"
+                              [ngModel]="importe()"
+                              (ngModelChange)="alCambiarImporte($event)"
+                              name="importe"
+                              placeholder="Ej. 500.00"
+                              required
+                            />
+                            <span class="input-eur-symbol" aria-hidden="true">€</span>
+                          </div>
+                        </div>
+
+                        <div class="campo">
+                          <label for="mv-precio">Precio unitario</label>
+                          <div class="input-eur-wrap">
+                            <input
+                              id="mv-precio"
+                              type="number"
+                              step="any"
+                              min="0"
+                              [ngModel]="precioUnitario()"
+                              (ngModelChange)="alCambiarPrecio($event)"
+                              name="precioUnitario"
+                              placeholder="Auto (cotización)"
+                            />
+                            <span class="input-eur-symbol" aria-hidden="true">€</span>
+                          </div>
+                        </div>
+
+                        <div class="campo">
+                          <label for="mv-unidades">Participaciones / Títulos</label>
+                          <input
+                            id="mv-unidades"
+                            type="number"
+                            step="any"
+                            min="0.00000001"
+                            [ngModel]="unidades()"
+                            (ngModelChange)="alCambiarUnidades($event)"
+                            name="unidades"
+                            placeholder="Auto"
+                            required
+                          />
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="campo mv-simple-importe">
+                        <label for="mv-importe">Importe total</label>
+                        <div class="input-eur-wrap">
+                          <input
+                            id="mv-importe"
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            [ngModel]="importe()"
+                            (ngModelChange)="alCambiarImporte($event)"
+                            name="importe"
+                            placeholder="Ej. 500.00"
+                            required
+                          />
+                          <span class="input-eur-symbol" aria-hidden="true">€</span>
+                        </div>
                       </div>
 
-                      <div class="campo">
-                        <label for="mv-precio">Precio unitario (€)</label>
-                        <input
-                          id="mv-precio"
-                          type="number"
-                          step="any"
-                          min="0"
-                          [ngModel]="precioUnitario()"
-                          (ngModelChange)="alCambiarPrecio($event)"
-                          name="precioUnitario"
-                          placeholder="Opcional: auto"
-                        />
+                      <div
+                        class="mv-auto-preview"
+                        [class.mv-auto-preview--activo]="!!(unidades() && precioUnitario())"
+                        role="status"
+                      >
+                        @if (unidades() && precioUnitario()) {
+                          <span>
+                            ≈ <strong class="mono">{{ fmt.num(unidades()!, 4) }}</strong>
+                            participaciones a
+                            <strong class="mono">{{ fmt.eur(precioUnitario()!, 4) }}</strong>
+                          </span>
+                        } @else if (precioUnitario()) {
+                          <span>
+                            Cálculo automático a
+                            <strong class="mono">{{ fmt.eur(precioUnitario()!, 4) }}</strong> / part.
+                          </span>
+                        }
                       </div>
-
-                      <div class="campo">
-                        <label for="mv-importe">Importe total (€)</label>
-                        <input
-                          id="mv-importe"
-                          type="number"
-                          step="0.01"
-                          min="0.01"
-                          [ngModel]="importe()"
-                          (ngModelChange)="alCambiarImporte($event)"
-                          name="importe"
-                          placeholder="Ej. 500.00"
-                          required
-                        />
-                      </div>
-                    </div>
+                    }
 
                     <div class="form-grid-2 mov-form-grid-sub">
                       <div class="campo">
-                        <label for="mv-comision">Comisión bróker (€, opcional)</label>
-                        <input
-                          id="mv-comision"
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          [ngModel]="comision()"
-                          (ngModelChange)="alCambiarComision($event)"
-                          name="comision"
-                          placeholder="Ej. 1.00"
-                        />
+                        <label for="mv-comision">Comisión bróker (opcional)</label>
+                        <div class="input-eur-wrap">
+                          <input
+                            id="mv-comision"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            [ngModel]="comision()"
+                            (ngModelChange)="alCambiarComision($event)"
+                            name="comision"
+                            placeholder="Ej. 1.00"
+                          />
+                          <span class="input-eur-symbol" aria-hidden="true">€</span>
+                        </div>
                       </div>
 
                       <div class="campo">
@@ -272,6 +327,16 @@ type TipoMov = 'compra' | 'venta' | 'dividendo' | 'comision' | 'traspaso';
                   <section class="pm-section mv-calc-card">
                     <div class="pm-section-head">
                       <h4 class="pm-section-title">Detalle del traspaso entre fondos/productos</h4>
+                      @if (!movimientoEditar() && productoSeleccionadoInfo()?.precio && productoDestinoInfo()?.precio) {
+                        <button
+                          type="button"
+                          class="mv-inline-chip"
+                          [attr.aria-expanded]="mostrarCamposAvanzados()"
+                          (click)="ajusteManual.set(!ajusteManual())"
+                        >
+                          {{ mostrarCamposAvanzados() ? 'Modo simple' : 'Ajuste manual' }}
+                        </button>
+                      }
                     </div>
 
                     @if (!productosDestinoLista().length) {
@@ -286,7 +351,7 @@ type TipoMov = 'compra' | 'venta' | 'dividendo' | 'comision' | 'traspaso';
                             id="mv-prod-dest"
                             class="input-select"
                             [ngModel]="productoDestinoId()"
-                            (ngModelChange)="productoDestinoId.set($event)"
+                            (ngModelChange)="seleccionarProductoDestino($event)"
                             name="productoDestino"
                             required
                           >
@@ -311,7 +376,7 @@ type TipoMov = 'compra' | 'venta' | 'dividendo' | 'comision' | 'traspaso';
                                 }
                               </span>
                               <span class="mv-hint-actions">
-                                @if (destInfo.precio) {
+                                @if (mostrarCamposAvanzados() && destInfo.precio) {
                                   <button
                                     type="button"
                                     class="mv-inline-chip"
@@ -325,52 +390,77 @@ type TipoMov = 'compra' | 'venta' | 'dividendo' | 'comision' | 'traspaso';
                           }
                         </div>
 
-                        <div class="campo">
-                          <label for="mv-tr-u-origen">Participaciones traspasadas (origen)</label>
-                          <input
-                            id="mv-tr-u-origen"
-                            type="number"
-                            step="any"
-                            min="0.00000001"
-                            [ngModel]="unidades()"
-                            (ngModelChange)="alCambiarUnidadesTraspaso($event)"
-                            name="unidadesTraspaso"
-                            placeholder="Ej. 15.2500"
-                            required
-                          />
+                        <div class="campo campo-full">
+                          <label for="mv-tr-importe">Importe equivalente</label>
+                          <div class="input-eur-wrap">
+                            <input
+                              id="mv-tr-importe"
+                              type="number"
+                              step="0.01"
+                              min="0.01"
+                              [ngModel]="importe()"
+                              (ngModelChange)="alCambiarImporteTraspaso($event)"
+                              name="importeTraspaso"
+                              placeholder="Ej. 1500.00"
+                              required
+                            />
+                            <span class="input-eur-symbol" aria-hidden="true">€</span>
+                          </div>
                         </div>
 
-                        <div class="campo">
-                          <label for="mv-tr-u-dest">Participaciones recibidas (destino)</label>
-                          <input
-                            id="mv-tr-u-dest"
-                            type="number"
-                            step="any"
-                            min="0.00000001"
-                            [ngModel]="unidadesDestino()"
-                            (ngModelChange)="alCambiarUnidadesDestino($event)"
-                            name="unidadesDestino"
-                            placeholder="Ej. 12.8400"
-                            required
-                          />
-                        </div>
+                        @if (mostrarCamposAvanzados()) {
+                          <div class="campo">
+                            <label for="mv-tr-u-origen">Participaciones traspasadas (origen)</label>
+                            <input
+                              id="mv-tr-u-origen"
+                              type="number"
+                              step="any"
+                              min="0.00000001"
+                              [ngModel]="unidades()"
+                              (ngModelChange)="alCambiarUnidadesTraspaso($event)"
+                              name="unidadesTraspaso"
+                              placeholder="Auto"
+                              required
+                            />
+                          </div>
 
-                        <div class="campo">
-                          <label for="mv-tr-importe">Importe equivalente (€)</label>
-                          <input
-                            id="mv-tr-importe"
-                            type="number"
-                            step="0.01"
-                            min="0.01"
-                            [ngModel]="importe()"
-                            (ngModelChange)="alCambiarImporteTraspaso($event)"
-                            name="importeTraspaso"
-                            placeholder="Ej. 1500.00"
-                            required
-                          />
-                        </div>
+                          <div class="campo">
+                            <label for="mv-tr-u-dest">Participaciones recibidas (destino)</label>
+                            <input
+                              id="mv-tr-u-dest"
+                              type="number"
+                              step="any"
+                              min="0.00000001"
+                              [ngModel]="unidadesDestino()"
+                              (ngModelChange)="alCambiarUnidadesDestino($event)"
+                              name="unidadesDestino"
+                              placeholder="Auto"
+                              required
+                            />
+                          </div>
+                        } @else {
+                          <div
+                            class="mv-auto-preview campo-full"
+                            [class.mv-auto-preview--activo]="!!(unidades() && unidadesDestino())"
+                            role="status"
+                          >
+                            @if (unidades() && unidadesDestino()) {
+                              <span>
+                                Origen:
+                                <strong class="mono">-{{ fmt.num(unidades()!, 4) }}</strong>
+                                part. · Destino:
+                                <strong class="mono pos">+{{ fmt.num(unidadesDestino()!, 4) }}</strong>
+                                part.
+                              </span>
+                            } @else {
+                              <span>
+                                Participaciones origen y destino automáticas según cotización.
+                              </span>
+                            }
+                          </div>
+                        }
 
-                        <div class="campo">
+                        <div class="campo campo-full">
                           <label for="mv-tr-nota">Nota o comentario (opcional)</label>
                           <input
                             id="mv-tr-nota"
@@ -395,33 +485,39 @@ type TipoMov = 'compra' | 'venta' | 'dividendo' | 'comision' | 'traspaso';
                   <section class="pm-section">
                     <div class="form-grid-2">
                       <div class="campo">
-                        <label for="mv-importe-simple">Importe bruto (€)</label>
-                        <input
-                          id="mv-importe-simple"
-                          type="number"
-                          step="0.01"
-                          min="0.01"
-                          [ngModel]="importe()"
-                          (ngModelChange)="alCambiarImporte($event)"
-                          name="importeSimple"
-                          placeholder="Ej. 24.50"
-                          required
-                        />
+                        <label for="mv-importe-simple">Importe bruto</label>
+                        <div class="input-eur-wrap">
+                          <input
+                            id="mv-importe-simple"
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            [ngModel]="importe()"
+                            (ngModelChange)="alCambiarImporte($event)"
+                            name="importeSimple"
+                            placeholder="Ej. 24.50"
+                            required
+                          />
+                          <span class="input-eur-symbol" aria-hidden="true">€</span>
+                        </div>
                       </div>
 
                       @if (tipoMov() === 'dividendo') {
                         <div class="campo">
-                          <label for="mv-retencion">Retención practicada (€, opcional)</label>
-                          <input
-                            id="mv-retencion"
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            [ngModel]="retencion()"
-                            (ngModelChange)="alCambiarRetencion($event)"
-                            name="retencion"
-                            placeholder="Ej. 4.65"
-                          />
+                          <label for="mv-retencion">Retención practicada (opcional)</label>
+                          <div class="input-eur-wrap">
+                            <input
+                              id="mv-retencion"
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              [ngModel]="retencion()"
+                              (ngModelChange)="alCambiarRetencion($event)"
+                              name="retencion"
+                              placeholder="Ej. 4.65"
+                            />
+                            <span class="input-eur-symbol" aria-hidden="true">€</span>
+                          </div>
                         </div>
                       }
 
@@ -490,7 +586,22 @@ export class MovimientoModalComponent {
   readonly comision = signal<number | null>(null);
   readonly retencion = signal<number | null>(null);
   readonly nota = signal('');
-  private precioFijado = false;
+  readonly ajusteManual = signal(false);
+  private precioManual = false;
+  private campoOrigen: 'importe' | 'unidades' | null = null;
+  private traspasoAutoUnidades = false;
+
+  readonly mostrarCamposAvanzados = computed(() => {
+    if (this.ajusteManual() || this.movimientoEditar()) return true;
+    const tipo = this.tipoMov();
+    if (tipo === 'compra' || tipo === 'venta') {
+      return !this.productoSeleccionadoInfo()?.precio;
+    }
+    if (tipo === 'traspaso') {
+      return !this.productoSeleccionadoInfo()?.precio || !this.productoDestinoInfo()?.precio;
+    }
+    return false;
+  });
 
   readonly tiposOperacion: { id: TipoMov; etiqueta: string }[] = [
     { id: 'compra', etiqueta: 'Compra' },
@@ -573,7 +684,10 @@ export class MovimientoModalComponent {
           this.comision.set(fuente.comision ?? null);
           this.retencion.set(fuente.retencion ?? null);
           this.nota.set(fuente.nota || '');
-          this.precioFijado = false;
+          this.ajusteManual.set(false);
+          this.precioManual = false;
+          this.campoOrigen = null;
+          this.traspasoAutoUnidades = false;
         } else {
           const pre = this.productoPreseleccionado();
           const inicial =
@@ -585,11 +699,17 @@ export class MovimientoModalComponent {
           this.unidades.set(null);
           this.unidadesDestino.set(null);
           this.importe.set(null);
-          this.precioUnitario.set(null);
+          const precioInicial = untracked(() => this.infoProductoPorId(inicial)?.precio);
+          this.precioUnitario.set(
+            precioInicial && precioInicial > 0 ? this.redondear(precioInicial, 4) : null,
+          );
           this.comision.set(null);
           this.retencion.set(null);
           this.nota.set('');
-          this.precioFijado = false;
+          this.ajusteManual.set(false);
+          this.precioManual = false;
+          this.campoOrigen = null;
+          this.traspasoAutoUnidades = false;
         }
       }
     });
@@ -618,20 +738,95 @@ export class MovimientoModalComponent {
 
   seleccionarProducto(id: string): void {
     this.productoId.set(id);
+    let destCambiado = false;
     if (this.productoDestinoId() === id) {
       this.productoDestinoId.set(this.productosDestinoLista()[0]?.id || '');
+      destCambiado = true;
+    }
+    const tipo = this.tipoMov();
+    if (tipo === 'traspaso') {
+      const imp = this.importe();
+      if (imp && imp > 0) {
+        const origPrecio = this.infoProductoPorId(id)?.precio;
+        if (origPrecio && origPrecio > 0) {
+          this.unidades.set(this.redondear(imp / origPrecio, 6));
+        }
+        if (destCambiado) {
+          const destPrecio = this.productoDestinoInfo()?.precio;
+          if (destPrecio && destPrecio > 0) {
+            this.unidadesDestino.set(this.redondear(imp / destPrecio, 6));
+          }
+        }
+      }
+    } else if ((tipo === 'compra' || tipo === 'venta') && !this.movimientoEditar() && !this.precioManual) {
+      const newPrecio = this.infoProductoPorId(id)?.precio;
+      const p = newPrecio && newPrecio > 0 ? this.redondear(newPrecio, 4) : null;
+      this.precioUnitario.set(p);
+      if (p && p > 0) {
+        const imp = this.importe();
+        const u = this.unidades();
+        if (this.campoOrigen === 'importe' && imp && imp > 0) {
+          this.unidades.set(this.redondear(imp / p, 6));
+        } else if (this.campoOrigen === 'unidades' && u && u > 0) {
+          this.importe.set(this.redondear(u * p, 2));
+        }
+      }
+    }
+  }
+
+  seleccionarProductoDestino(id: string): void {
+    this.productoDestinoId.set(id);
+    const imp = this.importe();
+    if (imp && imp > 0) {
+      const destPrecio = this.infoProductoPorId(id)?.precio;
+      if (destPrecio && destPrecio > 0) {
+        this.unidadesDestino.set(this.redondear(imp / destPrecio, 6));
+      }
     }
   }
 
   cambiarTipo(tipo: TipoMov): void {
     this.tipoMov.set(tipo);
     if (tipo === 'dividendo' || tipo === 'comision') {
-      this.precioFijado = false;
+      this.precioManual = false;
+      this.campoOrigen = null;
+      return;
+    }
+    if (tipo === 'compra' || tipo === 'venta') {
+      let p = this.precioUnitario();
+      if (!p && !this.movimientoEditar()) {
+        const live = this.productoSeleccionadoInfo()?.precio;
+        if (live && live > 0) {
+          p = this.redondear(live, 4);
+          this.precioUnitario.set(p);
+        }
+      }
+      const imp = this.importe();
+      if (imp && imp > 0 && !this.unidades() && p && p > 0) {
+        this.unidades.set(this.redondear(imp / p, 6));
+        this.campoOrigen = 'importe';
+      }
+      return;
     }
     if (tipo === 'traspaso') {
-      this.precioFijado = false;
+      this.precioManual = false;
       if (!this.productoDestinoId() || this.productoDestinoId() === this.productoId()) {
         this.productoDestinoId.set(this.productosDestinoLista()[0]?.id || '');
+      }
+      const imp = this.importe();
+      if (imp && imp > 0) {
+        let auto = false;
+        const origPrecio = this.productoSeleccionadoInfo()?.precio;
+        if (!this.unidades() && origPrecio && origPrecio > 0) {
+          this.unidades.set(this.redondear(imp / origPrecio, 6));
+          auto = true;
+        }
+        const destPrecio = this.productoDestinoInfo()?.precio;
+        if (!this.unidadesDestino() && destPrecio && destPrecio > 0) {
+          this.unidadesDestino.set(this.redondear(imp / destPrecio, 6));
+          auto = true;
+        }
+        if (auto) this.traspasoAutoUnidades = true;
       }
     }
   }
@@ -640,10 +835,12 @@ export class MovimientoModalComponent {
     if (!Number.isFinite(precio) || precio <= 0) return;
     const p = this.redondear(precio, 4);
     this.precioUnitario.set(p);
-    this.precioFijado = true;
+    this.precioManual = true;
     const u = this.unidades();
     const imp = this.importe();
-    if (u && u > 0) {
+    if (this.campoOrigen === 'importe' && imp && imp > 0) {
+      this.unidades.set(this.redondear(imp / p, 6));
+    } else if (u && u > 0) {
       this.importe.set(this.redondear(u * p, 2));
     } else if (imp && imp > 0) {
       this.unidades.set(this.redondear(imp / p, 6));
@@ -661,9 +858,10 @@ export class MovimientoModalComponent {
       }
       return;
     }
+    this.campoOrigen = 'unidades';
     this.alCambiarUnidades(u);
     const info = this.productoSeleccionadoInfo();
-    if (info?.precio && (!this.importe() || this.precioFijado)) {
+    if (info?.precio && (!this.importe() || this.precioManual)) {
       this.usarPrecioActual(info.precio);
     }
   }
@@ -671,18 +869,43 @@ export class MovimientoModalComponent {
   alCambiarUnidadesTraspaso(val: unknown): void {
     const u = this.aNumeroPositivo(val);
     this.unidades.set(u);
+    this.traspasoAutoUnidades = false;
     const origPrecio = this.productoSeleccionadoInfo()?.precio;
     if (u && origPrecio && origPrecio > 0) {
-      this.importe.set(this.redondear(u * origPrecio, 2));
+      const imp = this.redondear(u * origPrecio, 2);
+      this.importe.set(imp);
+      const destPrecio = this.productoDestinoInfo()?.precio;
+      if (destPrecio && destPrecio > 0) {
+        this.unidadesDestino.set(this.redondear(imp / destPrecio, 6));
+      }
     }
   }
 
   alCambiarUnidadesDestino(val: unknown): void {
     this.unidadesDestino.set(this.aNumeroPositivo(val));
+    this.traspasoAutoUnidades = false;
   }
 
   alCambiarImporteTraspaso(val: unknown): void {
-    this.importe.set(this.aNumeroPositivo(val));
+    const imp = this.aNumeroPositivo(val);
+    this.importe.set(imp);
+    if (!imp) {
+      if (this.traspasoAutoUnidades) {
+        this.unidades.set(null);
+        this.unidadesDestino.set(null);
+        this.traspasoAutoUnidades = false;
+      }
+      return;
+    }
+    this.traspasoAutoUnidades = true;
+    const origPrecio = this.productoSeleccionadoInfo()?.precio;
+    if (origPrecio && origPrecio > 0) {
+      this.unidades.set(this.redondear(imp / origPrecio, 6));
+    }
+    const destPrecio = this.productoDestinoInfo()?.precio;
+    if (destPrecio && destPrecio > 0) {
+      this.unidadesDestino.set(this.redondear(imp / destPrecio, 6));
+    }
   }
 
   calcularUnidadesDestino(precioDest: number): void {
@@ -713,26 +936,37 @@ export class MovimientoModalComponent {
   alCambiarUnidades(val: unknown): void {
     const u = this.aNumeroPositivo(val);
     this.unidades.set(u);
-    if (!u) return;
+    if (!u) {
+      if (this.campoOrigen === 'unidades') {
+        this.importe.set(null);
+        this.campoOrigen = null;
+      }
+      return;
+    }
     const p = this.precioUnitario();
     const imp = this.importe();
-    if (this.precioFijado && p && p > 0) {
-      this.importe.set(this.redondear(u * p, 2));
-    } else if (imp && imp > 0) {
+    if (this.campoOrigen === 'importe' && !this.precioManual && imp && imp > 0) {
       this.precioUnitario.set(this.redondear(imp / u, 4));
-    } else if (p && p > 0) {
-      this.importe.set(this.redondear(u * p, 2));
+    } else {
+      this.campoOrigen = 'unidades';
+      if (p && p > 0) {
+        this.importe.set(this.redondear(u * p, 2));
+      } else if (imp && imp > 0) {
+        this.precioUnitario.set(this.redondear(imp / u, 4));
+      }
     }
   }
 
   alCambiarPrecio(val: unknown): void {
     const p = this.aNumeroPositivo(val);
     this.precioUnitario.set(p);
-    this.precioFijado = Boolean(p && p > 0);
+    this.precioManual = Boolean(p && p > 0);
     if (!p) return;
     const u = this.unidades();
     const imp = this.importe();
-    if (u && u > 0) {
+    if (this.campoOrigen === 'importe' && imp && imp > 0) {
+      this.unidades.set(this.redondear(imp / p, 6));
+    } else if (u && u > 0) {
       this.importe.set(this.redondear(u * p, 2));
     } else if (imp && imp > 0) {
       this.unidades.set(this.redondear(imp / p, 6));
@@ -742,14 +976,26 @@ export class MovimientoModalComponent {
   alCambiarImporte(val: unknown): void {
     const imp = this.aNumeroPositivo(val);
     this.importe.set(imp);
-    if (!imp) return;
+    if (!imp) {
+      if (this.campoOrigen === 'importe') {
+        this.unidades.set(null);
+        this.campoOrigen = null;
+      }
+      return;
+    }
+    if (this.tipoMov() !== 'compra' && this.tipoMov() !== 'venta') return;
     const p = this.precioUnitario();
     const u = this.unidades();
-    if (this.precioFijado && p && p > 0) {
+    if (this.precioManual && p && p > 0) {
+      this.campoOrigen = 'importe';
+      this.unidades.set(this.redondear(imp / p, 6));
+    } else if (this.campoOrigen !== 'unidades' && p && p > 0) {
+      this.campoOrigen = 'importe';
       this.unidades.set(this.redondear(imp / p, 6));
     } else if (u && u > 0) {
       this.precioUnitario.set(this.redondear(imp / u, 4));
     } else if (p && p > 0) {
+      this.campoOrigen = 'importe';
       this.unidades.set(this.redondear(imp / p, 6));
     }
   }

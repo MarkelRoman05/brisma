@@ -17,6 +17,7 @@ import { ConfirmModalComponent } from '../modals/confirm-modal/confirm-modal.com
 import { PerfilModalComponent } from '../modals/perfil-modal/perfil-modal.component';
 import { AyudaModalComponent } from '../modals/ayuda-modal/ayuda-modal.component';
 import { IconComponent } from '../icon/icon.component';
+import { ToastContainerComponent } from '../shared/toast-container.component';
 import { TabSkeletonComponent } from '../skeleton/skeleton.component';
 
 @Component({
@@ -31,6 +32,7 @@ import { TabSkeletonComponent } from '../skeleton/skeleton.component';
     PerfilModalComponent,
     AyudaModalComponent,
     IconComponent,
+    ToastContainerComponent,
     TabSkeletonComponent,
   ],
   template: `
@@ -41,53 +43,7 @@ import { TabSkeletonComponent } from '../skeleton/skeleton.component';
       }
 
       <div class="contenedor-principal">
-        @if (store.mensajeExito() || store.errorGlobal()) {
-          <div class="toast-stack">
-            @if (store.mensajeExito()) {
-              <div class="toast toast-exito" role="status">
-                <span class="toast-msg">
-                  <cap-icon name="check" [size]="17" />
-                  <span>{{ store.mensajeExito() }}</span>
-                </span>
-                <button
-                  type="button"
-                  class="toast-close"
-                  (click)="store.mensajeExito.set(null)"
-                  aria-label="Cerrar aviso"
-                >
-                  <cap-icon name="close" [size]="14" />
-                </button>
-              </div>
-            }
-
-            @if (store.errorGlobal()) {
-              <div class="toast toast-error" role="alert">
-                <span class="toast-msg">
-                  <cap-icon name="alert" [size]="17" />
-                  <span>{{ store.errorGlobal() }}</span>
-                  @if (store.alertaPro(); as ap) {
-                    <a
-                      [routerLink]="['/planes']"
-                      [queryParams]="ap.feature ? { feature: ap.feature } : null"
-                      class="toast-action"
-                      (click)="store.errorGlobal.set(null); store.alertaPro.set(null)"
-                    >
-                      Ver Brisma Pro
-                    </a>
-                  }
-                </span>
-                <button
-                  type="button"
-                  class="toast-close"
-                  (click)="store.errorGlobal.set(null); store.alertaPro.set(null)"
-                  aria-label="Cerrar error"
-                >
-                  <cap-icon name="close" [size]="14" />
-                </button>
-              </div>
-            }
-          </div>
-        }
+        <cap-toast-container />
 
         @if (mostrarBannerTrial()) {
           <div

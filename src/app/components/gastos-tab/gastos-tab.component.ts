@@ -134,7 +134,7 @@ function fechaDefectoParaMes(mes: string): string {
                       class="gastos-mobile-menu-item"
                       role="menuitem"
                       download
-                      (click)="cerrarMenuMovil()"
+                      (click)="cerrarMenuMovil(); portfolioStore.notificarInfo('Descargando extracto de gastos (.csv)…')"
                     >
                       <cap-icon name="download" [size]="15" />
                       <span>Descargar CSV</span>
@@ -197,6 +197,7 @@ function fechaDefectoParaMes(mes: string): string {
                   [href]="gastosStore.urlExportarCsv()"
                   class="btn-secundario btn-sm gastos-csv-link"
                   download
+                  (click)="portfolioStore.notificarInfo('Descargando extracto de gastos (.csv)…')"
                 >
                   <cap-icon name="download" [size]="14" />
                   <span>Descargar CSV</span>
@@ -652,18 +653,20 @@ function fechaDefectoParaMes(mes: string): string {
 
         <div class="gastos-add-fields">
           <div class="campo gastos-field--imp">
-            <label for="gasto-importe">Importe (€)</label>
-            <input
-              id="gasto-importe"
-              type="text"
-              inputmode="decimal"
-              [(ngModel)]="nuevoImporte"
-              name="nuevoImporte"
-              placeholder="0,00"
-              autocomplete="off"
-              autofocus
-              required
-            />
+            <label for="gasto-importe">Importe</label>
+            <div class="input-eur-wrap">
+              <input
+                id="gasto-importe"
+                type="text"
+                inputmode="decimal"
+                [(ngModel)]="nuevoImporte"
+                name="nuevoImporte"
+                placeholder="0,00"
+                autocomplete="off"
+                required
+              />
+              <span class="input-eur-symbol" aria-hidden="true">€</span>
+            </div>
           </div>
 
           <div class="campo gastos-field--nota">

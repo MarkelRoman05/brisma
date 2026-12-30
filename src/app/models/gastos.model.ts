@@ -9,7 +9,34 @@ export type IconoGasto =
   | 'tv'
   | 'receipt'
   | 'tag'
-  | 'repeat';
+  | 'repeat'
+  | 'coffee'
+  | 'beer'
+  | 'pizza'
+  | 'shirt'
+  | 'shopping-bag'
+  | 'plane'
+  | 'train'
+  | 'fuel'
+  | 'bike'
+  | 'dumbbell'
+  | 'pill'
+  | 'paw'
+  | 'graduation-cap'
+  | 'book'
+  | 'music'
+  | 'gamepad'
+  | 'film'
+  | 'gift'
+  | 'smartphone'
+  | 'wifi'
+  | 'zap'
+  | 'droplet'
+  | 'wrench'
+  | 'briefcase'
+  | 'baby'
+  | 'scissors'
+  | 'piggy-bank';
 
 export const ICONOS_GASTO: readonly IconoGasto[] = [
   'home',
@@ -21,6 +48,77 @@ export const ICONOS_GASTO: readonly IconoGasto[] = [
   'receipt',
   'tag',
   'repeat',
+  'coffee',
+  'beer',
+  'pizza',
+  'shirt',
+  'shopping-bag',
+  'plane',
+  'train',
+  'fuel',
+  'bike',
+  'dumbbell',
+  'pill',
+  'paw',
+  'graduation-cap',
+  'book',
+  'music',
+  'gamepad',
+  'film',
+  'gift',
+  'smartphone',
+  'wifi',
+  'zap',
+  'droplet',
+  'wrench',
+  'briefcase',
+  'baby',
+  'scissors',
+  'piggy-bank',
+] as const;
+
+export const ICONOS_GASTO_LABELS: Record<IconoGasto, string> = {
+  home: 'Vivienda',
+  cart: 'Supermercado',
+  utensils: 'Comida',
+  car: 'Coche',
+  heart: 'Salud',
+  tv: 'Suscripciones',
+  receipt: 'Recibos',
+  tag: 'Etiqueta',
+  repeat: 'Recurrente',
+  coffee: 'Café',
+  beer: 'Copas',
+  pizza: 'Comida rápida',
+  shirt: 'Ropa',
+  'shopping-bag': 'Compras',
+  plane: 'Viajes',
+  train: 'Transporte público',
+  fuel: 'Gasolina',
+  bike: 'Bicicleta',
+  dumbbell: 'Gimnasio',
+  pill: 'Farmacia',
+  paw: 'Mascotas',
+  'graduation-cap': 'Educación',
+  book: 'Libros',
+  music: 'Música',
+  gamepad: 'Videojuegos',
+  film: 'Cine',
+  gift: 'Regalos',
+  smartphone: 'Teléfono',
+  wifi: 'Internet',
+  zap: 'Electricidad',
+  droplet: 'Agua',
+  wrench: 'Reparaciones',
+  briefcase: 'Trabajo',
+  baby: 'Familia',
+  scissors: 'Peluquería',
+  'piggy-bank': 'Ahorro',
+};
+
+export const SLOTS_GASTO: readonly number[] = [
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+  13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
 ] as const;
 
 export interface CategoriaGasto {
