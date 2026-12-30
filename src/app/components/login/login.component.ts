@@ -82,6 +82,9 @@ import { IconComponent } from '../icon/icon.component';
           <div class="auth-switch-prompt">
             <span>¿Todavía no tienes cuenta en Brisma?</span>
             <a routerLink="/registro" class="btn-link">Crea una cuenta gratis</a>
+            <small class="auth-microcopy">
+              Explora una cartera demo con datos reales de mercado antes de añadir tus propios datos.
+            </small>
           </div>
         </div>
       </div>

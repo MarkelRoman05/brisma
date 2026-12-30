@@ -154,7 +154,17 @@ interface FilaDetalleMes {
                 {{ fmt.eurSigno(esfuerzoTotal(), 0) }}
               </div>
               <span class="kpi-sub valor-privado">
-                {{ fmt.eur(m.aportado, 0) }} en compras · {{ fmt.eurSigno(m.nuevo, 0) }} en saldos
+                @if (m.variacionEfectivo !== undefined || m.amortizacionDeuda !== undefined) {
+                  {{ fmt.eur(m.aportado, 0) }} en compras
+                  @if ((m.variacionEfectivo ?? 0) !== 0) {
+                    · {{ fmt.eurSigno(m.variacionEfectivo ?? 0, 0) }} en efectivo
+                  }
+                  @if ((m.amortizacionDeuda ?? 0) !== 0) {
+                    · {{ fmt.eurSigno(m.amortizacionDeuda ?? 0, 0) }} deuda amortizada
+                  }
+                } @else {
+                  {{ fmt.eur(m.aportado, 0) }} en compras · {{ fmt.eurSigno(m.nuevo, 0) }} en saldos
+                }
               </span>
             </div>
 

@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map, tap } from 'rxjs';
 import { PortfolioStoreService, TabId } from '../../services/portfolio-store.service';
+import { GastosStoreService } from '../../services/gastos-store.service';
 import { LogoComponent } from '../logo/logo.component';
 import { IconComponent } from '../icon/icon.component';
 import { CapTooltipDirective } from '../../directives/tooltip.directive';
@@ -12,6 +13,7 @@ export interface NavItem {
   id: TabId;
   ruta: string;
   etiqueta: string;
+  soloEscritorio?: boolean;
 }
 
 @Component({
@@ -78,12 +80,13 @@ export interface NavItem {
         </a>
 
         <nav class="main-nav" aria-label="Navegación principal">
-          @for (p of pestanasPrincipales; track p.id) {
+          @for (p of pestanasEscritorio; track p.id) {
             <a
               [routerLink]="p.ruta"
               routerLinkActive="on"
               #rla="routerLinkActive"
               class="nav-tab"
+              [class.nav-tab--desktop-only]="p.soloEscritorio"
               [attr.aria-current]="rla.isActive ? 'page' : null"
               (click)="store.tabActiva.set(p.id)"
             >
@@ -94,38 +97,6 @@ export interface NavItem {
               <span class="nav-label">{{ p.etiqueta }}</span>
             </a>
           }
-
-          @for (p of pestanasMas; track p.id) {
-            <a
-              [routerLink]="p.ruta"
-              routerLinkActive="on"
-              #rlaDesk="routerLinkActive"
-              class="nav-tab nav-tab--desktop-only"
-              [attr.aria-current]="rlaDesk.isActive ? 'page' : null"
-              (click)="store.tabActiva.set(p.id)"
-            >
-              <ng-container
-                [ngTemplateOutlet]="navIcon"
-                [ngTemplateOutletContext]="{ $implicit: p.id }"
-              />
-              <span class="nav-label">{{ p.etiqueta }}</span>
-            </a>
-          }
-
-          <a
-            [routerLink]="pestanaDatos.ruta"
-            routerLinkActive="on"
-            #rlaDatos="routerLinkActive"
-            class="nav-tab"
-            [attr.aria-current]="rlaDatos.isActive ? 'page' : null"
-            (click)="store.tabActiva.set(pestanaDatos.id)"
-          >
-            <ng-container
-              [ngTemplateOutlet]="navIcon"
-              [ngTemplateOutletContext]="{ $implicit: pestanaDatos.id }"
-            />
-            <span class="nav-label">{{ pestanaDatos.etiqueta }}</span>
-          </a>
 
           <div
             #masWrap
@@ -179,6 +150,54 @@ export interface NavItem {
         </nav>
 
         <div class="topbar-actions">
+          <div class="quick-add-menu" (click)="$event.stopPropagation()">
+            <button
+              #quickAddTrigger
+              type="button"
+              class="btn-primario btn-sm topbar-btn quick-add-btn"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="quickAddAbierto()"
+              aria-controls="quick-add-panel"
+              aria-label="Añadir nuevo registro"
+              (click)="alternarQuickAdd()"
+            >
+              <cap-icon name="plus" [size]="15" />
+              <span class="topbar-label">Nuevo</span>
+            </button>
+
+            @if (quickAddAbierto()) {
+              <div id="quick-add-panel" class="user-menu-panel quick-add-panel" role="menu" aria-label="Acciones rápidas">
+                <button
+                  type="button"
+                  class="user-menu-item"
+                  role="menuitem"
+                  (click)="accionRapidaGasto()"
+                >
+                  <cap-icon name="receipt" [size]="15" />
+                  <span>Añadir gasto</span>
+                </button>
+                <button
+                  type="button"
+                  class="user-menu-item"
+                  role="menuitem"
+                  (click)="accionRapidaMovimiento()"
+                >
+                  <cap-icon name="arrow-right" [size]="15" />
+                  <span>Registrar compra / venta</span>
+                </button>
+                <button
+                  type="button"
+                  class="user-menu-item"
+                  role="menuitem"
+                  (click)="accionRapidaSaldos()"
+                >
+                  <cap-icon name="piggy-bank" [size]="15" />
+                  <span>Saldos en lote</span>
+                </button>
+              </div>
+            }
+          </div>
+
           <button
             type="button"
             class="btn-secundario btn-sm topbar-btn"
@@ -428,17 +447,19 @@ export interface NavItem {
 })
 export class NavbarComponent {
   readonly store = inject(PortfolioStoreService);
+  private readonly gastosStore = inject(GastosStoreService);
   private readonly router = inject(Router);
 
   readonly masTrigger = viewChild<ElementRef<HTMLButtonElement>>('masTrigger');
   readonly userMenuTrigger = viewChild<ElementRef<HTMLButtonElement>>('userMenuTrigger');
+  readonly quickAddTrigger = viewChild<ElementRef<HTMLButtonElement>>('quickAddTrigger');
 
   readonly menuAbierto = signal(false);
   readonly masAbierto = signal(false);
+  readonly quickAddAbierto = signal(false);
 
   readonly pestanasPrincipales: NavItem[] = [
     { id: 'patrimonio', ruta: '/patrimonio', etiqueta: 'Patrimonio' },
-    { id: 'mes', ruta: '/mes', etiqueta: 'Este mes' },
     { id: 'gastos', ruta: '/gastos', etiqueta: 'Gastos' },
     { id: 'fondos', ruta: '/productos', etiqueta: 'Productos' },
   ];
@@ -446,15 +467,22 @@ export class NavbarComponent {
   readonly pestanaDatos: NavItem = { id: 'datos', ruta: '/datos', etiqueta: 'Mis datos' };
 
   readonly pestanasMas: NavItem[] = [
+    { id: 'mes', ruta: '/mes', etiqueta: 'Este mes' },
     { id: 'rendimiento', ruta: '/rendimiento', etiqueta: 'Rendimiento' },
     { id: 'fiscalidad', ruta: '/fiscalidad', etiqueta: 'Fiscalidad' },
   ];
 
-  readonly pestanas: NavItem[] = [
-    ...this.pestanasPrincipales,
-    ...this.pestanasMas,
-    this.pestanaDatos,
+  readonly pestanasEscritorio: NavItem[] = [
+    { id: 'patrimonio', ruta: '/patrimonio', etiqueta: 'Patrimonio' },
+    { id: 'mes', ruta: '/mes', etiqueta: 'Este mes', soloEscritorio: true },
+    { id: 'gastos', ruta: '/gastos', etiqueta: 'Gastos' },
+    { id: 'fondos', ruta: '/productos', etiqueta: 'Productos' },
+    { id: 'rendimiento', ruta: '/rendimiento', etiqueta: 'Rendimiento', soloEscritorio: true },
+    { id: 'fiscalidad', ruta: '/fiscalidad', etiqueta: 'Fiscalidad', soloEscritorio: true },
+    { id: 'datos', ruta: '/datos', etiqueta: 'Mis datos' },
   ];
+
+  readonly pestanas: NavItem[] = [...this.pestanasEscritorio];
 
   private readonly rutaActual = toSignal(
     this.router.events.pipe(
@@ -481,6 +509,7 @@ export class NavbarComponent {
 
   alternarMenu(): void {
     this.masAbierto.set(false);
+    this.quickAddAbierto.set(false);
     this.menuAbierto.update((v) => !v);
   }
 
@@ -490,6 +519,7 @@ export class NavbarComponent {
 
   alternarMas(): void {
     this.menuAbierto.set(false);
+    this.quickAddAbierto.set(false);
     this.masAbierto.update((v) => !v);
   }
 
@@ -497,9 +527,36 @@ export class NavbarComponent {
     this.masAbierto.set(false);
   }
 
+  alternarQuickAdd(): void {
+    this.menuAbierto.set(false);
+    this.masAbierto.set(false);
+    this.quickAddAbierto.update((v) => !v);
+  }
+
   cerrarMenus(): void {
     this.menuAbierto.set(false);
     this.masAbierto.set(false);
+    this.quickAddAbierto.set(false);
+  }
+
+  accionRapidaGasto(): void {
+    this.cerrarMenus();
+    this.gastosStore.abrirAltaPendiente.set(true);
+    void this.router.navigateByUrl('/gastos');
+  }
+
+  accionRapidaMovimiento(): void {
+    this.cerrarMenus();
+    this.store.subTabDatos.set('movimientos');
+    this.store.accionRapidaPendiente.set('movimiento');
+    void this.router.navigateByUrl('/datos');
+  }
+
+  accionRapidaSaldos(): void {
+    this.cerrarMenus();
+    this.store.subTabDatos.set('saldos');
+    this.store.accionRapidaPendiente.set('lote_saldos');
+    void this.router.navigateByUrl('/datos');
   }
 
   seleccionarDesdeMas(id: TabId): void {
@@ -510,11 +567,14 @@ export class NavbarComponent {
   alPulsarEscape(): void {
     const estabaMasAbierto = this.masAbierto();
     const estabaMenuAbierto = this.menuAbierto();
+    const estabaQuickAddAbierto = this.quickAddAbierto();
     this.cerrarMenus();
     if (estabaMasAbierto) {
       this.masTrigger()?.nativeElement.focus();
     } else if (estabaMenuAbierto) {
       this.userMenuTrigger()?.nativeElement.focus();
+    } else if (estabaQuickAddAbierto) {
+      this.quickAddTrigger()?.nativeElement.focus();
     }
   }
 
@@ -523,11 +583,6 @@ export class NavbarComponent {
     if (event.relatedTarget instanceof Node && !contenedor.contains(event.relatedTarget)) {
       this.cerrarMas();
     }
-  }
-
-  abrirPerfil(): void {
-    this.cerrarMenu();
-    this.store.modalPerfilAbierto.set(true);
   }
 
   abrirAyuda(): void {

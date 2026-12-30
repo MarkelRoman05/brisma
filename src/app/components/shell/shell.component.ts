@@ -14,7 +14,6 @@ import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { NavbarComponent } from '../navbar/navbar.component';
 import { FooterComponent } from '../footer/footer.component';
 import { ConfirmModalComponent } from '../modals/confirm-modal/confirm-modal.component';
-import { PerfilModalComponent } from '../modals/perfil-modal/perfil-modal.component';
 import { AyudaModalComponent } from '../modals/ayuda-modal/ayuda-modal.component';
 import { IconComponent } from '../icon/icon.component';
 import { ToastContainerComponent } from '../shared/toast-container.component';
@@ -29,7 +28,6 @@ import { TabSkeletonComponent } from '../skeleton/skeleton.component';
     NavbarComponent,
     FooterComponent,
     ConfirmModalComponent,
-    PerfilModalComponent,
     AyudaModalComponent,
     IconComponent,
     ToastContainerComponent,
@@ -112,9 +110,6 @@ import { TabSkeletonComponent } from '../skeleton/skeleton.component';
 
     @defer (when store.confirmacionActiva()) {
       <cap-confirm-modal />
-    }
-    @defer (when store.modalPerfilAbierto()) {
-      <cap-perfil-modal />
     }
     @defer (when store.modalAyudaAbierto()) {
       <cap-ayuda-modal />

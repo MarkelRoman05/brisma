@@ -423,6 +423,9 @@
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     padding-bottom: 0.2rem;
+    padding-right: 1.5rem;
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
   }
   .barra-filtro::-webkit-scrollbar {
     display: none;
@@ -441,4 +444,61 @@
     width: 100%;
     margin: 0 auto;
   }
+}
+
+.patrimonio-recordatorios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.recordatorio-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: var(--r-sm);
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  color: var(--txt-2);
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.recordatorio-chip cap-icon {
+  color: var(--accent);
+}
+
+.recordatorio-txt {
+  color: var(--txt);
+}
+
+.recordatorio-cta {
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.recordatorio-cerrar {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-xs);
+  color: var(--muted);
+  margin-left: 0.1rem;
+}
+
+.recordatorio-cerrar:hover {
+  background: var(--surface-2);
+  color: var(--txt);
+}
+
+.recordatorio-cerrar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

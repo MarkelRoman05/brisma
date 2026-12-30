@@ -103,13 +103,21 @@ export interface GrupoImportarActivo {
             <div class="form-grid-2 import-grid">
               <div class="campo">
                 <label for="imp-files-my">Archivos de MyInvestor (CSV o Excel)</label>
-                <input
-                  id="imp-files-my"
-                  type="file"
-                  accept=".csv,.txt,.xlsx"
-                  multiple
-                  (change)="onSeleccionarArchivosImportar($event)"
-                />
+                <div class="file-picker">
+                  <input
+                    id="imp-files-my"
+                    class="sr-only"
+                    type="file"
+                    accept=".csv,.txt,.xlsx"
+                    multiple
+                    (change)="onSeleccionarArchivosImportar($event)"
+                  />
+                  <label for="imp-files-my" class="file-picker-btn">
+                    <cap-icon name="upload" [size]="15" />
+                    <span>Seleccionar archivos (.csv, .xlsx)</span>
+                  </label>
+                  <span class="file-picker-status">{{ textoArchivosSeleccionados() }}</span>
+                </div>
               </div>
               <div class="campo">
                 <label for="imp-prod-def">Producto por defecto (solo si el CSV no trae ISIN)</label>
@@ -151,13 +159,21 @@ export interface GrupoImportarActivo {
           </div>
           <div class="campo">
             <label for="imp-files-pl">Subir plantilla rellena (.xlsx o .csv)</label>
-            <input
-              id="imp-files-pl"
-              type="file"
-              accept=".xlsx,.csv,.txt"
-              multiple
-              (change)="onSeleccionarArchivosImportar($event)"
-            />
+            <div class="file-picker">
+              <input
+                id="imp-files-pl"
+                class="sr-only"
+                type="file"
+                accept=".xlsx,.csv,.txt"
+                multiple
+                (change)="onSeleccionarArchivosImportar($event)"
+              />
+              <label for="imp-files-pl" class="file-picker-btn">
+                <cap-icon name="upload" [size]="15" />
+                <span>Seleccionar archivos (.xlsx, .csv)</span>
+              </label>
+              <span class="file-picker-status">{{ textoArchivosSeleccionados() }}</span>
+            </div>
           </div>
         </div>
       }
@@ -321,10 +337,18 @@ export class ImportarSubtabComponent {
   readonly informePrevia = signal<InformeImportacion | null>(null);
   readonly promptCopiado = signal<boolean>(false);
 
+  readonly nombresArchivos = signal<string[]>([]);
   impArchivos: ArchivoLeido[] = [];
   impProductoDefecto = '';
   impTextoPegado = '';
   impReemplazar = false;
+
+  textoArchivosSeleccionados(): string {
+    const nombres = this.nombresArchivos();
+    if (!nombres.length) return 'Ningún archivo seleccionado';
+    if (nombres.length === 1) return nombres[0];
+    return `${nombres.length} archivos: ${nombres.join(', ')}`;
+  }
 
   constructor() {
     effect(() => {
@@ -338,6 +362,7 @@ export class ImportarSubtabComponent {
     this.modoImportar.set(m);
     this.informePrevia.set(null);
     this.impArchivos = [];
+    this.nombresArchivos.set([]);
   }
 
   async onSeleccionarArchivosImportar(ev: Event): Promise<void> {
@@ -349,6 +374,7 @@ export class ImportarSubtabComponent {
       leidos.push({ nombre: file.name, base64 });
     }
     this.impArchivos = leidos;
+    this.nombresArchivos.set(leidos.map((f) => f.nombre));
     await this.ejecutarPrevisualizacion();
   }
 
@@ -412,6 +438,7 @@ export class ImportarSubtabComponent {
       if (inf) {
         this.informePrevia.set(null);
         this.impArchivos = [];
+        this.nombresArchivos.set([]);
         this.impTextoPegado = '';
       }
     } finally {

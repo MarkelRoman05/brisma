@@ -94,6 +94,7 @@ export interface AportacionCalculada {
   precio?: number | null;
   valor?: number | null;
   nivel?: number;
+  tipo?: string;
 }
 
 export interface TramosAportacion {
@@ -102,6 +103,7 @@ export interface TramosAportacion {
   min: number;
   max: number;
   mediana: number;
+  media?: number;
   n: number;
 }
 
@@ -270,6 +272,8 @@ export interface DetalleMesProducto {
   fin: number;
   aportado: number;
   nuevo: number;
+  variacionEfectivo?: number;
+  amortizacionDeuda?: number;
   mercado: number;
 }
 
@@ -279,6 +283,8 @@ export interface ResumenMensual {
   fin: number;
   aportado: number;
   nuevo: number;
+  variacionEfectivo?: number;
+  amortizacionDeuda?: number;
   mercado: number;
   rentabilidad: number | null;
   porProducto: Record<string, DetalleMesProducto>;
@@ -363,6 +369,7 @@ export interface SaludFinanciera {
   activosBrutos: number;
   ratioDeuda: number;
   gastoMensual: number | null;
+  ingresoMensual?: number | null;
   mesesColchon: number | null;
 }
 
@@ -465,11 +472,23 @@ export interface OportunidadTLH {
   avisoRegla2Meses: boolean;
 }
 
+export interface PerdidaPendienteAnio {
+  anio: string;
+  importe: number;
+  caducaAnio: number;
+}
+
+export interface PerdidasPendientesResumen {
+  total: number;
+  porAnio: PerdidaPendienteAnio[];
+}
+
 export interface FiscalidadDatos {
   regimen?: RegimenFiscalInfo;
   porAnio: ResumenFiscalAnual[];
   plusvaliaLatente: PlusvaliaLatenteFiscal;
   taxLossHarvesting: OportunidadTLH[];
+  perdidasPendientes?: PerdidasPendientesResumen;
   tlhTeaser?: TlhTeaser;
   bloqueadoPro?: boolean;
 }
@@ -530,6 +549,8 @@ export interface DividendosDatos {
   ultimos12Meses: number;
   mediaMensual12m: number;
   yieldCartera: number;
+  yieldSobreInversion?: number;
+  baseValorInversion?: number;
   yieldOnCost: number;
   porMes: DividendoMes[];
   porAnio: DividendoAnio[];
@@ -735,6 +756,7 @@ export interface CarteraConfig {
   hitos?: number[];
   objetivo?: ObjetivoPatrimonio;
   gastoMensual?: number | null;
+  ingresoMensual?: number | null;
 }
 
 export interface CotizacionAlternativa {

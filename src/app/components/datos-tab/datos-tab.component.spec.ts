@@ -124,57 +124,37 @@ describe('DatosTabComponent y ProductosSubtabComponent', () => {
     );
   });
 
-  it('abre y cierra el menú móvil de tres puntos con click fuera y con Escape restaurando el foco', () => {
+  it('muestra "Copias y exportación" en la subnav sin el botón destructivo "Vaciar cartera"', () => {
     store.cartera.set(carteraDemo(1));
-    const confirmSpy = vi.spyOn(store, 'pedirConfirmacion').mockImplementation(() => undefined);
 
     const fixture = TestBed.createComponent(DatosTabComponent);
-    const comp = fixture.componentInstance;
     fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement;
-    const menuBtn = el.querySelector('.datos-mobile-menu-btn') as HTMLButtonElement | null;
+    expect(el.textContent).toContain('Copias y exportación');
+    expect(el.textContent).not.toContain('Copias y web');
+    expect(el.querySelector('.datos-acciones-globales')).toBeNull();
+    expect(el.querySelector('.datos-mobile-menu-btn')).toBeNull();
+    expect(el.textContent).not.toContain('Vaciar cartera');
+  });
 
-    expect(menuBtn).toBeTruthy();
-    expect(menuBtn!.getAttribute('aria-expanded')).toBe('false');
-    expect(el.querySelector('.datos-mobile-menu-panel')).toBeNull();
+  it('CopiasSubtabComponent permite vaciar cartera desde la Zona de peligro con confirmación', () => {
+    store.copias.set([]);
+    store.cargandoCopias.set(false);
+    const confirmSpy = vi.spyOn(store, 'pedirConfirmacion').mockImplementation(() => undefined);
 
-    // Abrir menú
-    menuBtn!.click();
-    fixture.detectChanges();
-    expect(comp.menuMovilAbierto()).toBe(true);
-    expect(menuBtn!.getAttribute('aria-expanded')).toBe('true');
-
-    const panel = el.querySelector('.datos-mobile-menu-panel');
-    expect(panel).toBeTruthy();
-    expect(panel!.textContent).toContain('Vaciar cartera');
-
-    // Cerrar con click fuera
-    document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    fixture.detectChanges();
-    expect(comp.menuMovilAbierto()).toBe(false);
-    expect(el.querySelector('.datos-mobile-menu-panel')).toBeNull();
-
-    // Reabrir y cerrar con Escape restaurando el foco en el botón
-    menuBtn!.click();
-    fixture.detectChanges();
-    expect(comp.menuMovilAbierto()).toBe(true);
-
-    const focusSpy = vi.spyOn(menuBtn!, 'focus');
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    fixture.detectChanges();
-    expect(comp.menuMovilAbierto()).toBe(false);
-    expect(focusSpy).toHaveBeenCalledTimes(1);
-
-    // Verificar acción Vaciar cartera desde el menú
-    menuBtn!.click();
-    fixture.detectChanges();
-    const itemVaciar = el.querySelector('.datos-mobile-menu-item') as HTMLButtonElement | null;
-    expect(itemVaciar).toBeTruthy();
-    itemVaciar!.click();
+    const fixture = TestBed.createComponent(CopiasSubtabComponent);
     fixture.detectChanges();
 
-    expect(comp.menuMovilAbierto()).toBe(false);
+    const el: HTMLElement = fixture.nativeElement;
+    const zona = el.querySelector('.copias-danger-zone');
+    expect(zona).toBeTruthy();
+    expect(zona!.textContent).toContain('Zona de peligro');
+    const btn = zona!.querySelector('button') as HTMLButtonElement | null;
+    expect(btn?.textContent).toContain('Vaciar cartera');
+
+    btn!.click();
+    fixture.detectChanges();
     expect(confirmSpy).toHaveBeenCalledTimes(1);
   });
 

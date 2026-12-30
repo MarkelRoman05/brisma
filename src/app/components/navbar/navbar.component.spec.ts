@@ -108,7 +108,7 @@ describe('NavbarComponent', () => {
     expect(userMenuPanel).toBeTruthy();
     expect(userMenuPanel.querySelector('a[href="/datos"]')).toBeNull();
 
-    const btnPrivado = el.querySelector('.topbar-actions button.topbar-btn') as HTMLButtonElement;
+    const btnPrivado = el.querySelector('.topbar-actions button.btn-secundario.topbar-btn') as HTMLButtonElement;
     expect(btnPrivado).toBeTruthy();
     expect(btnPrivado.getAttribute('aria-pressed')).toBe('false');
     btnPrivado.click();
@@ -116,30 +116,28 @@ describe('NavbarComponent', () => {
     expect(btnPrivado.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('muestra en móvil los 6 elementos en orden: Patrimonio, Este mes, Gastos, Productos, Mis datos y Más', async () => {
+  it('muestra en móvil los 5 elementos en orden: Patrimonio, Gastos, Productos, Mis datos y Más', async () => {
     const fixture = TestBed.createComponent(NavbarComponent);
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
 
     const itemsMovil = Array.from(el.querySelectorAll('.main-nav > :not(.nav-tab--desktop-only)'));
-    expect(itemsMovil.length).toBe(6);
+    expect(itemsMovil.length).toBe(5);
     expect(itemsMovil.map((n) => n.querySelector('.nav-label')?.textContent?.trim())).toEqual([
       'Patrimonio',
-      'Este mes',
       'Gastos',
       'Productos',
       'Mis datos',
       'Más',
     ]);
     expect(itemsMovil[0].getAttribute('href')).toBe('/patrimonio');
-    expect(itemsMovil[1].getAttribute('href')).toBe('/mes');
-    expect(itemsMovil[2].getAttribute('href')).toBe('/gastos');
-    expect(itemsMovil[3].getAttribute('href')).toBe('/productos');
-    expect(itemsMovil[4].getAttribute('href')).toBe('/datos');
-    expect(itemsMovil[5].querySelector('.nav-more-btn')).toBeTruthy();
+    expect(itemsMovil[1].getAttribute('href')).toBe('/gastos');
+    expect(itemsMovil[2].getAttribute('href')).toBe('/productos');
+    expect(itemsMovil[3].getAttribute('href')).toBe('/datos');
+    expect(itemsMovil[4].querySelector('.nav-more-btn')).toBeTruthy();
   });
 
-  it('abre el panel Más con Rendimiento y Fiscalidad, actualiza tabActiva y cierra al seleccionar', async () => {
+  it('abre el panel Más con Este mes, Rendimiento y Fiscalidad, actualiza tabActiva y cierra al seleccionar', async () => {
     const fixture = TestBed.createComponent(NavbarComponent);
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
@@ -156,16 +154,52 @@ describe('NavbarComponent', () => {
     expect(panel).toBeTruthy();
 
     const enlacesMas = Array.from(panel.querySelectorAll('a.nav-more-item')) as HTMLAnchorElement[];
-    expect(enlacesMas.length).toBe(2);
-    expect(enlacesMas.map((a) => a.textContent?.trim())).toEqual(['Rendimiento', 'Fiscalidad']);
-    expect(enlacesMas.map((a) => a.getAttribute('href'))).toEqual(['/rendimiento', '/fiscalidad']);
+    expect(enlacesMas.length).toBe(3);
+    expect(enlacesMas.map((a) => a.textContent?.trim())).toEqual([
+      'Este mes',
+      'Rendimiento',
+      'Fiscalidad',
+    ]);
+    expect(enlacesMas.map((a) => a.getAttribute('href'))).toEqual([
+      '/mes',
+      '/rendimiento',
+      '/fiscalidad',
+    ]);
 
-    enlacesMas[1].click();
+    enlacesMas[2].click();
     await fixture.whenStable();
 
     expect(tabActiva()).toBe('fiscalidad');
     expect(el.querySelector('#nav-more-panel')).toBeNull();
     expect(masBtn.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('abre el menú rápido + Nuevo con Añadir gasto, Registrar compra / venta y Saldos en lote', async () => {
+    const fixture = TestBed.createComponent(NavbarComponent);
+    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement;
+
+    const quickBtn = el.querySelector('.quick-add-btn') as HTMLButtonElement;
+    expect(quickBtn).toBeTruthy();
+    expect(quickBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelector('#quick-add-panel')).toBeNull();
+
+    quickBtn.click();
+    await fixture.whenStable();
+    expect(quickBtn.getAttribute('aria-expanded')).toBe('true');
+
+    const items = Array.from(el.querySelectorAll('#quick-add-panel button[role="menuitem"]'));
+    expect(items.length).toBe(3);
+    expect(items.map((i) => i.textContent?.trim())).toEqual([
+      'Añadir gasto',
+      'Registrar compra / venta',
+      'Saldos en lote',
+    ]);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+    expect(el.querySelector('#quick-add-panel')).toBeNull();
+    expect(document.activeElement).toBe(quickBtn);
   });
 
   it('cierra el panel Más con Escape (restaurando foco), clic fuera y al abrir el menú de usuario', async () => {
@@ -205,12 +239,16 @@ describe('NavbarComponent', () => {
     expect(el.querySelector('.user-menu-panel')).toBeTruthy();
   });
 
-  it('marca el botón Más como activo en /rendimiento y /fiscalidad, y lo desmarca en /patrimonio', async () => {
+  it('marca el botón Más como activo en /mes, /rendimiento y /fiscalidad, y lo desmarca en /patrimonio', async () => {
     const router = TestBed.inject(Router);
     const fixture = TestBed.createComponent(NavbarComponent);
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
     const masBtn = el.querySelector('.nav-more-btn') as HTMLButtonElement;
+
+    await router.navigateByUrl('/mes');
+    fixture.detectChanges();
+    expect(masBtn.classList.contains('on')).toBe(true);
 
     await router.navigateByUrl('/rendimiento');
     fixture.detectChanges();

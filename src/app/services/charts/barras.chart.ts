@@ -72,7 +72,7 @@ export function renderBarrasApiladasChart(
   const svg = creaSvgBase(W, H, 'grafico', `Gráfico de barras apiladas con ${n} periodos y ${series.length} series`);
   for (let v = 0; v <= esc.max + 1e-9; v += esc.paso) {
     svg.appendChild(crearSvgEl('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), class: 'rejilla' }));
-    svg.appendChild(crearSvgTxt(P.l - 8, y(v) + 4, fmt.fmtEurCorto(v), 'ejeY'));
+    svg.appendChild(crearSvgTxt(P.l - 8, y(v) + 4, fmt.fmtEurCorto(v), 'ejeY valor-privado-svg'));
   }
 
   for (let i = 0; i < n; i++) {
@@ -170,7 +170,7 @@ export function renderBarrasAgrupadasChart(
   const svg = creaSvgBase(W, H, 'grafico', `Gráfico de barras agrupadas con ${n} categorías y ${m} series`);
   for (let v = esc.min; v <= esc.max + 1e-9; v += esc.paso) {
     svg.appendChild(crearSvgEl('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), class: 'rejilla' }));
-    svg.appendChild(crearSvgTxt(P.l - 8, y(v) + 4, fmt.fmtEurCorto(v), 'ejeY'));
+    svg.appendChild(crearSvgTxt(P.l - 8, y(v) + 4, fmt.fmtEurCorto(v), 'ejeY valor-privado-svg'));
   }
   const y0 = y(0);
   const anchoGrupo = ancho * m + hueco * (m - 1);
@@ -251,7 +251,6 @@ export function renderBarrasSimplesChart(
   const ih = H - P.t - P.b;
 
   const esPct = cfg.esPorcentaje !== false;
-  const fY = cfg.formatoY || (esPct ? (v: number) => fmt.fmtPct(v, 0) : (v: number) => fmt.fmtEurCorto(v));
   const fValor = cfg.formatoValor || (esPct ? (v: number) => fmt.fmtPctSigno(v, 1) : (v: number) => fmt.fmtEur(v, 0));
 
   const validos = vals.filter((v): v is number => v != null);
@@ -273,13 +272,17 @@ export function renderBarrasSimplesChart(
     `Gráfico de barras con ${n} elementos (${esPct ? 'porcentaje' : 'euros'})`
   );
   const esc = escalaBonita(max, min);
+  const decY = esc.paso < 0.01 ? 1 : 0;
+  const fY = cfg.formatoY || (esPct ? (v: number) => fmt.fmtPct(v, decY) : (v: number) => fmt.fmtEurCorto(v));
+  const ejeYCls = esPct ? 'ejeY' : 'ejeY valor-privado-svg';
+  const barValCls = esPct ? 'barValArriba' : 'barValArriba valor-privado-svg';
   const nPasos = Math.min(20, Math.max(1, Math.round((esc.max - esc.min) / (esc.paso || 1))));
   for (let k = 0; k <= nPasos; k++) {
     const raw = esc.min + k * esc.paso;
     const v = Math.abs(raw) < 1e-12 ? 0 : raw;
     if (v < min - 1e-9 || v > max + 1e-9) continue;
     svg.appendChild(crearSvgEl('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), class: 'rejilla' }));
-    svg.appendChild(crearSvgTxt(P.l - 8, y(v) + 4, fY(v), 'ejeY'));
+    svg.appendChild(crearSvgTxt(P.l - 8, y(v) + 4, fY(v), ejeYCls));
   }
   const y0 = y(0);
   svg.appendChild(crearSvgEl('line', { x1: P.l, x2: W - P.r, y1: y0, y2: y0, class: 'eje' }));
@@ -293,7 +296,7 @@ export function renderBarrasSimplesChart(
     const col = colorCssSeguro((cfg.colores && cfg.colores[i]) || cfg.color, '#10b981');
     svg.appendChild(crearSvgEl('path', { d, fill: col }));
     svg.appendChild(
-      crearSvgTxt(cx, arriba ? yv - 7 : yv + 15, fValor(v), 'barValArriba', {
+      crearSvgTxt(cx, arriba ? yv - 7 : yv + 15, fValor(v), barValCls, {
         'text-anchor': 'middle',
       })
     );

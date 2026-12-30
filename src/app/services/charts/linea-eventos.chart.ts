@@ -68,7 +68,7 @@ export function renderLineaConEventosChart(
 
   for (let v = esc.min; v <= esc.max + 1e-9; v += esc.paso) {
     svg.appendChild(crearSvgEl('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), class: 'rejilla' }));
-    svg.appendChild(crearSvgTxt(P.l - 8, y(v) + 4, cfg.formatoY ? cfg.formatoY(v) : fmt.fmtEurCorto(v), 'ejeY'));
+    svg.appendChild(crearSvgTxt(P.l - 8, y(v) + 4, cfg.formatoY ? cfg.formatoY(v) : fmt.fmtEurCorto(v), 'ejeY valor-privado-svg'));
   }
 
   let dLin = '';

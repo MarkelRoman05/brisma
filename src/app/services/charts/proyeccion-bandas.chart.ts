@@ -160,7 +160,7 @@ export function renderProyeccionEscenariosChart(
     'Gráfico de proyección patrimonial con escenarios optimista, base y pesimista.'
   );
 
-  dibujaRejillaY(svg, P, W, esc, y, fY);
+  dibujaRejillaY(svg, P, W, esc, y, fY, 'ejeY valor-privado-svg');
 
   // Banda sombreada entre pesimista y optimista por segmentos válidos
   let seg: number[] = [];

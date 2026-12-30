@@ -869,7 +869,7 @@ html[data-theme='claro'] select.input-select {
 /* ---------- Sistema de Toast Notifications (Carbono Arquitectónico) ---------- */
 .toast-stack {
   position: fixed;
-  inset: auto 1.25rem 1.25rem auto;
+  inset: calc(var(--topbar-h) + 0.75rem) 1.25rem auto auto;
   margin: 0;
   padding: 0;
   border: 0;
@@ -918,7 +918,7 @@ html[data-theme='claro'] select.input-select {
     0 2px 8px rgba(0, 0, 0, 0.28);
   color: var(--txt);
   pointer-events: auto;
-  animation: toast-slide-in 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: toast-slide-in-top 0.26s cubic-bezier(0.16, 1, 0.3, 1);
   transition:
     opacity 0.16s ease,
     transform 0.16s ease;
@@ -1299,6 +1299,13 @@ html[data-theme='claro'] .toast-progress {
   }
   .toast {
     top: 4rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .toast-stack {
+    inset: calc(var(--topbar-h) + 0.5rem) 0.75rem auto 0.75rem;
+    width: auto;
   }
 }
 

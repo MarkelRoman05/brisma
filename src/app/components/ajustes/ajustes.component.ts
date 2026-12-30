@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { PortfolioStoreService, TemaPreferencia } from '../../services/portfolio-store.service';
 import { ProvinciaItem } from '../../models/portfolio.model';
@@ -906,7 +906,12 @@ import { SpinnerComponent, TabSkeletonComponent } from '../skeleton/skeleton.com
             </div>
 
             @if (confirmarEliminarAbierto()) {
-              <form class="aj-danger-form" (ngSubmit)="eliminarCuenta()">
+              <form
+                class="aj-danger-form"
+                role="region"
+                aria-label="Confirmación de eliminación de cuenta"
+                (ngSubmit)="eliminarCuenta()"
+              >
                 <div class="aj-grid aj-danger-grid">
                   <div class="aj-cell">
                     <label for="aj-del-email">
@@ -989,6 +994,7 @@ export class AjustesComponent {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly route = inject(ActivatedRoute);
 
   private static readonly SECCIONES = [
     'aj-plan',
@@ -1019,7 +1025,11 @@ export class AjustesComponent {
     const datos = this.store.datos();
     const cartera = this.store.cartera();
     if (!datos && !cartera) return null;
-    const actual = datos?.productos?.length ?? cartera?.productos?.length ?? 0;
+    const actual =
+      cartera?.productos?.length ??
+      (datos?.productos?.length ?? 0) +
+        (datos?.otrosActivos?.length ?? 0) +
+        (datos?.pasivos?.length ?? 0);
     const sub = this.store.suscripcion();
     if (sub?.esPro) {
       return { actual, maximo: null, porcentaje: 0 };
@@ -1082,6 +1092,15 @@ export class AjustesComponent {
           this.rafScroll = null;
         }
       });
+
+      const frag = this.route.snapshot.fragment;
+      if (frag && (AjustesComponent.SECCIONES as readonly string[]).includes(frag)) {
+        this.seccionActiva.set(frag);
+        this.ignorarScrollHasta = Date.now() + 900;
+        setTimeout(() => {
+          document.getElementById(frag)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
+      }
     }
   }
 
@@ -1387,6 +1406,11 @@ export class AjustesComponent {
     this.delClave = '';
     this.delEntendido = false;
     this.confirmarEliminarAbierto.set(true);
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        document.getElementById('aj-del-email')?.focus();
+      });
+    }
   }
 
   cancelarEliminarCuenta(): void {

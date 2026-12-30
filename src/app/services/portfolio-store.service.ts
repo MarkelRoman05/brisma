@@ -93,6 +93,7 @@ export class PortfolioStoreService implements OnDestroy {
   readonly modalObjetivoAbierto = signal<boolean>(false);
   readonly modalPerfilAbierto = signal<boolean>(false);
   readonly modalAyudaAbierto = signal<boolean>(false);
+  readonly accionRapidaPendiente = signal<'movimiento' | 'lote_saldos' | 'producto' | null>(null);
 
   // UI state
   readonly tabActiva = signal<TabId>('patrimonio');
@@ -1248,7 +1249,8 @@ export class PortfolioStoreService implements OnDestroy {
     importe: number,
     etiqueta: string,
     activo: boolean,
-    gastoMensual?: number | null
+    gastoMensual?: number | null,
+    ingresoMensual?: number | null
   ): Promise<boolean> {
     try {
       const payload: Record<string, unknown> = {
@@ -1259,6 +1261,9 @@ export class PortfolioStoreService implements OnDestroy {
       };
       if (gastoMensual !== undefined) {
         payload['gastoMensual'] = gastoMensual;
+      }
+      if (ingresoMensual !== undefined) {
+        payload['ingresoMensual'] = ingresoMensual;
       }
       const resp = await this.api.guardarObjetivo(payload);
       this.aplicarNuevoPanel(resp.panel ?? null);

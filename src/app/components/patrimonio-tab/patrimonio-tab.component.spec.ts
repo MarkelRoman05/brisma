@@ -102,7 +102,7 @@ describe('PatrimonioTabComponent · skeletons, live metrics y @defer', () => {
     const pillAntes = fixture.nativeElement.querySelector('.barra-filtro .pill-val')?.textContent || '';
     expect(pillAntes.trim()).toBe('1k €');
     const heroAntes = fixture.nativeElement.querySelector('.hero-cifra')?.textContent || '';
-    expect(heroAntes).toContain('1000,00');
+    expect(heroAntes).toContain('1.000,00');
 
     store.preciosVivo.set({ p1: 120 });
     await fixture.whenStable();
@@ -110,9 +110,9 @@ describe('PatrimonioTabComponent · skeletons, live metrics y @defer', () => {
     const pillDespues = fixture.nativeElement.querySelector('.barra-filtro .pill-val')?.textContent || '';
     expect(pillDespues.trim()).toBe('1,2k €');
     const heroDespues = fixture.nativeElement.querySelector('.hero-cifra')?.textContent || '';
-    expect(heroDespues).toContain('1200,00');
+    expect(heroDespues).toContain('1.200,00');
     const cardText = fixture.nativeElement.querySelector('.prod-card')?.textContent || '';
-    expect(cardText).toContain('1200,00');
+    expect(cardText).toContain('1.200,00');
     expect(cardText).toContain('+400');
     expect(cardText).toContain('+50,0');
   });
@@ -195,5 +195,32 @@ describe('PatrimonioTabComponent · skeletons, live metrics y @defer', () => {
     const hitosBlock = deferBlocks[deferBlocks.length - 3];
     await hitosBlock.render(DeferBlockState.Error);
     expect(fixture.nativeElement.querySelector('.defer-error-card')).toBeTruthy();
+  });
+
+  it('muestra 4 KPIs sin duplicar ganancia/rentabilidad del hero y alerta saldos manuales >45 días', async () => {
+    const store = TestBed.inject(PortfolioStoreService);
+    store.datos.set(panelDemo());
+    store.cartera.set({
+      version: 1,
+      titular: 'Ana',
+      productos: [
+        { id: 'c1', nombre: 'Cuenta ahorro', tipo: 'efectivo', fuente: 'manual', moneda: 'EUR' },
+      ],
+      movimientos: [],
+      valoraciones: [{ id: 'v1', fecha: '2026-09-01', producto: 'c1', valor: 5000 }],
+    });
+    const fixture = TestBed.createComponent(PatrimonioTabComponent);
+    await fixture.whenStable();
+
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelectorAll('.kpis-grid .kpi-card').length).toBe(4);
+    expect(el.querySelector('.hero-patrimonio')?.textContent).not.toContain('TIR:');
+    expect(el.querySelector('.patrimonio-recordatorios')?.textContent).toContain(
+      '1 saldo manual sin actualizar desde hace más de 45 días',
+    );
+
+    (el.querySelector('.recordatorio-cerrar') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(el.querySelector('.patrimonio-recordatorios')).toBeNull();
   });
 });

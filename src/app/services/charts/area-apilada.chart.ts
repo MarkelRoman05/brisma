@@ -73,9 +73,10 @@ export function renderAreaApiladaChart(
   const aria = `Gráfico de área apilada con ${series.length} series ${rangoFechasAria(fechas, fmt)}`.trim();
   const svg = creaSvgBase(W, H, 'grafico', aria);
 
+  const ejeYCls = cfg.maxForzado === 100 ? 'ejeY' : 'ejeY valor-privado-svg';
   for (let v = esc.min; v <= esc.max + 1e-9; v += esc.paso) {
     svg.appendChild(crearSvgEl('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), class: 'rejilla' }));
-    svg.appendChild(crearSvgTxt(P.l - 8, y(v) + 4, fY(v), 'ejeY'));
+    svg.appendChild(crearSvgTxt(P.l - 8, y(v) + 4, fY(v), ejeYCls));
   }
 
   for (let s = series.length - 1; s >= 0; s--) {

@@ -241,9 +241,18 @@ def construir(cfg, carpeta, descargar=True, contexto_fiscal=None):
                 aviso(f"{p['corto']}: todavía no tiene ningún valor anotado.")
                 continue
             p["snapshots"] = snaps
-            for m in movs:
-                if m.get("tipo") == "compra":
-                    p["aportaciones"].append({"fecha": m["fecha"], "importe": round(float(m.get("importe") or 0), 2)})
+            for m in sorted(movs, key=lambda x: x["fecha"]):
+                if m.get("tipo") != "compra":
+                    continue
+                u, imp = float(m.get("unidades") or 0), float(m.get("importe") or 0)
+                com = float(m.get("comision") or 0)
+                ap_item = {"fecha": m["fecha"], "importe": round(imp, 2)}
+                if u > 0:
+                    ap_item["participaciones"] = round(u, 6)
+                    ap_item["precio"] = r4((imp - com) / u)
+                if com > 0:
+                    ap_item["comision"] = com
+                p["aportaciones"].append(ap_item)
 
         pf = d(min(fechas_p))
         primera = pf if primera is None else min(primera, pf)
@@ -341,6 +350,15 @@ def construir(cfg, carpeta, descargar=True, contexto_fiscal=None):
                 p["serieAportado"] = serie_ap
                 p["aportado"] = round(acum + sum(e[2] for e in pend), 2)
                 p["desde"] = min(p["desde"], min(e[0] for e in eventos))
+                part_tot = sum(e[1] for e in eventos)
+                if part_tot > 1e-9:
+                    p["participaciones"] = round(part_tot, 6)
+                    if p["aportado"] and p["aportado"] > 0:
+                        p["precioMedio"] = r4(p["aportado"] / part_tot)
+                else:
+                    p["participaciones"] = None
+            else:
+                p["participaciones"] = None
             for f, v, _ in snaps:
                 p["aportaciones"].append({"fecha": f.isoformat(), "importe": None, "valor": v, "tipo": "snapshot"})
 
@@ -487,8 +505,26 @@ def construir(cfg, carpeta, descargar=True, contexto_fiscal=None):
         while f"{ref.year:04d}-{ref.month:02d}" in vistos:
             racha += 1
             ref = (ref.replace(day=1) - dt.timedelta(days=1)).replace(day=1)
-    ult12 = total_mes[-12:] if len(total_mes) >= 12 else total_mes
-    ritmo = round(sum(ult12) / max(len(ult12), 1), 2)
+    ritmo = 0.0
+    if meses:
+        y0, m0 = int(meses[0][:4]), int(meses[0][5:7])
+        y1, m1 = fecha_extracto.year, fecha_extracto.month
+        meses_cal_total = max(1, (y1 - y0) * 12 + (m1 - m0) + 1)
+        ventana_m = min(12, meses_cal_total)
+        # Lista de los últimos ventana_m meses calendario hasta fecha_extracto inclusive
+        meses_ventana = set()
+        cy, cm = y1, m1
+        for _ in range(ventana_m):
+            meses_ventana.add(f"{cy:04d}-{cm:02d}")
+            cm -= 1
+            if cm == 0:
+                cm = 12
+                cy -= 1
+        suma_ventana = sum(v for m, v in zip(meses, total_mes) if m in meses_ventana)
+        if suma_ventana > 0:
+            ritmo = round(suma_ventana / max(ventana_m, 1), 2)
+        else:
+            ritmo = round(sum(total_mes) / max(meses_cal_total, 1), 2)
 
     # ---- analítica ampliada ----
     todos_p = productos + ser_otros + ser_pasivos
@@ -501,12 +537,16 @@ def construir(cfg, carpeta, descargar=True, contexto_fiscal=None):
             continue
         q1 = imp[len(imp) // 3] if len(imp) >= 6 else None
         q2 = imp[2 * len(imp) // 3] if len(imp) >= 6 else None
+        mid = len(imp) // 2
+        mediana = imp[mid] if len(imp) % 2 == 1 else (imp[mid - 1] + imp[mid]) / 2.0
+        media = sum(imp) / len(imp)
         p["tramos"] = {
             "p33": r2(q1),
             "p67": r2(q2),
             "min": r2(imp[0]),
             "max": r2(imp[-1]),
-            "mediana": r2(imp[len(imp) // 2]),
+            "mediana": r2(mediana),
+            "media": r2(media),
             "n": len(imp),
         }
         for x in p["aportaciones"]:
@@ -660,34 +700,81 @@ def construir(cfg, carpeta, descargar=True, contexto_fiscal=None):
         i_ini, i_fin, ant = idxs[0], idxs[-1], idxs[0] - 1
         v0 = sum((p["serie"][ant] or 0) for p in todos_p) if ant >= 0 else 0.0
         v1 = sum((p["serie"][i_fin] or 0) for p in todos_p)
-        ap = sum(flujo_dia[i] for i in idxs)
-        nuevos, detalle = 0.0, {}
+        ap_total = 0.0
+        nuevos_total = 0.0
+        var_efectivo = 0.0
+        amort_deuda = 0.0
+        mercado_total = 0.0
+        detalle = {}
         for p in todos_p:
             s = p["serie"]
-            pv0 = (s[ant] or 0) if ant >= 0 else 0.0
+            sa = p.get("serieAportado") or []
+            pv0 = (s[ant] or 0.0) if ant >= 0 else 0.0
             pv1 = s[i_fin] or 0.0
             pap = sum(flujo_prod.get(p["id"], [0.0] * n)[i] for i in idxs)
             estrena = (ant < 0 or s[ant] is None) and s[i_fin] is not None
-            sin_coste = p.get("aportado") is None and not (p.get("_mv") or {}).get("eventos")
-            pnuevo = pv1 if (estrena and sin_coste) else 0.0
-            nuevos += pnuevo
-            if pv1 or pv0 or pap:
+            tipo_clave = p.get("tipoClave")
+            p_efec = 0.0
+            p_deuda = 0.0
+            if tipo_clave == "efectivo":
+                p_efec = pv1 - pv0 - pap
+                pnuevo = p_efec
+                pmercado = 0.0
+            elif tipo_clave == "deuda":
+                p_deuda = pv1 - pv0 - pap
+                pnuevo = p_deuda
+                pmercado = 0.0
+            else:
+                if (
+                    p.get("origen") == "manual"
+                    and not (p.get("_mv") or {}).get("eventos")
+                    and pap == 0.0
+                    and len(sa) > i_fin
+                ):
+                    sa0 = sa[ant] if ant >= 0 else None
+                    sa1 = sa[i_fin]
+                    if estrena and sa1 is not None:
+                        pap = float(sa1)
+                    elif ant >= 0 and sa0 is not None and sa1 is not None:
+                        pap = float(sa1) - float(sa0)
+                sin_coste = p.get("aportado") is None and not (p.get("_mv") or {}).get("eventos")
+                pnuevo = pv1 if (estrena and sin_coste) else 0.0
+                pmercado = pv1 - pv0 - pap - pnuevo
+
+            ap_total += pap
+            nuevos_total += pnuevo
+            var_efectivo += p_efec
+            amort_deuda += p_deuda
+            mercado_total += pmercado
+            if pv1 or pv0 or pap or pnuevo:
                 detalle[p["id"]] = {
                     "inicio": r2(pv0),
                     "fin": r2(pv1),
                     "aportado": r2(pap),
                     "nuevo": r2(pnuevo),
-                    "mercado": r2(pv1 - pv0 - pap - pnuevo),
+                    "variacionEfectivo": r2(p_efec),
+                    "amortizacionDeuda": r2(p_deuda),
+                    "mercado": r2(pmercado),
                 }
-        b = idx_cartera[ant] if ant >= 0 else idx_cartera[i_ini]
+
+        if usar_twr_dd:
+            b = idx_cartera[ant] if ant >= 0 else idx_cartera[i_ini]
+            rent_mes = r4(idx_cartera[i_fin] / b - 1) if b else None
+        else:
+            base_inv = sum((p["serie"][ant] or 0.0) for p in productos) if ant >= 0 else 0.0
+            base_dietz = base_inv + 0.5 * ap_total
+            rent_mes = r4(mercado_total / base_dietz) if base_dietz > 1.0 else None
+
         resumen_mensual.append({
             "mes": mes,
             "inicio": r2(v0),
             "fin": r2(v1),
-            "aportado": r2(ap),
-            "nuevo": r2(nuevos),
-            "mercado": r2(v1 - v0 - ap - nuevos),
-            "rentabilidad": r4(idx_cartera[i_fin] / b - 1) if b else None,
+            "aportado": r2(ap_total),
+            "nuevo": r2(nuevos_total),
+            "variacionEfectivo": r2(var_efectivo),
+            "amortizacionDeuda": r2(amort_deuda),
+            "mercado": r2(mercado_total),
+            "rentabilidad": rent_mes,
             "porProducto": detalle,
         })
 

@@ -203,6 +203,19 @@ describe('ChartService y módulos SVG (Fase 2)', () => {
       expect(ejeY.some((t) => t.includes('%'))).toBe(true);
       expect(valores.every((t) => t.includes('%'))).toBe(true);
     });
+
+    it('no duplica etiquetas del eje Y en barrasSimples de porcentaje cuando todos los valores son 0', () => {
+      const cont = creaContenedor(640);
+      service.barrasSimples(cont, {
+        etiquetas: ['2024', '2025', '2026'],
+        valores: [0, 0, 0],
+        esPorcentaje: true,
+      });
+
+      const ejeY = Array.from(cont.querySelectorAll('text.ejeY')).map((t) => t.textContent ?? '');
+      expect(ejeY.length).toBeGreaterThan(1);
+      expect(new Set(ejeY).size).toBe(ejeY.length);
+    });
   });
 
   describe('retrocompatibilidad de métodos existentes', () => {

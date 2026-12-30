@@ -118,10 +118,18 @@ import {
                       </td>
                       <td class="num mono valor-privado">{{ fmt.eur(rf.valor, 2) }}</td>
                       <td class="num mono">
-                        @if (rf.tae !== null && rf.tae !== undefined) {
+                        @if (
+                          rf.cuponAnual !== null &&
+                          rf.cuponAnual !== undefined &&
+                          rf.tae !== null &&
+                          rf.tae !== undefined
+                        ) {
+                          <span>Cupón {{ fmt.num(rf.cuponAnual, 2) }} %</span>
+                          <div class="muted esp-subdato">{{ fmt.num(rf.tae, 2) }} % TAE</div>
+                        } @else if (rf.tae !== null && rf.tae !== undefined) {
                           {{ fmt.num(rf.tae, 2) }} % TAE
                         } @else if (rf.cuponAnual !== null && rf.cuponAnual !== undefined) {
-                          {{ fmt.num(rf.cuponAnual, 2) }} %
+                          Cupón {{ fmt.num(rf.cuponAnual, 2) }} %
                         } @else {
                           <span class="muted">—</span>
                         }
@@ -533,10 +541,18 @@ import {
                 @if (resultadoSimulacion(); as sim) {
                   <div class="spec-metrics-row">
                     <div class="spec-metric">
-                      <span>Cuota actual est.</span>
+                      <span>Cuota teórica (fórmula francesa)</span>
                       <strong class="mono valor-privado"
                         >{{ fmt.eur(sim.cuotaActual, 2) }}/m</strong
                       >
+                      @if (
+                        hipActiva.cuotaMensual &&
+                        Math.abs(hipActiva.cuotaMensual - sim.cuotaActual) > 1
+                      ) {
+                        <span class="muted valor-privado">
+                          Cuota guardada: {{ fmt.eur(hipActiva.cuotaMensual, 2) }}/m
+                        </span>
+                      }
                     </div>
                     <div class="spec-metric">
                       <span>Reduciendo cuota</span>

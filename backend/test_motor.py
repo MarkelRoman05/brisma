@@ -607,7 +607,7 @@ class ObjetivoGastoMensualTests(unittest.TestCase):
                 patch.object(servidor, "DATOS_BASE", tmp),
                 patch.object(servidor.db, "activo", return_value=False),
             ):
-                # Guardar gastoMensual junto con objetivo
+                # Guardar gastoMensual e ingresoMensual junto con objetivo
                 r1 = client.post(
                     "/api/objetivo",
                     headers={"X-Capitalia-CSRF": "1"},
@@ -616,21 +616,31 @@ class ObjetivoGastoMensualTests(unittest.TestCase):
                         "etiquetaObjetivo": "Libertad",
                         "activoObjetivo": True,
                         "gastoMensual": 2500,
+                        "ingresoMensual": 3500,
                     },
                 )
                 self.assertEqual(r1.status_code, 200)
                 d1 = r1.get_json()
                 self.assertEqual(d1["cartera"]["gastoMensual"], 2500.0)
+                self.assertEqual(d1["cartera"]["ingresoMensual"], 3500.0)
                 self.assertEqual(d1["datos"]["salud"]["gastoMensual"], 2500.0)
+                self.assertEqual(d1["datos"]["salud"]["ingresoMensual"], 3500.0)
                 self.assertEqual(d1["datos"]["salud"]["mesesColchon"], 4.0)
 
-                # Validacion negativa rechazada
+                # Validacion negativa y booleana rechazada
                 r_bad = client.post(
                     "/api/objetivo",
                     headers={"X-Capitalia-CSRF": "1"},
                     json={"gastoMensual": -100},
                 )
                 self.assertEqual(r_bad.status_code, 400)
+
+                r_bad_ing = client.post(
+                    "/api/objetivo",
+                    headers={"X-Capitalia-CSRF": "1"},
+                    json={"ingresoMensual": -50},
+                )
+                self.assertEqual(r_bad_ing.status_code, 400)
 
                 r_bool = client.post(
                     "/api/objetivo",
@@ -639,16 +649,25 @@ class ObjetivoGastoMensualTests(unittest.TestCase):
                 )
                 self.assertEqual(r_bool.status_code, 400)
 
-                # Borrar gastoMensual enviando null o vacio
+                r_bool_ing = client.post(
+                    "/api/objetivo",
+                    headers={"X-Capitalia-CSRF": "1"},
+                    json={"ingresoMensual": True},
+                )
+                self.assertEqual(r_bool_ing.status_code, 400)
+
+                # Borrar gastoMensual e ingresoMensual enviando null
                 r2 = client.post(
                     "/api/objetivo",
                     headers={"X-Capitalia-CSRF": "1"},
-                    json={"gastoMensual": None},
+                    json={"gastoMensual": None, "ingresoMensual": None},
                 )
                 self.assertEqual(r2.status_code, 200)
                 d2 = r2.get_json()
                 self.assertNotIn("gastoMensual", d2["cartera"])
+                self.assertNotIn("ingresoMensual", d2["cartera"])
                 self.assertIsNone(d2["datos"]["salud"]["gastoMensual"])
+                self.assertIsNone(d2["datos"]["salud"]["ingresoMensual"])
                 self.assertIsNone(d2["datos"]["salud"]["mesesColchon"])
 
 
@@ -1093,6 +1112,100 @@ class AtribucionFxYRentasPasivasTests(unittest.TestCase):
             "frecuenciaCupon": "mensual",
         })
         self.assertEqual(prod["frecuenciaCupon"], "mensual")
+
+    def test_auditoria_manual_mes_xray_participaciones_tramos_y_ritmo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hoy = dt.date(2026, 12, 15)
+            cfg = {
+                "version": 1,
+                "titular": "QA Manual",
+                "moneda": "EUR",
+                "productos": [
+                    {
+                        "id": "p_idx",
+                        "nombre": "Global Index",
+                        "corto": "Global Index",
+                        "tipo": "fondo",
+                        "fuente": "manual",
+                        "moneda": "EUR",
+                        "exposicion": {
+                            "actualizado": "2026-12-01",
+                            "fuente": "Test",
+                            "paises": [["Estados Unidos", 70.0], ["Resto", 30.0]],
+                            "sectores": [["Tecnología", 30.0]],
+                            "top10": [["Apple", 5.0]],
+                        },
+                    },
+                    {
+                        "id": "p_inm",
+                        "nombre": "Piso Bilbao",
+                        "corto": "Piso Bilbao",
+                        "tipo": "inmueble",
+                        "fuente": "manual",
+                        "moneda": "EUR",
+                    },
+                    {
+                        "id": "p_hip",
+                        "nombre": "Hipoteca",
+                        "corto": "Hipoteca",
+                        "tipo": "deuda",
+                        "fuente": "manual",
+                        "moneda": "EUR",
+                    },
+                    {
+                        "id": "p_cash",
+                        "nombre": "Reserva EUR",
+                        "corto": "Reserva EUR",
+                        "tipo": "efectivo",
+                        "fuente": "manual",
+                        "moneda": "EUR",
+                        "tae": 2.25,
+                    },
+                ],
+                "movimientos": [
+                    {"id": "m1", "producto": "p_idx", "fecha": "2025-02-01", "tipo": "compra", "unidades": 400.0, "importe": 40000.0},
+                    {"id": "m2", "producto": "p_idx", "fecha": "2026-06-01", "tipo": "compra", "unidades": 120.0, "importe": 14000.0},
+                ],
+                "valoraciones": [
+                    {"id": "v1", "producto": "p_idx", "fecha": "2025-02-01", "valor": 40000.0, "aportado": 40000.0},
+                    {"id": "v2", "producto": "p_idx", "fecha": "2026-12-15", "valor": 60000.0, "aportado": 54000.0},
+                    {"id": "v3", "producto": "p_inm", "fecha": "2025-02-01", "valor": 200000.0, "aportado": 200000.0},
+                    {"id": "v4", "producto": "p_inm", "fecha": "2026-12-15", "valor": 212000.0, "aportado": 200000.0},
+                    {"id": "v5", "producto": "p_hip", "fecha": "2025-02-01", "valor": 124000.0},
+                    {"id": "v6", "producto": "p_hip", "fecha": "2026-12-15", "valor": 112000.0},
+                    {"id": "v7", "producto": "p_cash", "fecha": "2025-02-01", "valor": 12000.0},
+                    {"id": "v8", "producto": "p_cash", "fecha": "2026-12-15", "valor": 16500.0},
+                ],
+            }
+            with patch.object(motor, "hoy", return_value=hoy):
+                datos = motor.construir(cfg, tmp, descargar=False)
+
+            # P0-2: efectivo y deuda no contaminan "mercado" en resumen_mensual
+            ult = datos["resumenMensual"][-1]
+            self.assertEqual(ult["porProducto"]["p_hip"]["mercado"], 0.0)
+            self.assertGreater(ult["porProducto"]["p_hip"]["amortizacionDeuda"], 0.0)
+            self.assertEqual(ult["porProducto"]["p_cash"]["mercado"], 0.0)
+            self.assertGreater(ult["porProducto"]["p_cash"]["variacionEfectivo"], 0.0)
+            self.assertAlmostEqual(
+                ult["inicio"] + ult["aportado"] + ult["nuevo"] + ult["mercado"],
+                ult["fin"],
+                places=2,
+            )
+            self.assertIsNotNone(ult["rentabilidad"])
+            self.assertNotEqual(ult["rentabilidad"], 0.0)
+
+            # P1-3: X-Ray cobertura > 0 en carteras manuales
+            self.assertGreater(datos["xray"]["coberturaExpoPct"], 0.0)
+
+            # P1-4: participaciones, precioMedio y tramos (mediana par + media)
+            p_idx = next(p for p in datos["productos"] if p["id"] == "p_idx")
+            self.assertEqual(p_idx["participaciones"], 520.0)
+            self.assertAlmostEqual(p_idx["precioMedio"], round(54000.0 / 520.0, 4), places=3)
+            self.assertEqual(p_idx["tramos"]["mediana"], 27000.0)
+            self.assertEqual(p_idx["tramos"]["media"], 27000.0)
+
+            # P1-2: ritmoMensual usa meses calendario (12 meses ventana -> 14000 / 12)
+            self.assertAlmostEqual(datos["total"]["ritmoMensual"], round(14000.0 / 12.0, 2), places=2)
 
 
 if __name__ == "__main__":

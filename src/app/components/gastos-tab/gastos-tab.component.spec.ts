@@ -220,7 +220,7 @@ describe('GastosTabComponent', () => {
     expect(el.querySelector('.gastos-add-card')).toBeNull();
     expect(el.querySelector('.gastos-list-title')).toBeNull();
     expect(el.textContent).not.toContain('Gastos de Diciembre 2026');
-    expect(tabla!.compareDocumentPosition(graficos!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(graficos!.compareDocumentPosition(tabla!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     // Orden: filtros -> barra con "Mostrando X de X registros" y botón Añadir gasto -> tabla
     expect(filtros).toBeTruthy();
@@ -423,5 +423,49 @@ describe('GastosTabComponent', () => {
     const defersErr = await fixtureErr.getDeferBlocks();
     await defersErr[0].render(DeferBlockState.Error);
     expect(fixtureErr.nativeElement.querySelector('.defer-error-card')).toBeTruthy();
+  });
+
+  it('sitúa los KPIs por delante de la tabla y muestra la Tasa de ahorro real con ingresoMensual', async () => {
+    auth.usuario.set({
+      id: 1,
+      email: 'pro@ejemplo.com',
+      nombre: 'Ana',
+      suscripcion: {
+        plan: 'founding',
+        estado: 'active',
+        proveedor: 'poc',
+        esPro: true,
+        enTrial: false,
+        diasTrialRestantes: 0,
+        esFundador: true,
+        trialFin: null,
+        periodoInicio: null,
+        periodoFin: null,
+        cancelarAlFinal: false,
+      },
+    });
+    portfolioStore.cartera.set({
+      version: 1,
+      titular: 'Ana',
+      productos: [],
+      movimientos: [],
+      valoraciones: [],
+      ingresoMensual: 2000,
+    });
+
+    const fixture = TestBed.createComponent(GastosTabComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/gastos').flush(panelGastosDemo());
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const kpiGrid = el.querySelector('.gastos-kpi-grid');
+    const tabla = el.querySelector('.gastos-tabla');
+    expect(kpiGrid).toBeTruthy();
+    expect(tabla).toBeTruthy();
+    expect(kpiGrid!.compareDocumentPosition(tabla!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(kpiGrid!.textContent).toContain('Tasa de ahorro real');
+    expect(kpiGrid!.textContent).toContain('+60,0');
   });
 });

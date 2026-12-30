@@ -127,6 +127,33 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
           (abrirObjetivo)="abrirModalObjetivo()"
         />
 
+        <!-- RECORDATORIOS ACCIONABLES -->
+        @if (recordatoriosVisibles().length) {
+          <section class="patrimonio-recordatorios" aria-label="Recordatorios del mes">
+            @for (rec of recordatoriosVisibles(); track rec.id) {
+              <div class="recordatorio-chip" role="status">
+                <cap-icon [name]="rec.icono" [size]="14" />
+                <span class="recordatorio-txt">{{ rec.texto }}</span>
+                <button
+                  type="button"
+                  class="btn-link recordatorio-cta"
+                  (click)="ejecutarRecordatorio(rec.id)"
+                >
+                  {{ rec.cta }}
+                </button>
+                <button
+                  type="button"
+                  class="recordatorio-cerrar"
+                  [attr.aria-label]="'Descartar aviso: ' + rec.texto"
+                  (click)="descartarRecordatorio(rec.id)"
+                >
+                  <cap-icon name="close" [size]="13" />
+                </button>
+              </div>
+            }
+          </section>
+        }
+
         <!-- BARRA DE FILTROS -->
         <section class="barra-filtro" aria-label="Filtrar activos del panel">
           <span class="filtro-label">Filtrar vista:</span>
@@ -189,50 +216,22 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
           }
         </section>
 
-        <!-- 6 KPIs -->
-        <section class="kpis-grid">
+        <!-- 4 KPIs (sin duplicar ganancia € / % del Hero) -->
+        <section class="kpis-grid kpis-4">
           <article class="kpi-card">
             <span class="kpi-label">Dinero invertido</span>
             <div class="kpi-val valor-privado">
               {{ metricasActivas().aportado > 0 ? fmt.eur(metricasActivas().aportado, 0) : '—' }}
             </div>
-            <span class="kpi-sub">
-              {{
-                metricasActivas().aportado > 0
-                  ? 'Capital neto aportado'
-                  : 'Activo de saldo o efectivo'
-              }}
-            </span>
-          </article>
-
-          <article class="kpi-card">
-            <span class="kpi-label">Ganancia o pérdida</span>
-            <div
-              class="kpi-val valor-privado"
-              [class.pos]="fmt.claseSigno(plusvaliaMostrada()) === 'pos'"
-              [class.neg]="fmt.claseSigno(plusvaliaMostrada()) === 'neg'"
-            >
-              {{ plusvaliaMostrada() !== null ? fmt.eurSigno(plusvaliaMostrada(), 0) : '—' }}
-            </div>
             <span class="kpi-sub valor-privado">
-              @if (!store.filtrando() && d.total.realizado) {
+              @if (metricasActivas().aportado <= 0) {
+                Activo de saldo o efectivo
+              } @else if (!store.filtrando() && d.total.realizado) {
                 Incluye {{ fmt.eurSigno(d.total.realizado, 0) }} ya realizados
               } @else {
-                Plusvalía latente actual
+                Capital neto aportado
               }
             </span>
-          </article>
-
-          <article class="kpi-card">
-            <span class="kpi-label">Rentabilidad total</span>
-            <div
-              class="kpi-val"
-              [class.pos]="fmt.claseSigno(rentabilidadMostrada()) === 'pos'"
-              [class.neg]="fmt.claseSigno(rentabilidadMostrada()) === 'neg'"
-            >
-              {{ rentabilidadMostrada() !== null ? fmt.pctSigno(rentabilidadMostrada(), 2) : '—' }}
-            </div>
-            <span class="kpi-sub">Sobre el capital invertido</span>
           </article>
 
           <article class="kpi-card">
@@ -372,7 +371,14 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
                           @if (item.entidad) {
                             <span class="tag prod-bank-tag">
                               @if (logoEntidad(item.entidad); as logoUrl) {
-                                <img [src]="logoUrl" alt="" (error)="marcarLogoFallido(logoUrl)" />
+                                <img
+                                  [src]="logoUrl"
+                                  width="16"
+                                  height="16"
+                                  decoding="async"
+                                  alt=""
+                                  (error)="marcarLogoFallido(logoUrl)"
+                                />
                               }
                               {{ item.entidad }}
                             </span>
@@ -504,7 +510,14 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
                           @if (c.entidad) {
                             <span class="tag prod-bank-tag">
                               @if (logoEntidad(c.entidad); as logoUrl) {
-                                <img [src]="logoUrl" alt="" (error)="marcarLogoFallido(logoUrl)" />
+                                <img
+                                  [src]="logoUrl"
+                                  width="16"
+                                  height="16"
+                                  decoding="async"
+                                  alt=""
+                                  (error)="marcarLogoFallido(logoUrl)"
+                                />
                               }
                               {{ c.entidad }}
                             </span>
@@ -672,7 +685,16 @@ type ItemPatrimonio = ItemPatrimonioGrupo | ItemPatrimonioSuelto;
               <div class="card-header">
                 <div>
                   <h2 class="card-title">Aportaciones por mes</h2>
-                  <p class="card-sub">{{ resumenAportacionesMesTexto() }}</p>
+                  @if (resumenAportacionesMes(); as ram) {
+                    <p class="card-sub">
+                      Total aportado:
+                      <span class="valor-privado">{{ fmt.eur(ram.total, 0) }}</span> · Media en
+                      meses activos:
+                      <span class="valor-privado">{{ fmt.eur(ram.media, 0) }}/mes</span>
+                    </p>
+                  } @else {
+                    <p class="card-sub">Sin aportaciones mensuales</p>
+                  }
                 </div>
               </div>
               <cap-svg-chart [renderFn]="renderAportacionesMesFn()" [minHeight]="300" />
@@ -771,6 +793,94 @@ export class PatrimonioTabComponent {
   readonly gruposExpandidos = signal<Set<string>>(new Set());
 
   readonly logosFallidos = signal<Set<string>>(new Set());
+  readonly recordatoriosDescartados = signal<Set<string>>(new Set());
+
+  readonly recordatoriosPatrimonio = computed<
+    { id: 'saldos_viejos' | 'vencimientos_rf'; icono: 'alert' | 'info'; texto: string; cta: string }[]
+  >(() => {
+    const lista: {
+      id: 'saldos_viejos' | 'vencimientos_rf';
+      icono: 'alert' | 'info';
+      texto: string;
+      cta: string;
+    }[] = [];
+
+    const cartera = this.store.cartera();
+    if (cartera?.productos?.length) {
+      const movsPorProd = new Set((cartera.movimientos || []).map((m) => m.producto));
+      const ultimaFecha = new Map<string, string>();
+      for (const v of cartera.valoraciones || []) {
+        const prev = ultimaFecha.get(v.producto);
+        if (!prev || v.fecha > prev) {
+          ultimaFecha.set(v.producto, v.fecha);
+        }
+      }
+      const ahoraMs = Date.now();
+      const limiteMs = 45 * 24 * 60 * 60 * 1000;
+      let obsoletos = 0;
+      for (const p of cartera.productos) {
+        if (p.fuente !== 'manual' || movsPorProd.has(p.id)) continue;
+        const f = ultimaFecha.get(p.id);
+        if (!f) continue;
+        const t = Date.parse(f);
+        if (Number.isFinite(t) && ahoraMs - t > limiteMs) {
+          obsoletos++;
+        }
+      }
+      if (obsoletos > 0) {
+        lista.push({
+          id: 'saldos_viejos',
+          icono: 'info',
+          texto:
+            obsoletos === 1
+              ? '1 saldo manual sin actualizar desde hace más de 45 días'
+              : `${obsoletos} saldos manuales sin actualizar desde hace más de 45 días`,
+          cta: 'Saldos en lote',
+        });
+      }
+    }
+
+    const rf = this.store.datos()?.especializados?.rentaFija || [];
+    const prox = rf.filter((item) => Boolean(item.proximoVencimiento)).length;
+    if (prox > 0) {
+      lista.push({
+        id: 'vencimientos_rf',
+        icono: 'alert',
+        texto:
+          prox === 1
+            ? '1 vencimiento de renta fija en los próximos 30 días'
+            : `${prox} vencimientos de renta fija en los próximos 30 días`,
+        cta: 'Ver renta fija',
+      });
+    }
+
+    return lista.slice(0, 2);
+  });
+
+  readonly recordatoriosVisibles = computed(() => {
+    const desc = this.recordatoriosDescartados();
+    return this.recordatoriosPatrimonio().filter((r) => !desc.has(r.id));
+  });
+
+  descartarRecordatorio(id: string): void {
+    this.recordatoriosDescartados.update((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }
+
+  ejecutarRecordatorio(id: 'saldos_viejos' | 'vencimientos_rf'): void {
+    if (id === 'saldos_viejos') {
+      this.store.subTabDatos.set('saldos');
+      this.store.accionRapidaPendiente.set('lote_saldos');
+      this.store.tabActiva.set('datos');
+      void this.router.navigateByUrl('/datos');
+    } else {
+      this.store.tabActiva.set('fondos');
+      void this.router.navigate(['/productos'], { queryParams: { vista: 'especializados' } });
+    }
+  }
 
   readonly itemsPatrimonio = computed<ItemPatrimonio[]>(() => {
     const todos = this.store.todosComponentes();
@@ -1088,7 +1198,7 @@ export class PatrimonioTabComponent {
         const eventos: { fecha: string; importe: number; texto: string }[] = [];
         comps.forEach((c) => {
           (c.aportaciones || []).forEach((a) => {
-            if (a.fecha >= fechas[0]) {
+            if (a.fecha >= fechas[0] && a.importe > 0 && a.tipo !== 'snapshot') {
               eventos.push({
                 fecha: a.fecha,
                 importe: a.importe,
@@ -1188,19 +1298,20 @@ export class PatrimonioTabComponent {
     const grupos = this.gruposDistribucion();
     const total = grupos.reduce((s, g) => s + g.valor, 0);
     const tema = this.store.tema();
+    const privado = this.store.modoPrivado();
     void tema;
     return (el: HTMLElement) => {
       this.chart.donut(el, {
         grupos,
-        centroValor: this.fmt.eurCompacto(total),
+        centroValor: privado ? '••••' : this.fmt.eurCompacto(total),
         centroSub: 'Activos',
       });
     };
   });
 
-  readonly resumenAportacionesMesTexto = computed<string>(() => {
+  readonly resumenAportacionesMes = computed<{ total: number; media: number } | null>(() => {
     const d = this.store.datos();
-    if (!d?.aportacionesMensuales?.meses?.length) return 'Sin aportaciones mensuales';
+    if (!d?.aportacionesMensuales?.meses?.length) return null;
     const visIds = new Set(this.store.visibles().map((c) => c.id));
     const meses = d.aportacionesMensuales.meses;
     let total = 0;
@@ -1216,7 +1327,7 @@ export class PatrimonioTabComponent {
       }
     });
     const media = mesesConAport > 0 ? total / mesesConAport : 0;
-    return `Total aportado: ${this.fmt.eur(total, 0)} · Media en meses activos: ${this.fmt.eur(media, 0)}/mes`;
+    return { total, media };
   });
 
   readonly renderAportacionesMesFn = computed<ChartRenderFn>(() => {

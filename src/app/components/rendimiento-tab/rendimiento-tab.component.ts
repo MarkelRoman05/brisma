@@ -64,6 +64,17 @@ const MESES_HEATMAP = [
           </div>
         </div>
 
+        @if (!d.comparador?.length) {
+          <div class="xray-alerta" role="note" style="margin-bottom: 1rem">
+            <cap-icon name="info" [size]="15" />
+            <span>
+              Esta cartera solo tiene valoraciones manuales. Añade un ISIN o ticker con cotización
+              automática en Mis datos para desbloquear TWR diario, mapa de calor, volatilidad y
+              drawdown real.
+            </span>
+          </div>
+        }
+
         @if (d.rentabilidadAnual && d.rentabilidadAnual.anos.length) {
           <cap-svg-chart [renderFn]="renderBarrasAnualesFn()" [minHeight]="240" />
 
@@ -136,8 +147,28 @@ const MESES_HEATMAP = [
         }
       </section>
 
+      <!-- BLOQUE CONSOLIDADO BRISMA PRO (cuando el usuario es Gratis) -->
+      @if (!store.esPro()) {
+        <section class="panel-card bloque-seccion">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Analítica avanzada de rendimiento y riesgo</h2>
+              <p class="card-sub">
+                Todo el análisis cuantitativo en un único desbloqueo con Brisma Pro.
+              </p>
+            </div>
+          </div>
+          <cap-pro-gate
+            feature="rendimiento_pro"
+            titulo="Desbloquea el análisis cuantitativo completo"
+            descripcion="Incluye mapa de calor mensual (TWR), comparador contra indexados (MSCI World, S&P 500, 60/40) con Base 100, curva Drawdown con días de recuperación, Sharpe/Sortino/Beta/Alfa, dispersión riesgo-rentabilidad y test de estrés histórico."
+            [ocultarPreview]="true"
+          />
+        </section>
+      }
+
       <!-- 1B. MAPA DE CALOR MENSUAL (HEATMAP TWR) -->
-      @if (d.heatmapMensual?.length || !store.esPro()) {
+      @if (store.esPro() && d.heatmapMensual?.length) {
         @defer (on viewport; prefetch on idle) {
           <section class="panel-card bloque-seccion">
           <div class="card-header">
@@ -218,7 +249,7 @@ const MESES_HEATMAP = [
       }
 
       <!-- 2. COMPARATIVA CONTRA UN INDEXADO -->
-      @if ((d.comparacion && d.comparacion.referencias.length) || !store.esPro()) {
+      @if (store.esPro() && d.comparacion && d.comparacion.referencias.length) {
         @defer (on viewport; prefetch on idle) {
           <section class="panel-card bloque-seccion">
           <div class="card-header">
@@ -334,8 +365,8 @@ const MESES_HEATMAP = [
                   />
                   <span>{{
                     mostrarRiesgo()
-                      ? 'Ocultar métricas avanzadas de riesgo (Volatilidad, Sharpe, Base 100)'
-                      : 'Ver métricas avanzadas de riesgo (Volatilidad, Sharpe, Base 100)'
+                      ? 'Ocultar comparativa Base 100 por estrategia'
+                      : 'Ver comparativa Base 100 por estrategia'
                   }}</span>
                 </button>
 
@@ -351,7 +382,7 @@ const MESES_HEATMAP = [
                       class="tabla-scroll rend-tabla-md"
                       tabindex="0"
                       role="region"
-                      aria-label="Comparativa de métricas de riesgo y rendimiento"
+                      aria-label="Comparativa de estrategias en Base 100"
                     >
                       <table class="tabla-datos">
                         <thead>
@@ -359,11 +390,6 @@ const MESES_HEATMAP = [
                             <th>Estrategia / Cartera</th>
                             <th class="num">Rent. acumulada</th>
                             <th class="num">CAGR (Anual)</th>
-                            <th class="num">Volatilidad</th>
-                            <th class="num">Sharpe</th>
-                            <th class="num">Sortino</th>
-                            <th class="num">Beta</th>
-                            <th class="num">Alfa</th>
                             <th class="num">Mayor caída (Max DD)</th>
                           </tr>
                         </thead>
@@ -399,39 +425,6 @@ const MESES_HEATMAP = [
                                   c.metricas.cagr !== null ? fmt.pctSigno(c.metricas.cagr, 2) : '—'
                                 }}
                               </td>
-                              <td class="num mono">
-                                {{ c.metricas.vol !== null ? fmt.pct(c.metricas.vol, 2) : '—' }}
-                              </td>
-                              <td class="num mono">
-                                {{
-                                  c.metricas.sharpe !== null ? fmt.num(c.metricas.sharpe, 2) : '—'
-                                }}
-                              </td>
-                              <td class="num mono">
-                                {{
-                                  c.metricas.sortino !== null && c.metricas.sortino !== undefined
-                                    ? fmt.num(c.metricas.sortino, 2)
-                                    : '—'
-                                }}
-                              </td>
-                              <td class="num mono">
-                                {{
-                                  c.metricas.beta !== null && c.metricas.beta !== undefined
-                                    ? fmt.num(c.metricas.beta, 2)
-                                    : '—'
-                                }}
-                              </td>
-                              <td
-                                class="num mono"
-                                [class.pos]="fmt.claseSigno(c.metricas.alfa) === 'pos'"
-                                [class.neg]="fmt.claseSigno(c.metricas.alfa) === 'neg'"
-                              >
-                                {{
-                                  c.metricas.alfa !== null && c.metricas.alfa !== undefined
-                                    ? fmt.pctSigno(c.metricas.alfa, 2)
-                                    : '—'
-                                }}
-                              </td>
                               <td class="num mono neg">
                                 {{ fmt.pct(c.metricas.maxDD, 2) }}
                               </td>
@@ -458,7 +451,7 @@ const MESES_HEATMAP = [
       }
 
       <!-- 2B. CURVA DE DRAWDOWN (UNDERWATER) -->
-      @if (d.serieDrawdown?.length || !store.esPro()) {
+      @if (store.esPro() && d.serieDrawdown?.length) {
         @defer (on viewport; prefetch on idle) {
           <section class="panel-card bloque-seccion">
           <div class="card-header">
@@ -524,7 +517,8 @@ const MESES_HEATMAP = [
 
       <!-- 2C. MÉTRICAS DE RIESGO VISIBLES, DISPERSIÓN Y ESTRÉS -->
       @if (
-        carteraRealComparador() || d.dispersionActivos?.length || d.estres?.length || !store.esPro()
+        store.esPro() &&
+        (carteraRealComparador() || d.dispersionActivos?.length || d.estres?.length)
       ) {
         @defer (on viewport; prefetch on idle) {
           <section class="panel-card bloque-seccion">
@@ -544,6 +538,17 @@ const MESES_HEATMAP = [
             descripcion="Evalúa el riesgo ajustado de cada activo y simula el impacto de crisis históricas sobre tu patrimonio."
             [ocultarPreview]="true"
           >
+            @if (!carteraRealComparador() && !d.dispersionActivos?.length) {
+              <div class="xray-alerta" role="note" style="margin-bottom: 1rem">
+                <cap-icon name="info" [size]="15" />
+                <span>
+                  Sharpe, Sortino, Beta, Alfa y el gráfico de dispersión requieren cotizaciones
+                  diarias de mercado. Mientras tanto puedes consultar la simulación del Test de
+                  estrés histórico sobre tu cartera actual.
+                </span>
+              </div>
+            }
+
             @if (carteraRealComparador(); as realComp) {
               @let met = realComp.metricas;
               <div class="riesgo-resumen-grid">
@@ -720,7 +725,13 @@ const MESES_HEATMAP = [
           <div class="xray-grid">
             <div class="xray-bloque">
               <h3 class="sub-bloque-titulo">
-                {{ store.esPro() ? 'Top 15 empresas' : 'Top 3 empresas (vista previa)' }}
+                {{
+                  store.esPro()
+                    ? xr.topEmpresas.length
+                      ? 'Top ' + xr.topEmpresas.length + ' empresas'
+                      : 'Principales empresas'
+                    : 'Top 3 empresas (vista previa)'
+                }}
               </h3>
               @if (xr.topEmpresas?.length) {
                 <div class="xray-barras">
@@ -730,12 +741,16 @@ const MESES_HEATMAP = [
                         <span class="xray-emp-nom">
                           <span>{{ emp.nombre }}</span>
                           @if (emp.solapado) {
-                            <span
+                            <button
+                              type="button"
                               class="tag tag-solapado"
+                              style="border: 0; cursor: pointer; font: inherit"
+                              [attr.aria-expanded]="empresaSolapadaAbierta() === emp.nombre"
                               [capTooltip]="'Solapamiento en: ' + emp.productos.join(', ')"
+                              (click)="toggleEmpresaSolapada(emp.nombre)"
                             >
                               Solapado ({{ emp.productos.length }})
-                            </span>
+                            </button>
                           }
                         </span>
                         <strong class="mono">{{ fmt.num(emp.peso, 2) }} %</strong>
@@ -743,6 +758,11 @@ const MESES_HEATMAP = [
                       <div class="xray-track">
                         <div class="xray-fill" [style.width.%]="anchoBarraEmpresa(emp.peso)"></div>
                       </div>
+                      @if (emp.solapado && empresaSolapadaAbierta() === emp.nombre) {
+                        <small class="muted" style="display: block; margin-top: 0.25rem; font-size: 0.74rem">
+                          Presente en: {{ emp.productos.join(' · ') }}
+                        </small>
+                      }
                     </div>
                   }
                 </div>
@@ -963,6 +983,11 @@ export class RendimientoTabComponent {
   readonly mesesHeatmap = MESES_HEATMAP;
 
   readonly mostrarRiesgo = signal<boolean>(false);
+  readonly empresaSolapadaAbierta = signal<string | null>(null);
+
+  toggleEmpresaSolapada(nombre: string): void {
+    this.empresaSolapadaAbierta.update((prev) => (prev === nombre ? null : nombre));
+  }
 
   readonly carteraRealComparador = computed<ComparadorCartera | null>(() => {
     const lista = this.store.datos()?.comparador || [];

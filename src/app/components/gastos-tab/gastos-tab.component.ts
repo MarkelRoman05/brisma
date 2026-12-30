@@ -98,7 +98,7 @@ function fechaDefectoParaMes(mes: string): string {
         </div>
       }
 
-      <!-- CABECERA DEL MES Y LISTADO SUPERIOR -->
+      <!-- CABECERA DEL MES -->
       <section class="panel-card bloque-seccion" [attr.aria-busy]="gastosStore.cargando()">
         <div class="gastos-header">
           <div class="gastos-header-top">
@@ -215,7 +215,243 @@ function fechaDefectoParaMes(mes: string): string {
             </div>
           </div>
         </div>
+      </section>
 
+      <!-- 4 KPIS DEL MES -->
+      @if (gastosStore.resumen(); as res) {
+        <section
+          class="gastos-kpi-grid bloque-seccion"
+          [class.is-reloading]="gastosStore.cargando()"
+          [attr.aria-busy]="gastosStore.cargando()"
+          aria-label="Resumen de gastos del mes"
+        >
+          <div class="mes-caja">
+            <span class="kpi-label">Total del mes</span>
+            <div class="kpi-val mono valor-privado">{{ fmt.eur(res.total, 2) }}</div>
+            <span class="kpi-sub">
+              @if (res.variacionPct !== null) {
+                <span
+                  class="chip-rent"
+                  [class.neg]="res.variacionAbs > 0.01"
+                  [class.pos]="res.variacionAbs < -0.01"
+                >
+                  {{ fmt.pctSigno(res.variacionPct, 1) }}
+                </span>
+                <span> vs. mes anterior</span>
+              } @else {
+                <span>Sin gasto registrado el mes previo</span>
+              }
+            </span>
+          </div>
+
+          <div class="mes-caja">
+            <span class="kpi-label">Fijos vs. variables</span>
+            <div class="kpi-val mono valor-privado">{{ fmt.eur(res.totalFijos, 0) }}</div>
+            <span class="kpi-sub valor-privado">
+              {{ fmt.pct(res.pctFijos, 0) }} fijos · {{ fmt.eur(res.totalVariables, 0) }} variables
+            </span>
+          </div>
+
+          <div class="mes-caja">
+            <span class="kpi-label">Media diaria</span>
+            <div class="kpi-val mono valor-privado">{{ fmt.eur(res.mediaDiaria, 2) }}</div>
+            <span class="kpi-sub">
+              {{ res.numGastos }} {{ res.numGastos === 1 ? 'movimiento' : 'movimientos' }}
+            </span>
+          </div>
+
+          <div class="mes-caja">
+            @if (tasaAhorroMes(); as ta) {
+              <span class="kpi-label">Tasa de ahorro real</span>
+              <div
+                class="kpi-val mono"
+                [class.pos]="ta.ratio >= 0.2"
+                [class.neg]="ta.ratio < 0"
+              >
+                {{ fmt.pctSigno(ta.ratio, 1) }}
+              </div>
+              <span class="kpi-sub valor-privado">
+                {{ fmt.eurSigno(ta.restante, 0) }} sobre {{ fmt.eur(ta.ingreso, 0) }} ·
+                <button
+                  type="button"
+                  class="btn-link"
+                  (click)="portfolioStore.modalObjetivoAbierto.set(true)"
+                >
+                  Editar
+                </button>
+              </span>
+            } @else if (ahorroMesPatrimonio(); as ah) {
+              <span class="kpi-label">Ahorro aportado (cartera)</span>
+              <div
+                class="kpi-val mono valor-privado"
+                [class.pos]="ah > 0"
+                [class.neg]="ah < 0"
+              >
+                {{ fmt.eurSigno(ah, 0) }}
+              </div>
+              <span class="kpi-sub">
+                En {{ fmt.mesCorto(res.mes) }} ·
+                <a routerLink="/mes" class="btn-link">Ver Este mes</a>
+              </span>
+            } @else {
+              <span class="kpi-label">Media últimos 3 meses</span>
+              <div class="kpi-val mono valor-privado">
+                @if (gastosStore.mediaReal3m()?.media !== null && gastosStore.mediaReal3m()?.media !== undefined) {
+                  {{ fmt.eur(gastosStore.mediaReal3m()!.media!, 0) }}
+                } @else {
+                  —
+                }
+              </div>
+              <span class="kpi-sub">
+                @if ((gastosStore.mediaReal3m()?.mesesUsados ?? 0) > 0) {
+                  Sobre {{ gastosStore.mediaReal3m()!.mesesUsados }}
+                  {{ gastosStore.mediaReal3m()!.mesesUsados === 1 ? 'mes con datos' : 'meses con datos' }}
+                } @else {
+                  Se usa como referencia del colchón
+                }
+                ·
+                <button
+                  type="button"
+                  class="btn-link"
+                  (click)="portfolioStore.modalObjetivoAbierto.set(true)"
+                >
+                  Añadir ingreso
+                </button>
+              </span>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- DISTRIBUCIÓN Y EVOLUCIÓN 12M -->
+      @defer (on viewport; prefetch on idle) {
+        <div
+          class="dos-columnas bloque-seccion"
+          [class.is-reloading]="gastosStore.cargando()"
+          [attr.aria-busy]="gastosStore.cargando()"
+        >
+        <section class="panel-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Distribución por categoría</h3>
+              <p class="card-sub">Pulsa en un segmento o fila para filtrar los gastos del mes</p>
+            </div>
+          </div>
+
+          @if (gastosStore.resumen(); as res) {
+            @if (!res.porCategoria.length || res.total <= 0 && !tienePresupuestos(res.porCategoria)) {
+              <div class="gastos-empty-chart">
+                <p>Aún no has anotado gastos en {{ fmt.mesLargo(res.mes) }}.</p>
+              </div>
+            } @else {
+              <div class="gastos-donut-layout">
+                <div class="gastos-donut-wrap">
+                  <cap-svg-chart [renderFn]="renderDonutFn()" [minHeight]="220" />
+                </div>
+
+                <div class="gastos-cat-breakdown">
+                  @for (row of res.porCategoria; track row.categoriaId) {
+                    <button
+                      type="button"
+                      class="gastos-br-row themed-product"
+                      [style.--p-accent]="colorSlot(row.slot)"
+                      [class.on]="gastosStore.filtroCategoriaId() === row.categoriaId"
+                      [attr.aria-pressed]="gastosStore.filtroCategoriaId() === row.categoriaId"
+                      (click)="gastosStore.alternarFiltroCategoria(row.categoriaId)"
+                    >
+                      <div class="gastos-br-top">
+                        <span class="gastos-br-name">
+                          <cap-icon [name]="row.icono" [size]="14" />
+                          <span>{{ row.nombre }}</span>
+                        </span>
+                        <span class="gastos-br-vals">
+                          <strong class="mono valor-privado">{{ fmt.eur(row.total, 0) }}</strong>
+                          <small class="mono">{{ fmt.pct(row.pesoPct, 0) }}</small>
+                        </span>
+                      </div>
+
+                      <div class="gastos-br-track">
+                        <div
+                          class="gastos-br-fill"
+                          [class.superado]="row.superado"
+                          [style.width.%]="anchoBarra(row)"
+                        ></div>
+                      </div>
+
+                      @if (auth.esPro() && row.presupuestoMensual !== null) {
+                        <div class="gastos-br-budget">
+                          <span [class.neg]="row.superado">
+                            @if (row.superado) {
+                              Superado · {{ fmt.pct(row.progresoPresupuesto ?? 0, 0) }} del límite
+                            } @else {
+                              {{ fmt.pct(row.progresoPresupuesto ?? 0, 0) }} del límite
+                            }
+                          </span>
+                          <span class="valor-privado mono">
+                            {{ fmt.eur(row.presupuestoMensual, 0) }}
+                          </span>
+                        </div>
+                      }
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          }
+        </section>
+
+        <section class="panel-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Evolución de los últimos 12 meses</h3>
+              <p class="card-sub">Comparativa entre gastos fijos y variables mes a mes</p>
+            </div>
+            @if (auth.esPro()) {
+              <div class="leyenda-inline">
+                <span><i class="dot" [style.background]="colorSlot(1)"></i> Fijos</span>
+                <span><i class="dot" [style.background]="colorSlot(4)"></i> Variables</span>
+              </div>
+            }
+          </div>
+
+          <cap-pro-gate
+            titulo="Evolución de 12 meses y presupuestos"
+            [teaser]="teaserEvolucionTexto()"
+            descripcion="Visualiza tu tendencia de gastos fijos frente a variables, define límites mensuales por categoría y exporta tus gastos a CSV."
+            feature="gastos_pro"
+          >
+            <div proPreview class="gastos-pro-preview-bars" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+
+            @if (evolucionTieneDatos()) {
+              <cap-svg-chart [renderFn]="renderEvolucionFn()" [minHeight]="250" />
+            } @else {
+              <div class="gastos-empty-chart">
+                <p>Cuando anotes gastos en uno o más meses verás aquí tu evolución anual.</p>
+              </div>
+            }
+          </cap-pro-gate>
+        </section>
+      </div>
+      } @placeholder {
+        <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="340" />
+      } @loading (after 50ms; minimum 200ms) {
+        <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="340" />
+      } @error {
+        <div class="defer-error-card bloque-seccion" role="alert">
+          <span>No se pudo cargar la distribución y evolución de gastos.</span>
+        </div>
+      }
+
+      <!-- LISTADO DETALLADO DEL MES -->
+      <section class="panel-card bloque-seccion" [attr.aria-busy]="gastosStore.cargando()">
         <div class="gastos-list-section" [class.is-reloading]="gastosStore.cargando()">
           <div class="gastos-filtros-bar">
             <div class="gastos-filtros-pills">
@@ -380,212 +616,6 @@ function fechaDefectoParaMes(mes: string): string {
           }
         </div>
       </section>
-
-      <!-- 4 KPIS DEL MES -->
-      @if (gastosStore.resumen(); as res) {
-        <section
-          class="gastos-kpi-grid bloque-seccion"
-          [class.is-reloading]="gastosStore.cargando()"
-          [attr.aria-busy]="gastosStore.cargando()"
-          aria-label="Resumen de gastos del mes"
-        >
-          <div class="mes-caja">
-            <span class="kpi-label">Total del mes</span>
-            <div class="kpi-val mono valor-privado">{{ fmt.eur(res.total, 2) }}</div>
-            <span class="kpi-sub">
-              @if (res.variacionPct !== null) {
-                <span
-                  class="chip-rent"
-                  [class.neg]="res.variacionAbs > 0.01"
-                  [class.pos]="res.variacionAbs < -0.01"
-                >
-                  {{ fmt.pctSigno(res.variacionPct, 1) }}
-                </span>
-                <span> vs. mes anterior</span>
-              } @else {
-                <span>Sin gasto registrado el mes previo</span>
-              }
-            </span>
-          </div>
-
-          <div class="mes-caja">
-            <span class="kpi-label">Fijos vs. variables</span>
-            <div class="kpi-val mono valor-privado">{{ fmt.eur(res.totalFijos, 0) }}</div>
-            <span class="kpi-sub valor-privado">
-              {{ fmt.pct(res.pctFijos, 0) }} fijos · {{ fmt.eur(res.totalVariables, 0) }} variables
-            </span>
-          </div>
-
-          <div class="mes-caja">
-            <span class="kpi-label">Media diaria</span>
-            <div class="kpi-val mono valor-privado">{{ fmt.eur(res.mediaDiaria, 2) }}</div>
-            <span class="kpi-sub">
-              {{ res.numGastos }} {{ res.numGastos === 1 ? 'movimiento' : 'movimientos' }}
-            </span>
-          </div>
-
-          <div class="mes-caja">
-            @if (ahorroMesPatrimonio(); as ah) {
-              <span class="kpi-label">Ahorro aportado (cartera)</span>
-              <div
-                class="kpi-val mono valor-privado"
-                [class.pos]="ah > 0"
-                [class.neg]="ah < 0"
-              >
-                {{ fmt.eurSigno(ah, 0) }}
-              </div>
-              <span class="kpi-sub">
-                En {{ fmt.mesCorto(res.mes) }} ·
-                <a routerLink="/mes" class="btn-link">Ver Este mes</a>
-              </span>
-            } @else {
-              <span class="kpi-label">Media últimos 3 meses</span>
-              <div class="kpi-val mono valor-privado">
-                @if (gastosStore.mediaReal3m()?.media !== null && gastosStore.mediaReal3m()?.media !== undefined) {
-                  {{ fmt.eur(gastosStore.mediaReal3m()!.media!, 0) }}
-                } @else {
-                  —
-                }
-              </div>
-              <span class="kpi-sub">
-                @if ((gastosStore.mediaReal3m()?.mesesUsados ?? 0) > 0) {
-                  Sobre {{ gastosStore.mediaReal3m()!.mesesUsados }}
-                  {{ gastosStore.mediaReal3m()!.mesesUsados === 1 ? 'mes con datos' : 'meses con datos' }}
-                } @else {
-                  Se usa como referencia del colchón
-                }
-              </span>
-            }
-          </div>
-        </section>
-      }
-
-      <!-- DISTRIBUCIÓN Y EVOLUCIÓN 12M -->
-      @defer (on viewport; prefetch on idle) {
-        <div
-          class="dos-columnas bloque-seccion"
-          [class.is-reloading]="gastosStore.cargando()"
-          [attr.aria-busy]="gastosStore.cargando()"
-        >
-        <section class="panel-card">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">Distribución por categoría</h3>
-              <p class="card-sub">Pulsa en un segmento o fila para filtrar los gastos del mes</p>
-            </div>
-          </div>
-
-          @if (gastosStore.resumen(); as res) {
-            @if (!res.porCategoria.length || res.total <= 0 && !tienePresupuestos(res.porCategoria)) {
-              <div class="gastos-empty-chart">
-                <p>Aún no has anotado gastos en {{ fmt.mesLargo(res.mes) }}.</p>
-              </div>
-            } @else {
-              <div class="gastos-donut-layout">
-                <div class="gastos-donut-wrap">
-                  <cap-svg-chart [renderFn]="renderDonutFn()" [minHeight]="220" />
-                </div>
-
-                <div class="gastos-cat-breakdown">
-                  @for (row of res.porCategoria; track row.categoriaId) {
-                    <button
-                      type="button"
-                      class="gastos-br-row themed-product"
-                      [style.--p-accent]="colorSlot(row.slot)"
-                      [class.on]="gastosStore.filtroCategoriaId() === row.categoriaId"
-                      [attr.aria-pressed]="gastosStore.filtroCategoriaId() === row.categoriaId"
-                      (click)="gastosStore.alternarFiltroCategoria(row.categoriaId)"
-                    >
-                      <div class="gastos-br-top">
-                        <span class="gastos-br-name">
-                          <cap-icon [name]="row.icono" [size]="14" />
-                          <span>{{ row.nombre }}</span>
-                        </span>
-                        <span class="gastos-br-vals">
-                          <strong class="mono valor-privado">{{ fmt.eur(row.total, 0) }}</strong>
-                          <small class="mono">{{ fmt.pct(row.pesoPct, 0) }}</small>
-                        </span>
-                      </div>
-
-                      <div class="gastos-br-track">
-                        <div
-                          class="gastos-br-fill"
-                          [class.superado]="row.superado"
-                          [style.width.%]="anchoBarra(row)"
-                        ></div>
-                      </div>
-
-                      @if (auth.esPro() && row.presupuestoMensual !== null) {
-                        <div class="gastos-br-budget">
-                          <span [class.neg]="row.superado">
-                            @if (row.superado) {
-                              Superado · {{ fmt.pct(row.progresoPresupuesto ?? 0, 0) }} del límite
-                            } @else {
-                              {{ fmt.pct(row.progresoPresupuesto ?? 0, 0) }} del límite
-                            }
-                          </span>
-                          <span class="valor-privado mono">
-                            {{ fmt.eur(row.presupuestoMensual, 0) }}
-                          </span>
-                        </div>
-                      }
-                    </button>
-                  }
-                </div>
-              </div>
-            }
-          }
-        </section>
-
-        <section class="panel-card">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">Evolución de los últimos 12 meses</h3>
-              <p class="card-sub">Comparativa entre gastos fijos y variables mes a mes</p>
-            </div>
-            @if (auth.esPro()) {
-              <div class="leyenda-inline">
-                <span><i class="dot" [style.background]="colorSlot(1)"></i> Fijos</span>
-                <span><i class="dot" [style.background]="colorSlot(4)"></i> Variables</span>
-              </div>
-            }
-          </div>
-
-          <cap-pro-gate
-            titulo="Evolución de 12 meses y presupuestos"
-            [teaser]="teaserEvolucionTexto()"
-            descripcion="Visualiza tu tendencia de gastos fijos frente a variables, define límites mensuales por categoría y exporta tus gastos a CSV."
-            feature="gastos_pro"
-          >
-            <div proPreview class="gastos-pro-preview-bars" aria-hidden="true">
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-            </div>
-
-            @if (evolucionTieneDatos()) {
-              <cap-svg-chart [renderFn]="renderEvolucionFn()" [minHeight]="250" />
-            } @else {
-              <div class="gastos-empty-chart">
-                <p>Cuando anotes gastos en uno o más meses verás aquí tu evolución anual.</p>
-              </div>
-            }
-          </cap-pro-gate>
-        </section>
-      </div>
-      } @placeholder {
-        <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="340" />
-      } @loading (after 50ms; minimum 200ms) {
-        <cap-section-skeleton class="bloque-seccion" variant="split" [minHeight]="340" />
-      } @error {
-        <div class="defer-error-card bloque-seccion" role="alert">
-          <span>No se pudo cargar la distribución y evolución de gastos.</span>
-        </div>
-      }
 
       @if (menuFilaActivo(); as menu) {
         <div
@@ -815,6 +845,21 @@ export class GastosTabComponent implements OnInit {
     return lista.indexOf(this.gastosStore.mesActivo());
   });
 
+  readonly tasaAhorroMes = computed<{ ingreso: number; restante: number; ratio: number } | null>(() => {
+    const res = this.gastosStore.resumen();
+    const ingresoRaw =
+      this.portfolioStore.cartera()?.ingresoMensual ??
+      this.portfolioStore.datos()?.salud?.ingresoMensual ??
+      null;
+    if (!res || ingresoRaw === null || ingresoRaw <= 0) return null;
+    const restante = ingresoRaw - res.total;
+    return {
+      ingreso: ingresoRaw,
+      restante,
+      ratio: restante / ingresoRaw,
+    };
+  });
+
   readonly ahorroMesPatrimonio = computed<number | null>(() => {
     const mes = this.gastosStore.mesActivo();
     const rm = this.portfolioStore.datos()?.resumenMensual;
@@ -850,6 +895,13 @@ export class GastosTabComponent implements OnInit {
     });
 
     effect(() => {
+      if (this.gastosStore.cargado() && this.gastosStore.abrirAltaPendiente()) {
+        this.gastosStore.abrirAltaPendiente.set(false);
+        this.abrirModalAlta();
+      }
+    });
+
+    effect(() => {
       const dlg = this.dialogAlta()?.nativeElement;
       if (!dlg) return;
       const quiereAbierto = this.modalAltaAbierto() && !this.gastosStore.modalCategoriasAbierto();
@@ -866,6 +918,11 @@ export class GastosTabComponent implements OnInit {
       dlg.showModal();
     } else {
       dlg.setAttribute('open', '');
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        dlg.querySelector<HTMLInputElement>('#gasto-importe')?.focus();
+      });
     }
   }
 

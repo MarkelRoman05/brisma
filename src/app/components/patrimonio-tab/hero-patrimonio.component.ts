@@ -52,22 +52,24 @@ import { MetricasCalculadas } from '../../models/portfolio.model';
                 }
               </span>
             }
-            @if (metricasActivas().tir !== null) {
-              <span class="chip-neutro">
-                TIR: {{ fmt.pctSigno(metricasActivas().tir, 2) }} anual
-              </span>
-            }
           </div>
 
           <div class="hero-sub">
             @if (metricasActivas().aportado > 0) {
-              <span class="valor-privado">
-                {{ fmt.eur(metricasActivas().aportado, 0) }} invertidos de tu bolsillo
-              </span>
-              @if (metricasActivas().valor - metricasActivas().valorConCoste > 1) {
+              @if (efectivoOtros() > 0.5 || deudaTotal() > 0.5) {
                 <span class="valor-privado">
-                  + {{ fmt.eur(metricasActivas().valor - metricasActivas().valorConCoste, 0) }} en
-                  otros activos
+                  Activos con coste {{ fmt.eur(metricasActivas().valorConCoste, 0) }}
+                  @if (efectivoOtros() > 0.5) {
+                    + Efectivo {{ fmt.eur(efectivoOtros(), 0) }}
+                  }
+                  @if (deudaTotal() > 0.5) {
+                    − Deuda {{ fmt.eur(deudaTotal(), 0) }}
+                  }
+                  = {{ fmt.eur(patrimonioMostrado(), 0) }}
+                </span>
+              } @else {
+                <span class="valor-privado">
+                  {{ fmt.eur(metricasActivas().aportado, 0) }} invertidos de tu bolsillo
                 </span>
               }
             }
@@ -94,8 +96,11 @@ import { MetricasCalculadas } from '../../models/portfolio.model';
               <span>Sincronizando mercado…</span>
             } @else if (store.ultimaActualizacion()) {
               <span>
-                Actualizado:
+                Última sincronización:
                 <strong class="mono">{{ fmt.fechaHora(store.ultimaActualizacion()) }}</strong>
+                @if (d.fechaExtracto) {
+                  <span> · Cierre {{ fmt.fechaCorta(d.fechaExtracto) }}</span>
+                }
               </span>
             } @else {
               <span>Actualización automática</span>
@@ -124,10 +129,17 @@ import { MetricasCalculadas } from '../../models/portfolio.model';
               <div class="objetivo-pie">
                 @if (faltaObjetivo() > 0) {
                   <span class="valor-privado">Faltan {{ fmt.eur(faltaObjetivo(), 0) }}</span>
-                  @if (estimacionObjetivoTexto()) {
-                    <span [capTooltip]="tooltipRangoObjetivo()"
-                      >· {{ estimacionObjetivoTexto() }}</span
-                    >
+                  @if (plazoObjetivoBase(); as plazo) {
+                    <span [capTooltip]="tooltipRangoObjetivo()">
+                      · {{ plazo }}
+                      @if (ritmoObjetivo() > 0) {
+                        (aportando
+                        <span class="valor-privado">{{ fmt.eur(ritmoObjetivo(), 0) }}/mes</span>
+                        al {{ fmt.num(proyRent() || 6, 1) }} % anual)
+                      } @else {
+                        (al {{ fmt.num(proyRent() || 6, 1) }} % anual, sin aportaciones)
+                      }
+                    </span>
                   }
                 } @else {
                   <span class="pos">¡Objetivo alcanzado!</span>
@@ -179,12 +191,32 @@ export class HeroPatrimonioComponent {
     return Math.max(0, obj.importe - this.patrimonioMostrado());
   });
 
+  readonly efectivoOtros = computed<number>(() => {
+    const comps = this.store.filtrando() ? this.store.visibles() : this.store.todosComponentes();
+    return comps
+      .filter((c) => (c.aportado === null || c.aportado === undefined) && this.store.valorProductoConVivo(c) > 0)
+      .reduce((s, c) => s + this.store.valorProductoConVivo(c), 0);
+  });
+
+  readonly deudaTotal = computed<number>(() => {
+    const comps = this.store.filtrando() ? this.store.visibles() : this.store.todosComponentes();
+    return comps
+      .filter((c) => this.store.valorProductoConVivo(c) < 0)
+      .reduce((s, c) => s + Math.abs(this.store.valorProductoConVivo(c)), 0);
+  });
+
+  readonly ritmoObjetivo = computed<number>(() => {
+    const m = this.metricasActivas();
+    if (m.ritmo > 0) return m.ritmo;
+    return Math.max(0, this.store.datos()?.total?.ritmoMensual || 0);
+  });
+
   private estimarPlazoObjetivo(rentPct: number): string {
     const obj = this.store.datos()?.objetivo;
     const falta = this.faltaObjetivo();
     if (!obj || obj.importe <= 0 || falta <= 0) return '';
     let cap = Math.max(0, this.patrimonioMostrado());
-    const ritmo = Math.max(0, this.store.datos()?.total?.ritmoMensual || 0);
+    const ritmo = Math.max(0, this.ritmoObjetivo());
     const rAnual = Math.max(0, rentPct) / 100;
     if (ritmo <= 0 && (cap <= 0 || rAnual <= 0)) return '';
     const rMes = Math.pow(1 + rAnual, 1 / 12) - 1;
@@ -199,11 +231,9 @@ export class HeroPatrimonioComponent {
     return `~${anos} años`;
   }
 
-  readonly estimacionObjetivoTexto = computed<string>(() => {
+  readonly plazoObjetivoBase = computed<string>(() => {
     const rentPct = this.proyRent() || 6;
-    const plazo = this.estimarPlazoObjetivo(rentPct);
-    if (!plazo) return '';
-    return `${plazo} (al ${this.fmt.num(rentPct, 1)}% anual)`;
+    return this.estimarPlazoObjetivo(rentPct);
   });
 
   readonly tooltipRangoObjetivo = computed<string>(() => {

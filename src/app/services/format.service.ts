@@ -71,6 +71,9 @@ const MESES_LARGOS = [
   'diciembre',
 ];
 
+// Runtime Intl.NumberFormat (ES2023+) accepts 'always' to force thousands separators on 4-digit es-ES numbers.
+const GROUPING_ALWAYS = 'always' as unknown as boolean;
+
 @Injectable({ providedIn: 'root' })
 export class FormatService {
   readonly paleta: [string, string][] = Object.values(PALETA_SLOTS).map(([light, dark]) => [
@@ -83,20 +86,24 @@ export class FormatService {
     currency: 'EUR',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+    useGrouping: GROUPING_ALWAYS,
   });
 
   private readonly nfEur0 = new Intl.NumberFormat('es-ES', {
     style: 'currency',
     currency: 'EUR',
     maximumFractionDigits: 0,
+    useGrouping: GROUPING_ALWAYS,
   });
 
   private readonly nfNum2 = new Intl.NumberFormat('es-ES', {
     maximumFractionDigits: 2,
+    useGrouping: GROUPING_ALWAYS,
   });
 
   private readonly nfNum4 = new Intl.NumberFormat('es-ES', {
     maximumFractionDigits: 4,
+    useGrouping: GROUPING_ALWAYS,
   });
 
   // Primary component helpers
@@ -125,12 +132,13 @@ export class FormatService {
     return v.toLocaleString('es-ES', {
       minimumFractionDigits: 0,
       maximumFractionDigits: dec,
+      useGrouping: GROUPING_ALWAYS,
     });
   }
 
   entero(v: number | null | undefined): string {
     if (v === null || v === undefined || Number.isNaN(v)) return '—';
-    return Math.round(v).toLocaleString('es-ES');
+    return Math.round(v).toLocaleString('es-ES', { useGrouping: GROUPING_ALWAYS });
   }
 
   fechaCorta(iso: string | null | undefined): string {
@@ -204,6 +212,7 @@ export class FormatService {
       (v * 100).toLocaleString('es-ES', {
         minimumFractionDigits: dec,
         maximumFractionDigits: dec,
+        useGrouping: GROUPING_ALWAYS,
       }) + ' %'
     );
   }

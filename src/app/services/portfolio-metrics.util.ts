@@ -165,36 +165,40 @@ function calcularCaidaMaxima(
     }
   }
 
-  const hayInversion =
-    lista.some((c) => Array.isArray(c.serieAportado) && c.serieAportado.length > 0) &&
-    serieAportado.some((v) => v > 0);
-  if (hayInversion) {
+  const conCoste = lista.filter(
+    (c) => Array.isArray(c.serieAportado) && c.serieAportado.some((v) => (v ?? 0) > 0)
+  );
+  if (conCoste.length > 0) {
+    const serieInv = new Array<number>(n).fill(0);
+    const serieApInv = new Array<number>(n).fill(0);
+    for (const c of conCoste) {
+      for (let i = 0; i < n; i++) {
+        serieInv[i] += c.serie?.[i] || 0;
+        serieApInv[i] += c.serieAportado?.[i] || 0;
+      }
+    }
     let nivel = 100;
     let pico = 100;
     let ant: number | null = null;
     let caida = 0;
     let caidaFecha: string | null = null;
     for (let i = 0; i < n; i++) {
-      const v = serie[i];
-      const flujo = i > 0 ? serieAportado[i] - serieAportado[i - 1] : serieAportado[0];
+      const v = serieInv[i];
+      const flujo = i > 0 ? serieApInv[i] - serieApInv[i - 1] : serieApInv[0];
       if (v <= 0 && (flujo < 0 || ant === null || ant <= 1)) {
         ant = 0;
         continue;
       }
       if (ant === null || ant <= 1) {
-        if (flujo > 0 && v > 0) {
-          nivel *= Math.max(v / flujo, 0.05);
-        }
-      } else {
-        nivel *= 1 + Math.max((v - flujo) / ant - 1, -0.95);
+        ant = v;
+        continue;
       }
-      if (v > 0 || (ant !== null && ant > 1)) {
-        if (nivel > pico) pico = nivel;
-        const dd = (nivel - pico) / pico;
-        if (dd < caida) {
-          caida = dd;
-          caidaFecha = fechas[i] ?? null;
-        }
+      nivel *= 1 + Math.max((v - flujo) / ant - 1, -0.95);
+      if (nivel > pico) pico = nivel;
+      const dd = (nivel - pico) / pico;
+      if (dd < caida) {
+        caida = dd;
+        caidaFecha = fechas[i] ?? null;
       }
       ant = v;
     }
@@ -234,9 +238,11 @@ export function calcularMetricasCartera(
   let valor = 0;
   let aportado = 0;
   let valorConCoste = 0;
+  let valorTir = 0;
   const flujos: [string, number][] = [];
   let numAportaciones = 0;
   const mesesConAportacion = new Set<string>();
+  const aportacionesPorMes = new Map<string, number>();
 
   for (const c of lista) {
     valor += c.valor || 0;
@@ -251,6 +257,7 @@ export function calcularMetricasCartera(
       }
     }
     if (c.flujos && c.flujos.length) {
+      valorTir += c.valor || 0;
       for (const fl of c.flujos) {
         flujos.push(fl);
       }
@@ -259,14 +266,16 @@ export function calcularMetricasCartera(
       for (const a of c.aportaciones) {
         if (a.importe > 0) {
           numAportaciones++;
-          mesesConAportacion.add(a.fecha.slice(0, 7));
+          const ym = a.fecha.slice(0, 7);
+          mesesConAportacion.add(ym);
+          aportacionesPorMes.set(ym, (aportacionesPorMes.get(ym) || 0) + a.importe);
         }
       }
     }
   }
 
-  if (flujos.length && valorConCoste > 0 && n > 0) {
-    flujos.push([fechas[n - 1], valorConCoste]);
+  if (flujos.length && valorTir > 0 && n > 0) {
+    flujos.push([fechas[n - 1], valorTir]);
     flujos.sort((a, b) => a[0].localeCompare(b[0]));
   }
 
@@ -274,9 +283,13 @@ export function calcularMetricasCartera(
   const rentabilidad =
     aportado > 0 && plusvalia !== null ? plusvalia / aportado : null;
   const tir =
-    lista.length === 1 && lista[0].tir !== undefined
-      ? lista[0].tir ?? null
-      : calcularXirr(flujos);
+    lista.length > 0 &&
+    lista.length === totalComponentes &&
+    d?.total?.tir !== undefined
+      ? d.total.tir ?? null
+      : lista.length === 1 && lista[0].tir !== undefined
+        ? lista[0].tir ?? null
+        : calcularXirr(flujos);
 
   const { caida, caidaFecha } = calcularCaidaMaxima(
     lista,
@@ -287,19 +300,38 @@ export function calcularMetricasCartera(
     serieAportado
   );
 
-  let primerIdx = serie.findIndex((v) => v > 0);
-  if (primerIdx < 0) primerIdx = 0;
-  const dias =
-    n > 0
-      ? Math.max(
-          1,
-          (new Date(fechas[n - 1]).getTime() -
-            new Date(fechas[primerIdx]).getTime()) /
-            86400000
-        )
-      : 1;
-  const mesesActivos = Math.max(1, dias / 30.4375);
-  const ritmo = aportado > 0 ? aportado / mesesActivos : 0;
+  let ritmo = 0;
+  if (
+    lista.length > 0 &&
+    lista.length === totalComponentes &&
+    d?.total?.ritmoMensual !== undefined
+  ) {
+    ritmo = d.total.ritmoMensual;
+  } else if (aportacionesPorMes.size > 0 && n > 0) {
+    const mesesOrdenados = Array.from(aportacionesPorMes.keys()).sort();
+    const [y0, m0] = mesesOrdenados[0].split('-').map(Number);
+    const [y1, m1] = fechas[n - 1].slice(0, 7).split('-').map(Number);
+    const mesesCalTotal = Math.max(1, (y1 - y0) * 12 + (m1 - m0) + 1);
+    const ventanaM = Math.min(12, mesesCalTotal);
+    const mesesVentana = new Set<string>();
+    let cy = y1;
+    let cm = m1;
+    for (let k = 0; k < ventanaM; k++) {
+      mesesVentana.add(`${cy}-${String(cm).padStart(2, '0')}`);
+      cm--;
+      if (cm === 0) {
+        cm = 12;
+        cy--;
+      }
+    }
+    let sumaVentana = 0;
+    let sumaTotal = 0;
+    for (const [ym, imp] of aportacionesPorMes.entries()) {
+      sumaTotal += imp;
+      if (mesesVentana.has(ym)) sumaVentana += imp;
+    }
+    ritmo = sumaVentana > 0 ? sumaVentana / ventanaM : sumaTotal / mesesCalTotal;
+  }
 
   let racha = 0;
   if (mesesConAportacion.size && n > 0) {

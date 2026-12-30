@@ -105,6 +105,11 @@ html[data-privado='1'] .valor-privado:hover {
   user-select: none;
 }
 
+html[data-privado='1'] .valor-privado-svg {
+  filter: blur(5px);
+  user-select: none;
+}
+
 html[data-privado='1'] .kpi-val.valor-privado,
 html[data-privado='1'] .kpi-val.valor-privado:hover {
   filter: blur(11px);

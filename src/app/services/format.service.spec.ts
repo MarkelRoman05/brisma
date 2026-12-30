@@ -10,7 +10,12 @@ describe('FormatService', () => {
   });
 
   it('formatea importes en EUR y compactos correctamente', () => {
-    expect(fmt.eur(1234.56, 2)).toMatch(/1\.?234,56/);
+    expect(fmt.eur(1234.56, 2)).toContain('1.234,56');
+    expect(fmt.eur(9100, 2)).toContain('9.100,00');
+    expect(fmt.eur(1795.99, 2)).toContain('1.795,99');
+    expect(fmt.eur(2520, 0)).toContain('2.520');
+    expect(fmt.entero(1500)).toBe('1.500');
+    expect(fmt.num(1500.5, 2)).toBe('1.500,5');
     expect(fmt.eur(null)).toBe('—');
     expect(fmt.eurCompacto(15000)).toContain('k');
     expect(fmt.eurCompacto(1500000)).toContain('M');

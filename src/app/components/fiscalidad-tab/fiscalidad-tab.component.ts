@@ -4,6 +4,7 @@ import {
   TabSkeletonComponent,
 } from '../skeleton/skeleton.component';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { FormatService } from '../../services/format.service';
 import { ChartRenderFn, ChartService } from '../../services/chart.service';
@@ -19,6 +20,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
     TabSkeletonComponent,
     SectionSkeletonComponent,
     LoadErrorCardComponent,
+    RouterLink,
     SvgChartComponent,
     IconComponent,
     ProGateComponent,
@@ -98,13 +100,13 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
                   <cap-icon name="shield" [size]="14" />
                   <span>{{ reg.nombre }}</span>
                 </span>
-                <button
-                  type="button"
+                <a
+                  [routerLink]="['/ajustes']"
+                  fragment="aj-cuenta"
                   class="btn-fantasma btn-sm"
-                  (click)="store.modalPerfilAbierto.set(true)"
                 >
                   Cambiar provincia / ajustes fiscales
-                </button>
+                </a>
               </div>
 
               @if (reg.sinConfigurar) {
@@ -219,21 +221,44 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
 
                 @if (
                   (res.exencionDividendosAplicada ?? 0) > 0 ||
-                  (res.perdidaArrastrable4Anios ?? 0) > 0
+                  ((res.perdidaArrastrable4Anios ?? 0) > 0 &&
+                    (fis.perdidasPendientes?.total ?? 0) <= 0)
                 ) {
                   <div class="xray-alerta fisc-alerta-top" role="note">
                     <cap-icon name="info" [size]="15" />
                     <span>
                       @if ((res.exencionDividendosAplicada ?? 0) > 0) {
-                        <strong>Exención foral aplicada:</strong>
-                        {{ fmt.eur(res.exencionDividendosAplicada ?? 0, 2) }} exentos sobre
-                        dividendos de acciones directas (excluye fondos y ETFs).
+                        <strong>Exención foral aplicada:</strong>&#32;<span class="valor-privado">{{
+                          fmt.eur(res.exencionDividendosAplicada ?? 0, 2)
+                        }}</span>
+                        exentos sobre dividendos de acciones directas (excluye fondos y ETFs).
                       }
-                      @if ((res.perdidaArrastrable4Anios ?? 0) > 0) {
-                        <strong> Pérdida arrastrable (4 años):</strong>
-                        {{ fmt.eur(res.perdidaArrastrable4Anios ?? 0, 2) }} pendientes de compensar
-                        con ganancias futuras.
+                      @if (
+                        (res.perdidaArrastrable4Anios ?? 0) > 0 &&
+                        (fis.perdidasPendientes?.total ?? 0) <= 0
+                      ) {
+                        <strong> Pérdida arrastrable (4 años):</strong>&#32;<span
+                          class="valor-privado"
+                          >{{ fmt.eur(res.perdidaArrastrable4Anios ?? 0, 2) }}</span
+                        >
+                        pendientes de compensar con ganancias futuras.
                       }
+                    </span>
+                  </div>
+                }
+
+                @if ((fis.perdidasPendientes?.total ?? 0) > 0) {
+                  <div class="xray-alerta fisc-alerta-top" role="note">
+                    <cap-icon name="info" [size]="15" />
+                    <span>
+                      <strong>Pérdidas pendientes de compensar (arrastre 4 años):</strong>&#32;<strong
+                        class="mono valor-privado"
+                        >{{ fmt.eur(fis.perdidasPendientes!.total, 2) }}</strong
+                      >&#32;·&#32;@for (
+                        pp of fis.perdidasPendientes!.porAnio;
+                        track pp.anio;
+                        let ultimo = $last
+                      ) {<span>{{ pp.anio }}: <span class="mono valor-privado">{{ fmt.eur(pp.importe, 2) }}</span> (hasta {{ pp.caducaAnio }}){{ ultimo ? '' : ' · ' }}</span>}
                     </span>
                   </div>
                 }
@@ -387,6 +412,11 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
                           }}
                         </strong>
                       </div>
+                      @if (item.ahorroFiscalEstimado !== null && tipoBaseAhorro() > 0) {
+                        <small class="muted" style="font-size: 0.74rem">
+                          Al {{ fmt.num(tipoBaseAhorro(), 0) }} % base ahorro · hasta 31 dic
+                        </small>
+                      }
                     </article>
                   }
                 </div>
@@ -483,8 +513,19 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
 
               <article class="kpi-card">
                 <span class="kpi-label">Dividend Yield</span>
-                <div class="kpi-val">{{ fmt.pct(div.yieldCartera, 2) }}</div>
-                <span class="kpi-sub">Sobre valor actual de la cartera</span>
+                <div class="kpi-val">
+                  {{ fmt.pct(div.yieldSobreInversion ?? div.yieldCartera, 2) }}
+                </div>
+                <span class="kpi-sub">
+                  @if (div.yieldSobreInversion !== undefined) {
+                    Sobre cartera financiera
+                    @if (Math.abs(div.yieldSobreInversion - div.yieldCartera) > 0.0005) {
+                      · {{ fmt.pct(div.yieldCartera, 2) }} s/ patrimonio neto
+                    }
+                  } @else {
+                    Sobre valor actual de la cartera
+                  }
+                </span>
               </article>
 
               <article class="kpi-card">
@@ -712,6 +753,15 @@ export class FiscalidadTabComponent {
     if (!lista.length) return null;
     const sel = this.anioSeleccionado();
     return lista.find((r) => r.anio === sel) || lista[0];
+  });
+
+  readonly tipoBaseAhorro = computed<number>(() => {
+    const tramos = this.resumenAnioActivo()?.tramosAplicados;
+    if (tramos?.length && typeof tramos[0]?.[1] === 'number') {
+      return tramos[0][1] <= 1 ? tramos[0][1] * 100 : tramos[0][1];
+    }
+    const cod = this.store.datos()?.fiscalidad?.regimen?.codigo;
+    return cod === 'navarra' ? 20 : 19;
   });
 
   readonly subtituloRegimen = computed<string>(() => {

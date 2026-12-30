@@ -33,7 +33,13 @@ import { LogoComponent } from '../logo/logo.component';
           <a routerLink="/gastos">Gastos</a>
           <a routerLink="/rendimiento">Rendimiento</a>
           <a routerLink="/datos">Mis datos</a>
-          <a routerLink="/ayuda">Ayuda</a>
+          <button
+            type="button"
+            class="footer-link-btn"
+            (click)="store.modalAyudaAbierto.set(true)"
+          >
+            Ayuda
+          </button>
           <a routerLink="/legal/terminos">Términos</a>
           <a routerLink="/legal/privacidad">Privacidad</a>
           <a routerLink="/legal/aviso-legal">Aviso legal</a>

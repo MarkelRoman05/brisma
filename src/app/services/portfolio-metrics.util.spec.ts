@@ -1,10 +1,12 @@
 import {
+  calcularMetricasCartera,
   calcularProyeccionEscenarios,
   calcularRebalanceoAportacion,
   calcularXirr,
   RebalanceoEntrada,
   simularAmortizacionHipoteca,
 } from './portfolio-metrics.util';
+import { DatosPanel, ProductoCalculado } from '../models/portfolio.model';
 
 describe('portfolio-metrics.util', () => {
   describe('calcularXirr()', () => {
@@ -143,6 +145,66 @@ describe('portfolio-metrics.util', () => {
 
       expect(res.ahorroInteresesPlazo).toBeGreaterThan(res.gananciaInversionBruta);
       expect(res.convieneInvertir).toBe(false);
+    });
+  });
+
+  describe('calcularMetricasCartera() (P0-1 TIR y P2-1 Max DD)', () => {
+    const baseProd = (over: Partial<ProductoCalculado>): ProductoCalculado => ({
+      id: 'p',
+      nombre: 'Prod',
+      corto: 'Prod',
+      tipo: 'Fondo',
+      valor: 0,
+      serie: [100, 110],
+      ...over,
+    });
+
+    it('usa d.total.tir en cartera completa y no infla TIR con inmuebles sin flujos al filtrar', () => {
+      const fondo = baseProd({
+        id: 'f1',
+        valor: 1100,
+        aportado: 1000,
+        serie: [1000, 1100],
+        serieAportado: [1000, 1000],
+        flujos: [['2024-01-01', -1000]],
+        aportaciones: [{ fecha: '2024-01-01', importe: 1000 }],
+      });
+      const inmueble = baseProd({
+        id: 'inm1',
+        tipoClave: 'inmueble',
+        valor: 228000,
+        aportado: 215000,
+        serie: [215000, 228000],
+        serieAportado: [215000, 215000],
+        flujos: [],
+      });
+      const hipoteca = baseProd({
+        id: 'hip1',
+        tipoClave: 'deuda',
+        valor: -112000,
+        aportado: null,
+        serie: [-124000, -112000],
+      });
+      const d = {
+        fechas: ['2024-01-01', '2024-12-31'],
+        total: {
+          tir: 0.0795,
+          ritmoMensual: 1200,
+          caidaMaxima: 0,
+          caidaMaximaFecha: null,
+        },
+      } as unknown as DatosPanel;
+
+      const total = calcularMetricasCartera([fondo, inmueble, hipoteca], 3, d);
+      expect(total.tir).toBe(0.0795);
+      expect(total.ritmo).toBe(1200);
+
+      // Subconjunto sin hipoteca: el inmueble sin flujos NO debe inflar la TIR del fondo
+      const filtrado = calcularMetricasCartera([fondo, inmueble], 3, d);
+      expect(filtrado.tir).not.toBeNull();
+      expect(filtrado.tir!).toBeCloseTo(0.1, 2);
+      // Max DD no produce caída fantasma al iniciar serie con coste
+      expect(filtrado.caida).toBe(0);
     });
   });
 });

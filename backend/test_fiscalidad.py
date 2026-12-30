@@ -363,6 +363,44 @@ class MultiRegimenFiscalTests(unittest.TestCase):
         self.assertEqual(res_arr["porAnio"][0]["perdidasAnterioresAplicadas"], 350.0)
         self.assertEqual(res_arr["porAnio"][0]["baseAhorroNeta"], 650.0)
 
+        # P2-6: Pérdidas pendientes visibles cuando en 2026 hay saldo negativo
+        res_pend = motor.calcular_fiscalidad(
+            ops, divs, productos, plusvalia_total=-400.0, patrimonio=23000.0,
+            regimen="pais_vasco_bizkaia",
+            perfil_fiscal={"perdidasAnteriores": {"2024": 320.0}},
+            anio_actual=2026, provincia="bizkaia",
+        )
+        self.assertEqual(res_pend["perdidasPendientes"]["total"], 820.0)
+        self.assertEqual(
+            [(x["anio"], x["importe"], x["caducaAnio"]) for x in res_pend["perdidasPendientes"]["porAnio"]],
+            [("2024", 320.0, 2028), ("2026", 500.0, 2030)],
+        )
+
+    def test_dividendos_cuenta_remunerada_y_yield_sobre_inversion(self):
+        productos = [
+            {"id": "acc1", "corto": "Iberdrola", "tipoClave": "accion", "valor": 10000.0, "aportado": 10000.0, "slotColor": ["#10b981", "#10b981"]},
+            {"id": "inm1", "corto": "Piso", "tipoClave": "inmueble", "valor": 190000.0, "aportado": 190000.0, "slotColor": ["#38bdf8", "#38bdf8"]},
+        ]
+        evs_div = [
+            {"fecha": "2026-06-01", "anio": "2026", "mes": "2026-06", "productoId": "acc1", "productoNombre": "Iberdrola", "importeBruto": 1000.0, "retencion": 190.0, "importeNeto": 810.0},
+        ]
+        esp = {
+            "rentaFija": [
+                {"id": "cash1", "nombre": "Reserva EUR", "valor": 10000.0, "tae": 2.4, "cuponAnual": None, "frecuenciaCupon": None, "fechaEmision": None, "fechaVencimiento": None, "interesAnualEstimado": 240.0},
+            ],
+            "inmobiliario": {"inmuebles": []},
+        }
+        div = motor.calcular_dividendos(
+            evs_div, productos, ["2026-06-01", "2026-12-15"], dt.date(2026, 12, 15),
+            patrimonio=200000.0, aportado_total=200000.0, especializados=esp,
+        )
+        self.assertAlmostEqual(div["yieldCartera"], 0.005, places=4)
+        self.assertAlmostEqual(div["yieldSobreInversion"], 0.1, places=4)
+        self.assertEqual(div["baseValorInversion"], 10000.0)
+        cobros_cash = [c for c in div["proximosCobros"] if c["productoId"] == "cash1"]
+        self.assertEqual(len(cobros_cash), 12)
+        self.assertAlmostEqual(cobros_cash[0]["importeEstimado"], 20.0, places=2)
+
     def test_extranjero_sin_cuota_irpf(self):
         productos, ops, divs = self._datos_base()
         res_ext = motor.calcular_fiscalidad(

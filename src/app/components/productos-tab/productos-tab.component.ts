@@ -6,7 +6,7 @@ import {
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { FormatService } from '../../services/format.service';
 import { ChartRenderFn, ChartService } from '../../services/chart.service';
@@ -74,7 +74,36 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
           </a>
         </section>
       }
-      @if (d.productos?.length) {
+      @if (d.productos?.length && hayEspecializados(d.especializados)) {
+        <div class="prod-vista-switch bloque-seccion">
+          <div class="seg-group" role="tablist" aria-label="Vista de productos">
+            <button
+              type="button"
+              role="tab"
+              class="seg-btn"
+              [class.on]="vistaProductos() === 'posiciones'"
+              [attr.aria-selected]="vistaProductos() === 'posiciones'"
+              (click)="vistaProductos.set('posiciones')"
+            >
+              Posiciones ({{ d.productos.length }})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="seg-btn"
+              [class.on]="vistaProductos() === 'especializados'"
+              [attr.aria-selected]="vistaProductos() === 'especializados'"
+              (click)="vistaProductos.set('especializados')"
+            >
+              Renta fija, Pensiones e Hipoteca
+              @if (numProximosVencimientos(d.especializados) > 0) {
+                <span class="prod-vista-badge mono">{{ numProximosVencimientos(d.especializados) }}</span>
+              }
+            </button>
+          </div>
+        </div>
+      }
+      @if (d.productos?.length && (vistaProductos() === 'posiciones' || !hayEspecializados(d.especializados))) {
         <div class="prod-master-detail">
           <!-- COLUMNA IZQUIERDA: SIDEBAR DE POSICIONES (MASTER) -->
           <div class="prod-nav-col">
@@ -93,8 +122,10 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                     class="prod-nav-bank-logo"
                     [src]="logoMovil"
                     [title]="resumenActivoMovil().entidad || ''"
+                    width="16"
+                    height="16"
+                    decoding="async"
                     alt=""
-                    loading="lazy"
                     (error)="marcarLogoFallido(logoMovil)"
                   />
                 }
@@ -178,8 +209,10 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                               class="prod-nav-bank-logo"
                               [src]="logoGrp"
                               [title]="el.entidad || ''"
+                              width="16"
+                              height="16"
+                              decoding="async"
                               alt=""
-                              loading="lazy"
                               (error)="marcarLogoFallido(logoGrp)"
                             />
                           }
@@ -247,8 +280,10 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                                       class="prod-nav-bank-logo prod-nav-bank-logo-sm"
                                       [src]="logoSub"
                                       [title]="m.entidad"
+                                      width="16"
+                                      height="16"
+                                      decoding="async"
                                       alt=""
-                                      loading="lazy"
                                       (error)="marcarLogoFallido(logoSub)"
                                     />
                                   }
@@ -283,8 +318,10 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                             class="prod-nav-bank-logo"
                             [src]="logoProd"
                             [title]="comp.entidad || ''"
+                            width="16"
+                            height="16"
+                            decoding="async"
                             alt=""
-                            loading="lazy"
                             (error)="marcarLogoFallido(logoProd)"
                           />
                         }
@@ -327,8 +364,10 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                         @if (logoEntidad(grp.entidad); as logoUrl) {
                           <img
                             [src]="logoUrl"
+                            width="16"
+                            height="16"
+                            decoding="async"
                             alt=""
-                            loading="lazy"
                             (error)="marcarLogoFallido(logoUrl)"
                           />
                         }
@@ -351,7 +390,7 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                             [class.pos]="fmt.claseSigno(grp.plusvalia) === 'pos'"
                             [class.neg]="fmt.claseSigno(grp.plusvalia) === 'neg'"
                           >
-                            {{ fmt.eurSigno(grp.plusvalia, 2) }}
+                            <span class="valor-privado">{{ fmt.eurSigno(grp.plusvalia, 2) }}</span>
                             @if (grp.rentabilidad !== null && grp.rentabilidad !== undefined) {
                               ({{ fmt.pctSigno(grp.rentabilidad, 2) }})
                             }
@@ -486,7 +525,7 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                               }
                             </td>
                             <td class="num mono">
-                              {{ fmt.num(m.titulos ?? m.participaciones ?? 0, 4) }}
+                              {{ (m.titulos ?? m.participaciones) && (m.titulos ?? m.participaciones)! > 0 ? fmt.num((m.titulos ?? m.participaciones)!, 4) : '—' }}
                             </td>
                             <td class="num mono valor-privado">
                               <strong>{{ fmt.eur(valM, 2) }}</strong>
@@ -557,8 +596,10 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                         @if (logoEntidad(p.entidad); as logoUrl) {
                           <img
                             [src]="logoUrl"
+                            width="16"
+                            height="16"
+                            decoding="async"
                             alt=""
-                            loading="lazy"
                             (error)="marcarLogoFallido(logoUrl)"
                           />
                         }
@@ -600,7 +641,7 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                             [class.pos]="fmt.claseSigno(plusProd) === 'pos'"
                             [class.neg]="fmt.claseSigno(plusProd) === 'neg'"
                           >
-                            {{ fmt.eurSigno(plusProd, 2) }}
+                            <span class="valor-privado">{{ fmt.eurSigno(plusProd, 2) }}</span>
                             @if (rentProd !== null && rentProd !== undefined) {
                               ({{ fmt.pctSigno(rentProd, 2) }})
                             }
@@ -621,7 +662,9 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                     <div class="ficha-kpi">
                       <span>{{ p.etqUnidades || 'Participaciones' }}</span>
                       <strong class="mono">{{
-                        fmt.num(p.titulos ?? p.participaciones ?? 0, 4)
+                        (p.titulos ?? p.participaciones) && (p.titulos ?? p.participaciones)! > 0
+                          ? fmt.num((p.titulos ?? p.participaciones)!, 4)
+                          : '—'
                       }}</strong>
                     </div>
                     <div class="ficha-kpi">
@@ -801,15 +844,18 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                       <span>Tamaño de tus compras:</span>
                       <span>
                         <i class="dot dot--tramo-peq"></i>
-                        Pequeña (&le; {{ fmt.eur(p.tramos.p33, 0) }})
+                        Pequeña (&le;
+                        <span class="valor-privado">{{ fmt.eur(p.tramos.p33, 0) }}</span>)
                       </span>
                       <span>
                         <i class="dot dot--tramo-hab"></i>
-                        Habitual ({{ fmt.eur(p.tramos.p33, 0) }} – {{ fmt.eur(p.tramos.p67!, 0) }})
+                        Habitual (<span class="valor-privado">{{ fmt.eur(p.tramos.p33, 0) }}</span>
+                        – <span class="valor-privado">{{ fmt.eur(p.tramos.p67!, 0) }}</span>)
                       </span>
                       <span>
                         <i class="dot dot--tramo-ext"></i>
-                        Extraordinaria (&gt; {{ fmt.eur(p.tramos.p67!, 0) }})
+                        Extraordinaria (&gt;
+                        <span class="valor-privado">{{ fmt.eur(p.tramos.p67!, 0) }}</span>)
                       </span>
                     </div>
                   }
@@ -870,8 +916,14 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                       <div>
                         <h3 class="card-title">Compras registradas en {{ p.corto || p.nombre }}</h3>
                         <p class="card-sub">
-                          {{ (p.aportaciones || []).length }} aportaciones · Importe medio:
-                          {{ p.tramos?.mediana ? fmt.eur(p.tramos!.mediana, 0) : '—' }}
+                          {{ aportacionesReales(p).length }}
+                          {{ aportacionesReales(p).length === 1 ? 'aportación' : 'aportaciones' }} ·
+                          Importe medio:
+                          <span class="valor-privado">{{
+                            p.tramos?.media || p.tramos?.mediana
+                              ? fmt.eur((p.tramos!.media ?? p.tramos!.mediana)!, 0)
+                              : '—'
+                          }}</span>
                         </p>
                       </div>
                     </div>
@@ -897,7 +949,7 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                             <tr>
                               <td class="mono">{{ fmt.fechaCorta(a.fecha) }}</td>
                               <td>
-                                <span class="tag" [class.tag-lp]="a.nivel === 3">
+                                <span class="tag" [class.tag-lp]="a.nivel === 2">
                                   {{ etiquetaNivelAportacion(a.nivel) }}
                                 </span>
                               </td>
@@ -957,7 +1009,7 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
       }
 
       @if (d.especializados; as esp) {
-        @if (hayEspecializados(esp)) {
+        @if (hayEspecializados(esp) && (vistaProductos() === 'especializados' || !d.productos?.length)) {
           @defer (on viewport; prefetch on idle) {
             <cap-especializados-panel [especializados]="esp" />
           } @placeholder {
@@ -1086,8 +1138,10 @@ export class ProductosTabComponent {
   readonly fmt = inject(FormatService);
   private readonly prodTheme = inject(ProductThemeService);
   private readonly chart = inject(ChartService);
+  private readonly route = inject(ActivatedRoute);
   protected readonly Math = Math;
 
+  readonly vistaProductos = signal<'posiciones' | 'especializados'>('posiciones');
   readonly modoGraficoProd = signal<'valor' | 'vl'>('valor');
   readonly importeRebalanceo = signal<number>(1000);
   readonly filtroSidebar = signal<string>('');
@@ -1109,6 +1163,10 @@ export class ProductosTabComponent {
 
   constructor() {
     void this.store.cargarBancosIniciales();
+    const vistaParam = this.route.snapshot.queryParamMap.get('vista');
+    if (vistaParam === 'especializados') {
+      this.vistaProductos.set('especializados');
+    }
   }
 
   logoEntidad(entidad?: string | null): string | null {
@@ -1408,7 +1466,7 @@ export class ProductosTabComponent {
       if (modo === 'valor') {
         const valores = (p.serie || []).slice(ini);
         const aportado = (p.serieAportado || []).slice(ini);
-        const eventos = (p.aportaciones || [])
+        const eventos = this.aportacionesReales(p)
           .filter((a) => a.fecha >= fechas[0])
           .map((a) => ({
             fecha: a.fecha,
@@ -1429,7 +1487,7 @@ export class ProductosTabComponent {
         });
       } else {
         const navs = (p.navSerie || p.serie || []).slice(ini);
-        const eventos = (p.aportaciones || [])
+        const eventos = this.aportacionesReales(p)
           .filter((a) => a.fecha >= fechas[0])
           .map((a) => ({
             fecha: a.fecha,
@@ -1472,13 +1530,23 @@ export class ProductosTabComponent {
     };
   }
 
+  aportacionesReales(p: ProductoCalculado) {
+    return (p.aportaciones || []).filter(
+      (a) =>
+        a.importe !== null &&
+        a.importe !== undefined &&
+        a.importe > 0 &&
+        a.tipo !== 'snapshot',
+    );
+  }
+
   aportacionesOrdenadas(p: ProductoCalculado) {
-    return [...(p.aportaciones || [])].sort((a, b) => b.fecha.localeCompare(a.fecha));
+    return [...this.aportacionesReales(p)].sort((a, b) => b.fecha.localeCompare(a.fecha));
   }
 
   etiquetaNivelAportacion(nivel?: number): string {
-    if (nivel === 3) return 'Extraordinaria';
-    if (nivel === 1) return 'Pequeña';
+    if (nivel === 2) return 'Extraordinaria';
+    if (nivel === 0) return 'Pequeña';
     return 'Habitual';
   }
 
@@ -1527,6 +1595,11 @@ export class ProductosTabComponent {
     const sumaObj = conObj.reduce((s, p) => s + (p.pesoObjetivo || 0), 0);
     return this.construirRebalanceo(sumaObj >= 95 ? conObj : sueltos);
   });
+
+  numProximosVencimientos(esp?: EspecializadosDatos | null): number {
+    if (!esp?.rentaFija?.length) return 0;
+    return esp.rentaFija.filter((rf) => Boolean(rf.proximoVencimiento)).length;
+  }
 
   hayEspecializados(esp?: EspecializadosDatos | null): boolean {
     if (!esp) return false;

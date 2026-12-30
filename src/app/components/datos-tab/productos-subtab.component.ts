@@ -165,7 +165,7 @@ interface MenuCardActivo {
                 type="text"
                 [ngModel]="filtroProdTexto()"
                 (ngModelChange)="filtroProdTexto.set($event)"
-                placeholder="Buscar por nombre, ISIN, banco o clase…"
+                placeholder="Buscar activo, ISIN o banco…"
                 aria-label="Filtrar productos"
               />
               @if (filtroProdTexto()) {

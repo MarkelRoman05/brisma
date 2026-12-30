@@ -105,6 +105,22 @@ import { IconComponent } from '../../icon/icon.component';
               }
             </div>
 
+            <div class="campo">
+              <label for="obj-ingreso">Ingreso mensual neto (opcional)</label>
+              <div class="input-eur-wrap input-eur-wrap--wide">
+                <input
+                  id="obj-ingreso"
+                  type="number"
+                  step="50"
+                  min="0"
+                  [(ngModel)]="objIngresoMensual"
+                  name="ingresoMensual"
+                  placeholder="Ej. 2800 (para calcular tu tasa de ahorro)"
+                />
+                <span class="input-eur-symbol" aria-hidden="true">€/mes</span>
+              </div>
+            </div>
+
             <label class="check-row obj-check-row">
               <input type="checkbox" [(ngModel)]="objActivo" name="activo" />
               <span>Mostrar barra de progreso en la cabecera de Patrimonio</span>
@@ -137,6 +153,7 @@ export class ObjetivoModalComponent {
   objEtiqueta = '';
   objImporte = 100000;
   objGastoMensual: number | null = null;
+  objIngresoMensual: number | null = null;
   objActivo = true;
 
   constructor() {
@@ -151,6 +168,8 @@ export class ObjetivoModalComponent {
         this.objImporte = obj?.importe || 100000;
         const gasto = c?.gastoMensual ?? d?.salud?.gastoMensual ?? null;
         this.objGastoMensual = gasto !== null && gasto > 0 ? gasto : null;
+        const ingreso = c?.ingresoMensual ?? d?.salud?.ingresoMensual ?? null;
+        this.objIngresoMensual = ingreso !== null && ingreso > 0 ? ingreso : null;
         this.objActivo = obj ? obj.activo : true;
         void this.gastosStore.cargarMediaColchon();
       }
@@ -174,12 +193,18 @@ export class ObjetivoModalComponent {
         gastoRaw !== null && gastoRaw !== undefined && Number(gastoRaw) > 0
           ? Number(gastoRaw)
           : null;
+      const ingresoRaw = this.objIngresoMensual;
+      const ingreso =
+        ingresoRaw !== null && ingresoRaw !== undefined && Number(ingresoRaw) > 0
+          ? Number(ingresoRaw)
+          : null;
       const ok = await this.store.guardarObjetivo(
         this.objTitular.trim() || 'Mi cartera',
         Number(this.objImporte) || 100000,
         this.objEtiqueta.trim() || 'Objetivo de patrimonio',
         this.objActivo,
         gasto,
+        ingreso,
       );
       if (ok) {
         this.cerrar();

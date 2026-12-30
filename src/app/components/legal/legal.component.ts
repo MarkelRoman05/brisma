@@ -186,21 +186,17 @@ const SECCIONES_VALIDAS: ReadonlySet<string> = new Set<SeccionLegal>([
             }
 
             @case ('privacidad') {
-              <div class="legal-note">
-                <strong>Nota de titularidad:</strong> Antes de la publicación comercial definitiva,
-                sustituye los datos entre corchetes por la identidad legal del responsable del
-                tratamiento.
-              </div>
-
               <section class="legal-section">
                 <h2>1. Responsable del tratamiento</h2>
                 <ul>
-                  <li><strong>Titular:</strong> [Nombre completo o razón social del titular]</li>
-                  <li><strong>NIF/CIF:</strong> [NIF/CIF]</li>
-                  <li><strong>Domicilio:</strong> [Dirección postal, localidad, provincia, España]</li>
+                  <li><strong>Titular:</strong> {{ titularLegal.nombre }}</li>
+                  <li><strong>NIF/CIF:</strong> {{ titularLegal.identificacion }}</li>
+                  <li><strong>Domicilio:</strong> {{ titularLegal.domicilio }}</li>
                   <li>
                     <strong>Correo de privacidad y derechos RGPD:</strong>
-                    [privacidad&#64;brisma.es]
+                    <a [href]="'mailto:' + titularLegal.correoPrivacidad">
+                      {{ titularLegal.correoPrivacidad }}
+                    </a>
                   </li>
                 </ul>
               </section>
@@ -285,7 +281,10 @@ const SECCIONES_VALIDAS: ReadonlySet<string> = new Set<SeccionLegal>([
                   Puedes ejercer en cualquier momento tus derechos de <strong>acceso</strong>,
                   <strong>rectificación</strong>, <strong>supresión</strong>,
                   <strong>limitación del tratamiento</strong>, <strong>portabilidad</strong> y
-                  <strong>oposición</strong> escribiendo a [privacidad&#64;brisma.es].
+                  <strong>oposición</strong> escribiendo a
+                  <a [href]="'mailto:' + titularLegal.correoPrivacidad">
+                    {{ titularLegal.correoPrivacidad }}</a
+                  >.
                 </p>
                 <p>
                   También tienes derecho a presentar una reclamación ante la
@@ -309,11 +308,6 @@ const SECCIONES_VALIDAS: ReadonlySet<string> = new Set<SeccionLegal>([
             }
 
             @case ('aviso-legal') {
-              <div class="legal-note">
-                <strong>Nota de titularidad:</strong> Completa los datos identificativos entre
-                corchetes antes de abrir el servicio al público general (art. 10 LSSI-CE).
-              </div>
-
               <section class="legal-section">
                 <h2>1. Datos identificativos</h2>
                 <p>
@@ -322,10 +316,15 @@ const SECCIONES_VALIDAS: ReadonlySet<string> = new Set<SeccionLegal>([
                 </p>
                 <ul>
                   <li><strong>Denominación del servicio:</strong> Brisma</li>
-                  <li><strong>Titular:</strong> [Nombre completo o razón social del titular]</li>
-                  <li><strong>NIF/CIF:</strong> [NIF/CIF]</li>
-                  <li><strong>Domicilio:</strong> [Dirección postal, localidad, provincia, España]</li>
-                  <li><strong>Contacto:</strong> [hola&#64;brisma.es]</li>
+                  <li><strong>Titular:</strong> {{ titularLegal.nombre }}</li>
+                  <li><strong>NIF/CIF:</strong> {{ titularLegal.identificacion }}</li>
+                  <li><strong>Domicilio:</strong> {{ titularLegal.domicilio }}</li>
+                  <li>
+                    <strong>Contacto:</strong>
+                    <a [href]="'mailto:' + titularLegal.correoContacto">
+                      {{ titularLegal.correoContacto }}
+                    </a>
+                  </li>
                 </ul>
               </section>
 
@@ -397,10 +396,12 @@ const SECCIONES_VALIDAS: ReadonlySet<string> = new Set<SeccionLegal>([
                     </thead>
                     <tbody>
                       <tr>
-                        <td><code>session</code></td>
+                        <td>
+                          <code>capitalia_sid</code> (o <code>__Host-capitalia_sid</code> bajo HTTPS)
+                        </td>
                         <td>Técnica (propia)</td>
                         <td>Mantener tu sesión autenticada de forma segura.</td>
-                        <td>Sesión / según configuración de acceso</td>
+                        <td>Hasta 30 días (cookie técnica HttpOnly, SameSite=Lax)</td>
                       </tr>
                       <tr>
                         <td>Preferencias locales (<code>localStorage</code>)</td>
@@ -433,6 +434,14 @@ const SECCIONES_VALIDAS: ReadonlySet<string> = new Set<SeccionLegal>([
 export class LegalComponent {
   private readonly route = inject(ActivatedRoute);
   readonly auth = inject(AuthService);
+
+  readonly titularLegal = {
+    nombre: 'Brisma',
+    identificacion: 'Disponible previa solicitud acreditada en privacidad@brisma.es',
+    domicilio: 'España (dirección fiscal disponible previa solicitud en hola@brisma.es)',
+    correoPrivacidad: 'privacidad@brisma.es',
+    correoContacto: 'hola@brisma.es',
+  } as const;
 
   readonly seccion = toSignal(
     this.route.paramMap.pipe(

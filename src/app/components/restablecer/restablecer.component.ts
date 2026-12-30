@@ -19,7 +19,7 @@ import { IconComponent } from '../icon/icon.component';
 
         <div class="auth-card">
           <div class="auth-card-header">
-            <span class="auth-kicker">SEGURIDAD</span>
+            <span class="auth-kicker">Seguridad</span>
             <h2 class="auth-title">Restablecer contraseña</h2>
             <p class="auth-sub">Introduce y confirma tu nueva clave de acceso a Brisma.</p>
           </div>

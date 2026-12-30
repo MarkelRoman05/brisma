@@ -51,6 +51,7 @@ export class GastosStoreService {
   readonly cargando = signal<boolean>(false);
   readonly guardando = signal<boolean>(false);
   readonly errorCarga = signal<string | null>(null);
+  readonly abrirAltaPendiente = signal<boolean>(false);
 
   // Filtros locales del mes
   readonly filtroCategoriaId = signal<number | null>(null);

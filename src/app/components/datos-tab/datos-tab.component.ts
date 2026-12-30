@@ -3,9 +3,8 @@ import {
   SectionSkeletonComponent,
   TabSkeletonComponent,
 } from '../skeleton/skeleton.component';
-import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
-import { IconComponent } from '../icon/icon.component';
 import { ProductoModalComponent } from '../modals/producto-modal/producto-modal.component';
 import { MovimientoModalComponent } from '../modals/movimiento-modal/movimiento-modal.component';
 import { ValoracionModalComponent } from '../modals/valoracion-modal/valoracion-modal.component';
@@ -25,7 +24,6 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
     TabSkeletonComponent,
     SectionSkeletonComponent,
     LoadErrorCardComponent,
-    IconComponent,
     ProductoModalComponent,
     MovimientoModalComponent,
     ValoracionModalComponent,
@@ -37,10 +35,6 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
     ImportarSubtabComponent,
     CopiasSubtabComponent,
   ],
-  host: {
-    '(document:click)': 'cerrarMenuMovil()',
-    '(document:keydown.escape)': 'cerrarMenuMovilConFoco()',
-  },
   template: `
     @if (store.cargandoDatos()) {
       <cap-tab-skeleton />
@@ -175,58 +169,9 @@ import { MovimientoCfg, ProductoCfg, ValoracionCfg } from '../../models/portfoli
               <path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3Z" />
               <path d="M9.5 12l1.8 1.8L15 10" />
             </svg>
-            <span>Copias y web</span>
+            <span>Copias y exportación</span>
           </button>
         </nav>
-
-        <div class="datos-acciones-globales">
-          <button
-            type="button"
-            class="btn-peligro-outline btn-sm"
-            (click)="confirmarVaciarCartera()"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.9"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
-            </svg>
-            <span>Vaciar cartera</span>
-          </button>
-        </div>
-
-        <div class="datos-mobile-menu" (click)="$event.stopPropagation()">
-          <button
-            #btnMenuMovil
-            type="button"
-            class="btn-icono datos-mobile-menu-btn"
-            aria-label="Más opciones"
-            aria-haspopup="menu"
-            [attr.aria-expanded]="menuMovilAbierto()"
-            (click)="alternarMenuMovil()"
-          >
-            <cap-icon name="more-vertical" [size]="18" />
-          </button>
-
-          @if (menuMovilAbierto()) {
-            <div class="datos-mobile-menu-panel" role="menu" aria-label="Opciones de Mis datos">
-              <button
-                type="button"
-                class="datos-mobile-menu-item datos-mobile-menu-item--danger"
-                role="menuitem"
-                (click)="vaciarCarteraDesdeMenuMovil()"
-              >
-                <cap-icon name="trash" [size]="15" />
-                <span>Vaciar cartera</span>
-              </button>
-            </div>
-          }
-        </div>
       </div>
 
       @if (store.subTabDatos() === 'productos') {
@@ -386,15 +331,23 @@ export class DatosTabComponent {
   // Batch Balances modal state
   readonly modalLoteSaldosAbierto = signal<boolean>(false);
 
-  // Mobile overflow menu state
-  private readonly btnMenuMovil = viewChild<ElementRef<HTMLButtonElement>>('btnMenuMovil');
-  readonly menuMovilAbierto = signal<boolean>(false);
-
   constructor() {
     void this.store.cargarBancosIniciales();
     effect(() => {
       if (this.store.subTabDatos() === 'copias') {
         this.store.cargarCopias();
+      }
+    });
+    effect(() => {
+      const accion = this.store.accionRapidaPendiente();
+      if (!accion || !this.store.cartera()) return;
+      this.store.accionRapidaPendiente.set(null);
+      if (accion === 'movimiento') {
+        this.abrirModalMovimiento();
+      } else if (accion === 'lote_saldos') {
+        this.abrirModalLoteSaldos();
+      } else if (accion === 'producto') {
+        this.abrirModalProducto();
       }
     });
   }
@@ -485,37 +438,5 @@ export class DatosTabComponent {
 
   abrirModalLoteSaldos(): void {
     this.modalLoteSaldosAbierto.set(true);
-  }
-
-  alternarMenuMovil(): void {
-    this.menuMovilAbierto.update((v) => !v);
-  }
-
-  cerrarMenuMovil(): void {
-    this.menuMovilAbierto.set(false);
-  }
-
-  cerrarMenuMovilConFoco(): void {
-    if (!this.menuMovilAbierto()) return;
-    this.menuMovilAbierto.set(false);
-    this.btnMenuMovil()?.nativeElement.focus();
-  }
-
-  vaciarCarteraDesdeMenuMovil(): void {
-    this.cerrarMenuMovil();
-    this.confirmarVaciarCartera();
-  }
-
-  confirmarVaciarCartera(): void {
-    this.store.pedirConfirmacion({
-      titulo: 'Vaciar toda la cartera',
-      mensaje:
-        '¿Estás seguro de que quieres vaciar todos los productos, movimientos y saldos? Se creará automáticamente una copia de seguridad en nuestra base de datos por si deseas deshacerlo.',
-      textoConfirmar: 'Sí, vaciar cartera',
-      peligro: true,
-      accion: async () => {
-        await this.store.reiniciarCartera();
-      },
-    });
   }
 }

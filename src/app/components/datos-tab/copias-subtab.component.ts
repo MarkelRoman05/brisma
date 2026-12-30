@@ -2,13 +2,14 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
+import { IconComponent } from '../icon/icon.component';
 import { ProGateComponent } from '../shared/pro-gate.component';
 import { SectionSkeletonComponent } from '../skeleton/skeleton.component';
 
 @Component({
   selector: 'cap-copias-subtab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, ProGateComponent, SectionSkeletonComponent],
+  imports: [FormsModule, RouterLink, IconComponent, ProGateComponent, SectionSkeletonComponent],
   template: `
     <div class="dos-columnas bloque-seccion">
       <section class="panel-card">
@@ -149,6 +150,24 @@ import { SectionSkeletonComponent } from '../skeleton/skeleton.component';
         </div>
       }
     </section>
+
+    <section class="panel-card bloque-seccion copias-danger-zone" aria-label="Zona de peligro">
+      <div class="copias-danger-copy">
+        <h2 class="card-title">Zona de peligro</h2>
+        <p class="card-sub">
+          Vacía todos los productos, movimientos y saldos de tu cartera. Antes de hacerlo se crea
+          automáticamente un punto de restauración por si necesitas deshacerlo.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="btn-peligro-outline btn-sm"
+        (click)="confirmarVaciarCartera()"
+      >
+        <cap-icon name="trash" [size]="14" />
+        <span>Vaciar cartera</span>
+      </button>
+    </section>
   `,
 })
 export class CopiasSubtabComponent {
@@ -178,6 +197,19 @@ export class CopiasSubtabComponent {
       peligro: false,
       accion: async () => {
         await this.store.recuperarCopia(archivo);
+      },
+    });
+  }
+
+  confirmarVaciarCartera(): void {
+    this.store.pedirConfirmacion({
+      titulo: 'Vaciar toda la cartera',
+      mensaje:
+        '¿Estás seguro de que quieres vaciar todos los productos, movimientos y saldos? Se creará automáticamente una copia de seguridad en nuestra base de datos por si deseas deshacerlo.',
+      textoConfirmar: 'Sí, vaciar cartera',
+      peligro: true,
+      accion: async () => {
+        await this.store.reiniciarCartera();
       },
     });
   }

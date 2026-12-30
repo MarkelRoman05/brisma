@@ -23,7 +23,7 @@ import { IconComponent } from '../icon/icon.component';
           <div class="auth-card-header">
             <h2 class="auth-title">Crear cuenta</h2>
             <p class="auth-sub">
-              Registrate en Brisma y empieza a auditar tu patrimonio con métricas profesionales de
+              Regístrate en Brisma y empieza a auditar tu patrimonio con métricas profesionales de
               inversión.
             </p>
           </div>
@@ -106,13 +106,9 @@ import { IconComponent } from '../icon/icon.component';
               />
               <span>
                 He leído y acepto los
-                <a routerLink="/legal/terminos" target="_blank" rel="noopener">
-                  Términos y condiciones</a
-                >
+                <a routerLink="/legal/terminos" target="_blank" rel="noopener">Términos y condiciones</a>
                 y la
-                <a routerLink="/legal/privacidad" target="_blank" rel="noopener">
-                  Política de privacidad</a
-                >.
+                <a routerLink="/legal/privacidad" target="_blank" rel="noopener">Política de privacidad</a>.
               </span>
             </label>
 

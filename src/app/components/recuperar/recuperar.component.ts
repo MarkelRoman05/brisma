@@ -19,7 +19,7 @@ import { IconComponent } from '../icon/icon.component';
 
         <div class="auth-card">
           <div class="auth-card-header">
-            <span class="auth-kicker">RECUPERAR CLAVE</span>
+            <span class="auth-kicker">Recuperar clave</span>
             <h2 class="auth-title">¿Olvidaste tu contraseña?</h2>
             <p class="auth-sub">
               Introduce el correo de tu cuenta y te enviaremos instrucciones para restablecerla.

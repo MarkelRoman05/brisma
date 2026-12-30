@@ -592,10 +592,9 @@ def aplicar_movimientos(p, movs, aviso_fn=None):
 # ---------------------------------------------------------------- analítica avanzada pura
 
 def calcular_xray(productos, inv, ser_otros):
-    inv_pos = [p for p in inv if (p.get("valor") or 0) > 0]
-    total_inv_pos = sum(p["valor"] for p in inv_pos)
-    total_inv_expo = sum(p["valor"] for p in inv_pos if isinstance(p.get("exposicion"), dict))
-    prods_expo = [p for p in productos if (p.get("valor") or 0) > 0 and isinstance(p.get("exposicion"), dict)]
+    prods_pos = [p for p in productos if (p.get("valor") or 0) > 0]
+    total_prods_pos = sum(p["valor"] for p in prods_pos)
+    prods_expo = [p for p in prods_pos if isinstance(p.get("exposicion"), dict)]
     total_expo = sum(p["valor"] for p in prods_expo)
 
     acc_paises = defaultdict(float)
@@ -649,7 +648,7 @@ def calcular_xray(productos, inv, ser_otros):
             "solapado": len(reg["productos"]) > 1,
         })
 
-    cobertura_expo_pct = r2(total_inv_expo / total_inv_pos * 100) if total_inv_pos > 0 else 0.0
+    cobertura_expo_pct = r2(total_expo / total_prods_pos * 100) if total_prods_pos > 0 else 0.0
 
     activos_pos = [p for p in (productos + ser_otros) if (p.get("valor") or 0) > 0]
     total_divisas = sum(p["valor"] for p in activos_pos)
@@ -729,6 +728,13 @@ def calcular_salud(productos, ser_otros, tot_pasivos, patrimonio, cfg):
         gasto_mensual = None
     if gasto_mensual is not None and gasto_mensual <= 0:
         gasto_mensual = None
+    raw_ingreso = cfg.get("ingresoMensual")
+    try:
+        ingreso_mensual = round(float(raw_ingreso), 2) if raw_ingreso is not None and not isinstance(raw_ingreso, bool) else None
+    except (TypeError, ValueError):
+        ingreso_mensual = None
+    if ingreso_mensual is not None and ingreso_mensual <= 0:
+        ingreso_mensual = None
     meses_colchon = r2(liquidez / gasto_mensual) if (gasto_mensual is not None and gasto_mensual > 0) else None
     return {
         "liquidez": liquidez,
@@ -736,6 +742,7 @@ def calcular_salud(productos, ser_otros, tot_pasivos, patrimonio, cfg):
         "activosBrutos": activos_brutos,
         "ratioDeuda": ratio_deuda,
         "gastoMensual": gasto_mensual,
+        "ingresoMensual": ingreso_mensual,
         "mesesColchon": meses_colchon,
     }
 
@@ -897,6 +904,16 @@ def calcular_fiscalidad(
             })
     tlh.sort(key=lambda x: -x["minusvaliaLatente"])
 
+    perdidas_pend_lista = [
+        {"anio": str(a), "importe": r2(imp), "caducaAnio": a + 4}
+        for a, imp in sorted(pool_perdidas.items())
+        if anio_act - 4 <= a <= anio_act and imp > 0.01
+    ]
+    perdidas_pendientes = {
+        "total": r2(sum(x["importe"] for x in perdidas_pend_lista)),
+        "porAnio": perdidas_pend_lista,
+    }
+
     return {
         "regimen": {
             "codigo": reglas_act["codigo"],
@@ -914,6 +931,7 @@ def calcular_fiscalidad(
         "porAnio": fiscal_por_anio,
         "plusvaliaLatente": plusvalia_latente_fiscal,
         "taxLossHarvesting": tlh,
+        "perdidasPendientes": perdidas_pendientes,
     }
 
 
@@ -1017,6 +1035,12 @@ def calcular_dividendos(evs_div, productos, eje_iso, fecha_extracto, patrimonio,
     media_div_12m = r2(div_ult12m / 12.0)
     yield_cartera = r4(div_ult12m / patrimonio) if patrimonio > 0 else 0.0
     yield_on_cost = r4(div_ult12m / aportado_total) if aportado_total > 0 else 0.0
+    valor_fin_bruto = sum(
+        (p.get("valor") or 0.0)
+        for p in productos
+        if p.get("tipoClave") != "inmueble" and (p.get("valor") or 0.0) > 0
+    )
+    yield_sobre_inversion = r4(div_ult12m / valor_fin_bruto) if valor_fin_bruto > 0 else yield_cartera
 
     div_mes_b, div_mes_n = defaultdict(float), defaultdict(float)
     div_ano_b, div_ano_n = defaultdict(float), defaultdict(float)
@@ -1138,6 +1162,22 @@ def calcular_dividendos(evs_div, productos, eje_iso, fecha_extracto, patrimonio,
                 "confianza": "contractual",
                 "nota": "Interés estimado al vencimiento",
             })
+        elif not fv_date:
+            base_mes_rf = dt.date(fecha_extracto.year, fecha_extracto.month, 1)
+            importe_mes_rf = r2(int_anual / 12.0)
+            for offset in range(1, 13):
+                f_rf = _sumar_meses(base_mes_rf, offset)
+                if f_rf <= limite_12m:
+                    proximos_cobros.append({
+                        "fecha": f_rf.isoformat(),
+                        "mes": f_rf.isoformat()[:7],
+                        "productoId": rf["id"],
+                        "productoNombre": rf["nombre"],
+                        "tipo": "cupon",
+                        "importeEstimado": importe_mes_rf,
+                        "confianza": "estimado",
+                        "nota": "Interés mensual estimado (cuenta remunerada)",
+                    })
 
     # 3) Alquileres mensuales de inmuebles
     for inm in inm_lista:
@@ -1194,6 +1234,8 @@ def calcular_dividendos(evs_div, productos, eje_iso, fecha_extracto, patrimonio,
         "ultimos12Meses": div_ult12m,
         "mediaMensual12m": media_div_12m,
         "yieldCartera": yield_cartera,
+        "yieldSobreInversion": yield_sobre_inversion,
+        "baseValorInversion": r2(valor_fin_bruto),
         "yieldOnCost": yield_on_cost,
         "porMes": div_por_mes,
         "porAnio": div_por_anio,

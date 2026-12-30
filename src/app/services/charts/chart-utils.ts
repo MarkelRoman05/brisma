@@ -130,7 +130,8 @@ export function dibujaRejillaY(
   W: number,
   esc: EscalaBonita,
   yFn: (v: number) => number,
-  formatY: (v: number) => string
+  formatY: (v: number) => string,
+  claseEjeY = 'ejeY'
 ): void {
   const nPasos = Math.min(20, Math.max(1, Math.round((esc.max - esc.min) / (esc.paso || 1))));
   for (let k = 0; k <= nPasos; k++) {
@@ -139,7 +140,7 @@ export function dibujaRejillaY(
     if (v > esc.max + esc.paso * 1e-4) break;
     const py = yFn(v);
     svg.appendChild(crearSvgEl('line', { x1: pad.l, x2: W - pad.r, y1: py, y2: py, class: 'rejilla' }));
-    svg.appendChild(crearSvgTxt(pad.l - 8, py + 4, formatY(v), 'ejeY'));
+    svg.appendChild(crearSvgTxt(pad.l - 8, py + 4, formatY(v), claseEjeY));
   }
 }
 

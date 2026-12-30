@@ -149,6 +149,14 @@ export class TablaAportacionesComponent {
     for (const c of comps) {
       if (filtro !== 'todos' && c.id !== filtro) continue;
       for (const a of c.aportaciones || []) {
+        if (
+          a.importe === null ||
+          a.importe === undefined ||
+          a.importe <= 0 ||
+          a.tipo === 'snapshot'
+        ) {
+          continue;
+        }
         filas.push({
           fecha: a.fecha,
           importe: a.importe,

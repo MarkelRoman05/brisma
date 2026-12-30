@@ -31,6 +31,7 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
   rendimiento_pro: 'Analítica avanzada de rendimiento y estrés',
   especializados_pro: 'Renta fija, EPSV/pensiones, hipotecas y rebalanceo',
   proyeccion_pro: 'Proyección avanzada con escenarios e inflación',
+  gastos_pro: 'Evolución 12m, presupuestos por categoría y exportación CSV de gastos',
 };
 
 @Component({
@@ -48,7 +49,7 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
       />
     } @else {
     <nav class="planes-crumb" aria-label="Ruta de navegación">
-      <a routerLink="/ajustes">Ajustes de cuenta</a>
+      <a [routerLink]="origenBreadcrumb().ruta">{{ origenBreadcrumb().etiqueta }}</a>
       <span class="planes-crumb-sep" aria-hidden="true">/</span>
       <span aria-current="page">Planes y suscripción</span>
     </nav>
@@ -116,7 +117,13 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
             @if (esPlanActual(p.id)) {
               <button type="button" class="btn-secundario" disabled>Plan actual</button>
             } @else if (p.id === 'free') {
-              <a routerLink="/patrimonio" class="btn-fantasma">Seguir en Gratis</a>
+              @if (store.esPro()) {
+                <button type="button" class="btn-fantasma" disabled>
+                  Incluido en tu plan Pro
+                </button>
+              } @else {
+                <a routerLink="/patrimonio" class="btn-fantasma">Seguir en Gratis</a>
+              }
             } @else {
               <button
                 type="button"
@@ -185,6 +192,11 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
               <td>Cierre mensual</td>
               <td>Últimos 3 meses</td>
               <td><strong>Histórico completo</strong></td>
+            </tr>
+            <tr>
+              <td>Mis gastos</td>
+              <td>Últimos 3 meses, hasta 20 categorías y gastos fijos</td>
+              <td><strong>Histórico completo, evolución 12m, presupuestos y CSV</strong></td>
             </tr>
             <tr>
               <td>Rentabilidad año a año (TWR)</td>
@@ -308,6 +320,31 @@ export class PlanesComponent implements OnInit {
   readonly featureEtiqueta = computed<string>(() => {
     const f = this.featureParam();
     return f ? ETIQUETAS_FEATURE[f] || f : '';
+  });
+
+  readonly origenBreadcrumb = computed<{ ruta: string; etiqueta: string }>(() => {
+    const f = this.featureParam();
+    if (f === 'gastos_pro') return { ruta: '/gastos', etiqueta: 'Mis gastos' };
+    if (f === 'fiscalidad_pro' || f === 'dividendos_pro') {
+      return { ruta: '/fiscalidad', etiqueta: 'Fiscalidad' };
+    }
+    if (f === 'rendimiento_pro' || f === 'xray_pro') {
+      return { ruta: '/rendimiento', etiqueta: 'Rendimiento' };
+    }
+    if (f === 'especializados_pro') return { ruta: '/productos', etiqueta: 'Productos' };
+    if (f === 'proyeccion_pro' || f === 'precios_vivo') {
+      return { ruta: '/patrimonio', etiqueta: 'Patrimonio' };
+    }
+    if (
+      f === 'max_productos' ||
+      f === 'exportar_web' ||
+      f === 'cartera_lote' ||
+      f === 'importador_myinvestor' ||
+      f === 'copias_historial'
+    ) {
+      return { ruta: '/datos', etiqueta: 'Mis datos' };
+    }
+    return { ruta: '/ajustes', etiqueta: 'Ajustes de cuenta' };
   });
 
   readonly planesLista = computed<PlanCatalogo[]>(() => {

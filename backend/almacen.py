@@ -500,6 +500,15 @@ def guarda_objetivo(cfg, datos):
             else:
                 cfg["gastoMensual"] = round(gasto, 2)
 
+    if "ingresoMensual" in datos:
+        raw_ingreso = datos.get("ingresoMensual")
+        ingreso = numero(raw_ingreso, "el ingreso mensual", errores, obligatorio=False, minimo=0)
+        if not errores:
+            if ingreso is None:
+                cfg.pop("ingresoMensual", None)
+            else:
+                cfg["ingresoMensual"] = round(ingreso, 2)
+
     if errores:
         raise ErrorValidacion(errores)
     return cfg.get("objetivo")
