@@ -54,7 +54,7 @@ import { MetricasCalculadas } from '../../models/portfolio.model';
             }
             @if (metricasActivas().tir !== null) {
               <span class="chip-neutro">
-                TIR {{ fmt.pctSigno(metricasActivas().tir, 2) }} anual
+                TIR: {{ fmt.pctSigno(metricasActivas().tir, 2) }} anual
               </span>
             }
           </div>
@@ -83,11 +83,6 @@ import { MetricasCalculadas } from '../../models/portfolio.model';
         <div class="hero-der">
           <div
             class="actualizacion-meta"
-            [capTooltip]="
-              store.actualizandoPrecios()
-                ? 'Sincronizando cotizaciones de mercado automáticamente…'
-                : 'Actualización automática activa de todos tus productos cotizados'
-            "
           >
             <span
               class="actualizacion-dot"

@@ -18,6 +18,7 @@ import { FormatService } from '../../services/format.service';
 import { GastosStoreService, mesHoyIso } from '../../services/gastos-store.service';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { ProductThemeService } from '../../services/product-theme.service';
+import { CapTooltipDirective } from '../../directives/tooltip.directive';
 import { IconComponent } from '../icon/icon.component';
 import { CategoriasGastoModalComponent } from '../modals/categorias-gasto-modal/categorias-gasto-modal.component';
 import { GastoModalComponent } from '../modals/gasto-modal/gasto-modal.component';
@@ -49,6 +50,7 @@ function fechaDefectoParaMes(mes: string): string {
   imports: [
     FormsModule,
     RouterLink,
+    CapTooltipDirective,
     IconComponent,
     SvgChartComponent,
     ProGateComponent,
@@ -90,7 +92,6 @@ function fechaDefectoParaMes(mes: string): string {
             [routerLink]="['/planes']"
             [queryParams]="{ feature: 'gastos_pro' }"
             class="btn-primario btn-sm"
-            style="text-decoration: none"
           >
             Ver Brisma Pro
           </a>
@@ -164,6 +165,7 @@ function fechaDefectoParaMes(mes: string): string {
                 [disabled]="indiceMesActual() <= 0 || gastosStore.cargando()"
                 (click)="navegarMes(-1)"
                 aria-label="Mes anterior"
+                capTooltip="Mes anterior"
               >
                 <cap-icon name="chevron-left" [size]="16" />
               </button>
@@ -183,6 +185,7 @@ function fechaDefectoParaMes(mes: string): string {
                 [disabled]="indiceMesActual() >= gastosStore.mesesDisponibles().length - 1 || gastosStore.cargando()"
                 (click)="navegarMes(1)"
                 aria-label="Mes siguiente"
+                capTooltip="Mes siguiente"
               >
                 <cap-icon name="chevron-right" [size]="16" />
               </button>
@@ -554,13 +557,13 @@ function fechaDefectoParaMes(mes: string): string {
             feature="gastos_pro"
           >
             <div proPreview class="gastos-pro-preview-bars" aria-hidden="true">
-              <span style="height: 45%"></span>
-              <span style="height: 62%"></span>
-              <span style="height: 55%"></span>
-              <span style="height: 78%"></span>
-              <span style="height: 66%"></span>
-              <span style="height: 52%"></span>
-              <span style="height: 71%"></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
             </div>
 
             @if (evolucionTieneDatos()) {

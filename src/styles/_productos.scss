@@ -745,7 +745,6 @@ html[data-theme='claro'] .producto-workspace .seg-btn.on {
 .mes-titulo {
   margin: 0;
   font-size: 1.5rem;
-  text-transform: capitalize;
 }
 
 .mes-nav {
@@ -783,6 +782,25 @@ html[data-theme='claro'] .producto-workspace .seg-btn.on {
   font-weight: 800;
   letter-spacing: -0.03em;
   margin: 0.25rem 0;
+}
+
+.mes-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mes-sub .chip-rent {
+  padding: 0.14rem 0.45rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .ficha-tags {
@@ -942,6 +960,30 @@ html[data-theme='claro'] .producto-workspace .seg-btn.on {
   font-size: 0.78rem;
   color: var(--muted);
   margin-bottom: 0.75rem;
+}
+
+.dot--tramo-peq {
+  background: #38bdf8;
+}
+
+.dot--tramo-hab {
+  background: #10b981;
+}
+
+.dot--tramo-ext {
+  background: #f59e0b;
+}
+
+.dot--aportado {
+  background: #4fc98a;
+}
+
+.dot--mercado-pos {
+  background: #3ac5d6;
+}
+
+.dot--mercado-neg {
+  background: #e66a6a;
 }
 
 .exposicion-grid {

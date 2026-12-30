@@ -334,7 +334,7 @@ import {
                   </span>
                 </div>
 
-                <div class="paleta-colores" style="margin-bottom: 0.9rem">
+                <div class="paleta-colores pm-paleta-colores">
                   @for (par of fmt.paleta; track $index; let i = $index) {
                     <button
                       type="button"

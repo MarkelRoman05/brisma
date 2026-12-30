@@ -10,7 +10,6 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { AccionPlanPoc, BillingService } from '../../services/billing.service';
 import { PortfolioStoreService } from '../../services/portfolio-store.service';
-import { ProductThemeService } from '../../services/product-theme.service';
 import { IconComponent } from '../icon/icon.component';
 import {
   LoadErrorCardComponent,
@@ -48,53 +47,41 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
         (reintentar)="billing.cargarEstado()"
       />
     } @else {
-    <section class="panel-card bloque-seccion">
-      <div class="planes-hero">
-        <div>
-          <span class="hero-kicker">Suscripción Brisma</span>
-          <h2 class="card-title">Planes y acceso a Brisma Pro</h2>
-          <p class="card-sub">
-            Puedes usar Brisma gratis, pero con limitaciones. Con Brisma Pro o Fundador
-            desbloqueas todas las prestaciones y ayudas a mantener la aplicación.
-          </p>
-          @if (featureEtiqueta(); as ftxt) {
-            <p class="pro-gate-teaser" style="margin-top: 0.55rem">
-              Has llegado aquí para desbloquear: {{ ftxt }}
-            </p>
-          }
-        </div>
+    <nav class="planes-crumb" aria-label="Ruta de navegación">
+      <a routerLink="/ajustes">Ajustes de cuenta</a>
+      <span class="planes-crumb-sep" aria-hidden="true">/</span>
+      <span aria-current="page">Planes y suscripción</span>
+    </nav>
 
-        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.45rem">
-          <span
-            class="plan-badge"
-            [class.plan-badge--fundador]="store.esFundador()"
-            [class.plan-badge--pro]="store.esPro() && !store.enTrial() && !store.esFundador()"
-            [class.plan-badge--trial]="store.enTrial()"
-            [class.plan-badge--free]="!store.esPro()"
-            [class.plan-badge--alerta]="store.suscripcion()?.estado === 'past_due'"
-          >
-            @if (store.esPro()) {
-              <cap-icon name="crown" [size]="12" />
-            }
-            <span>{{ estadoLegible() }}</span>
-          </span>
-          @if (billing.estado()?.uso; as uso) {
-            <span
-              class="usage-pill"
-              [class.usage-pill--limit]="
-                uso.maxProductos !== null && uso.productosActuales >= uso.maxProductos
-              "
-            >
-              @if (uso.maxProductos !== null) {
-                {{ uso.productosActuales }} / {{ uso.maxProductos }} productos usados
-              } @else {
-                {{ uso.productosActuales }} productos · ilimitados
-              }
-            </span>
-          }
-        </div>
+    <header class="planes-head">
+      <div class="planes-head-main">
+        <h1 class="planes-title">Planes y suscripción</h1>
+        <p class="planes-sub">
+          Usa Brisma gratis con funciones esenciales o desbloquea fiscalidad completa, X-Ray y
+          precios en tiempo real con Brisma Pro.
+        </p>
+        @if (featureEtiqueta(); as ftxt) {
+          <p class="pro-gate-teaser">
+            Has llegado aquí para desbloquear: {{ ftxt }}
+          </p>
+        }
       </div>
-    </section>
+
+      <div class="planes-status">
+        <div class="planes-status-item">
+          <small>Plan actual</small>
+          <strong [class.planes-status-warn]="store.suscripcion()?.estado === 'past_due'">
+            {{ estadoLegible() }}
+          </strong>
+        </div>
+        @if (renovacionInfo(); as ren) {
+          <div class="planes-status-item">
+            <small>{{ ren.etiqueta }}</small>
+            <strong>{{ ren.valor }}</strong>
+          </div>
+        }
+      </div>
+    </header>
 
     @if (billing.error()) {
       <div class="auth-alert bloque-seccion" role="alert">
@@ -114,65 +101,61 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
     <div class="planes-grid bloque-seccion">
       @for (p of planesLista(); track p.id) {
         <article
-          class="plan-card themed-product"
-          [style.--p-accent]="prodTheme.colorDePlan(p.id, store.tema() === 'oscuro')"
+          class="plan-card"
           [class.plan-card--destacado]="p.destacado"
+          [class.plan-card--actual]="esPlanActual(p.id)"
         >
           <div class="plan-card-head">
-            @if (p.badge) {
-              <span class="plan-badge plan-badge--fundador" style="align-self: flex-start">
-                <cap-icon name="star" [size]="11" />
-                <span>{{ p.badge }}</span>
-              </span>
-            }
-            <h3 class="plan-card-name">{{ p.nombre }}</h3>
+            <span
+              class="plan-card-eyebrow"
+              [class.plan-card-eyebrow--accent]="p.destacado"
+            >
+              {{ etiquetaSuperior(p) }}
+            </span>
+            <h2 class="plan-card-name">{{ p.nombre }}</h2>
             <div class="plan-card-price-row">
-              <span class="plan-card-price">{{ p.precioTexto }}</span>
-              <span class="plan-card-period">{{ p.periodicidad }}</span>
+              <span class="plan-card-price">{{ precioCorto(p) }}</span>
+              <span class="plan-card-period">{{ periodoCorto(p) }}</span>
             </div>
-            @if (p.equivalente) {
-              <span class="plan-card-eq">{{ p.equivalente }}</span>
-            }
+            <span class="plan-card-eq">{{ notaFacturacion(p) }}</span>
             <p class="plan-card-desc">{{ p.descripcion }}</p>
           </div>
+
+          <div class="plan-card-action">
+            @if (esPlanActual(p.id)) {
+              <button type="button" class="btn-secundario" disabled>Plan actual</button>
+            } @else if (p.id === 'free') {
+              <a routerLink="/patrimonio" class="btn-fantasma">Seguir en Gratis</a>
+            } @else {
+              <button
+                type="button"
+                [class.btn-primario]="p.destacado"
+                [class.btn-secundario]="!p.destacado"
+                [disabled]="billing.cargando()"
+                (click)="elegirPlan(p.id)"
+              >
+                @if (billing.cargando()) {
+                  <cap-spinner [size]="15" label="Procesando" />
+                }
+                <span>{{
+                  p.id === 'founding'
+                    ? 'Elegir Plan Fundador'
+                    : 'Elegir Pro Mensual'
+                }}</span>
+              </button>
+            }
+          </div>
+
+          <div class="plan-card-divider" aria-hidden="true"></div>
 
           <ul class="plan-features">
             @for (feat of p.prestaciones; track feat) {
               <li>
-                <cap-icon name="check" [size]="15" />
+                <cap-icon name="check" [size]="14" />
                 <span>{{ feat }}</span>
               </li>
             }
           </ul>
-
-          @if (esPlanActual(p.id)) {
-            <button type="button" class="btn-secundario" disabled>Plan actual</button>
-          } @else if (p.id === 'free') {
-            <a
-              routerLink="/patrimonio"
-              class="btn-fantasma"
-              style="text-align: center; text-decoration: none"
-            >
-              Seguir en Gratis
-            </a>
-          } @else {
-            <button
-              type="button"
-              [class.btn-primario]="p.destacado"
-              [class.btn-secundario]="!p.destacado"
-              [disabled]="billing.cargando()"
-              (click)="elegirPlan(p.id)"
-            >
-              @if (billing.cargando()) {
-                <cap-spinner [size]="15" label="Procesando" />
-              }
-              <span>{{
-                p.id === 'founding'
-                  ? 'Elegir Plan Fundador · 12 €/año'
-                  : 'Elegir Pro Mensual · 2,99 €/mes'
-              }}</span>
-            </button>
-          }
         </article>
       }
     </div>
@@ -271,7 +254,7 @@ const ETIQUETAS_FEATURE: Record<string, string> = {
       <section class="poc-panel bloque-seccion" aria-label="Panel de pruebas PoC">
         <div>
           <span class="plan-badge plan-badge--trial">Modo PoC activo</span>
-          <p class="auth-microcopy" style="margin-top: 0.35rem">
+          <p class="auth-microcopy">
             Cambia de estado al instante para comprobar bloqueos, teasers y desbloqueo sin pasar por
             pasarela de pago.
           </p>
@@ -327,7 +310,6 @@ export class PlanesComponent implements OnInit {
   readonly auth = inject(AuthService);
   readonly billing = inject(BillingService);
   readonly store = inject(PortfolioStoreService);
-  readonly prodTheme = inject(ProductThemeService);
   private readonly route = inject(ActivatedRoute);
 
   readonly mensajeOk = signal<string | null>(null);
@@ -342,16 +324,71 @@ export class PlanesComponent implements OnInit {
     return this.billing.estado()?.planes ?? [];
   });
 
+  private readonly fechaFmt = new Intl.DateTimeFormat('es-ES', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
+  readonly renovacionInfo = computed<{ etiqueta: string; valor: string } | null>(() => {
+    const sub = this.store.suscripcion();
+    if (!sub || !sub.esPro) return null;
+    if (sub.enTrial) {
+      const fin = this.formatearFecha(sub.trialFin);
+      return {
+        etiqueta: 'Fin de prueba',
+        valor: fin || `${sub.diasTrialRestantes} días`,
+      };
+    }
+    const fin = this.formatearFecha(sub.periodoFin);
+    if (!fin) return null;
+    return {
+      etiqueta: sub.cancelarAlFinal ? 'Acceso hasta' : 'Próxima renovación',
+      valor: fin,
+    };
+  });
+
+  private formatearFecha(iso?: string | null): string | null {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    return this.fechaFmt.format(d);
+  }
+
   readonly estadoLegible = computed<string>(() => {
     const sub = this.store.suscripcion();
     if (!sub) return 'Gratis';
-    if (sub.estado === 'past_due') return 'Pago pendiente (gracia)';
-    if (sub.enTrial) return `Prueba Pro · quedan ${sub.diasTrialRestantes} d`;
-    if (sub.esFundador) return 'Plan Fundador activo';
+    if (sub.estado === 'past_due') return 'Pago pendiente';
+    if (sub.enTrial) return `Trial Pro · ${sub.diasTrialRestantes} d`;
+    if (sub.esFundador) return 'Plan Fundador';
     if (sub.esPro)
-      return sub.plan === 'pro_mensual' ? 'Pro Mensual activo' : 'Brisma Pro activo';
-    return 'Plan Gratis';
+      return sub.plan === 'pro_mensual' ? 'Pro Mensual' : 'Brisma Pro';
+    return 'Gratis';
   });
+
+  etiquetaSuperior(p: PlanCatalogo): string {
+    if (this.esPlanActual(p.id)) return 'Tu plan actual';
+    if (p.badge) return p.badge;
+    if (p.id === 'free') return 'Plan base';
+    if (p.id === 'pro_mensual') return 'Flexible';
+    return 'Brisma Pro';
+  }
+
+  precioCorto(p: PlanCatalogo): string {
+    return (p.precioTexto || '').replace(/\/(año|mes)$/i, '').trim() || p.precioTexto;
+  }
+
+  periodoCorto(p: PlanCatalogo): string {
+    if (p.id === 'founding') return '/ año';
+    if (p.id === 'pro_mensual') return '/ mes';
+    return 'para siempre';
+  }
+
+  notaFacturacion(p: PlanCatalogo): string {
+    if (p.id === 'founding') return p.equivalente ? `${p.equivalente} · facturación anual` : 'Facturación anual';
+    if (p.id === 'pro_mensual') return 'Facturación mensual · sin permanencia';
+    return 'Sin coste ni tarjeta';
+  }
 
   ngOnInit(): void {
     const f = this.route.snapshot.queryParamMap.get('feature') || '';

@@ -220,6 +220,33 @@ def auth_perfil():
     return jsonify(resp)
 
 
+@auth_bp.post("/api/auth/cuenta/eliminar")
+def auth_eliminar_cuenta():
+    from .. import servidor as srv
+
+    if not srv.db.activo():
+        return jsonify(ok=False, errores=["La eliminación de cuenta no está disponible en modo local."]), 400
+    ip = request.remote_addr or "local"
+    if not srv._comprobar_rate_limit(f"eliminar-cuenta:{ip}"):
+        return jsonify(ok=False, errores=["Demasiados intentos seguidos. Espera un minuto."]), 429
+    uid = session.get("usuario_id")
+    if not uid:
+        return jsonify(ok=False, errores=["Tu sesión ha caducado. Inicia sesión de nuevo."]), 401
+    datos = request.get_json(silent=True) or {}
+    password_actual = datos.get("passwordActual") or datos.get("password_actual") or datos.get("clave")
+    confirmacion_email = datos.get("email") or datos.get("confirmacionEmail")
+    try:
+        srv.db.eliminar_usuario(uid, password_actual, confirmacion_email=confirmacion_email)
+    except srv.db.ErrorUsuario as e:
+        msg = e.errores[0] if e.errores else "No se pudo eliminar la cuenta."
+        return jsonify(ok=False, error=msg, errores=e.errores), 400
+    except Exception:
+        logging.exception("Fallo al eliminar la cuenta del usuario %s", uid)
+        return jsonify(ok=False, errores=["No se ha podido eliminar la cuenta en este momento."]), 500
+    session.clear()
+    return jsonify(ok=True)
+
+
 @auth_bp.post("/api/auth/recuperar")
 def auth_recuperar():
     from .. import servidor as srv

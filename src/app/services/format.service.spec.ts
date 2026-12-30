@@ -28,6 +28,6 @@ describe('FormatService', () => {
   it('formatea fechas cortas y meses correctamente', () => {
     expect(fmt.fechaCorta('2025-03-15')).toContain('15');
     expect(fmt.mesCorto('2025-03')).toBeTruthy();
-    expect(fmt.mesLargo('2025-03')).toBeTruthy();
+    expect(fmt.mesLargo('2025-03')).toBe('Marzo de 2025');
   });
 });

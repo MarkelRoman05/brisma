@@ -10,6 +10,7 @@ import { PortfolioStoreService } from '../../services/portfolio-store.service';
 import { FormatService } from '../../services/format.service';
 import { ChartRenderFn, ChartService } from '../../services/chart.service';
 import { SvgChartComponent } from '../svg-chart/svg-chart.component';
+import { CapTooltipDirective } from '../../directives/tooltip.directive';
 import { IconComponent } from '../icon/icon.component';
 import { ResumenMensual } from '../../models/portfolio.model';
 import { ProductThemeService } from '../../services/product-theme.service';
@@ -35,6 +36,7 @@ interface FilaDetalleMes {
     FormsModule,
     RouterLink,
     SvgChartComponent,
+    CapTooltipDirective,
     IconComponent,
   ],
   template: `
@@ -71,7 +73,6 @@ interface FilaDetalleMes {
               [routerLink]="['/planes']"
               [queryParams]="{ feature: 'rendimiento_pro' }"
               class="btn-primario btn-sm"
-              style="text-decoration: none"
             >
               Ver Brisma Pro
             </a>
@@ -92,6 +93,7 @@ interface FilaDetalleMes {
                 [disabled]="indiceActual() <= 0"
                 (click)="cambiarIndice(indiceActual() - 1)"
                 aria-label="Mes anterior"
+                capTooltip="Mes anterior"
               >
                 <cap-icon name="chevron-left" [size]="16" />
               </button>
@@ -111,6 +113,7 @@ interface FilaDetalleMes {
                 [disabled]="indiceActual() >= d.resumenMensual.length - 1"
                 (click)="cambiarIndice(indiceActual() + 1)"
                 aria-label="Mes siguiente"
+                capTooltip="Mes siguiente"
               >
                 <cap-icon name="chevron-right" [size]="16" />
               </button>
@@ -281,9 +284,9 @@ interface FilaDetalleMes {
                 </p>
               </div>
               <div class="leyenda-inline">
-                <span><i class="dot" style="background: #4fc98a"></i> Lo pusiste tú</span>
-                <span><i class="dot" style="background: #3ac5d6"></i> Mercado (+)</span>
-                <span><i class="dot" style="background: #e66a6a"></i> Mercado (−)</span>
+                <span><i class="dot dot--aportado"></i> Lo pusiste tú</span>
+                <span><i class="dot dot--mercado-pos"></i> Mercado (+)</span>
+                <span><i class="dot dot--mercado-neg"></i> Mercado (−)</span>
               </div>
             </div>
 

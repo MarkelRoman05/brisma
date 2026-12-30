@@ -16,7 +16,7 @@ interface PreguntaAyuda {
       <section class="panel-card">
         <span class="hero-kicker">Guía rápida</span>
         <h2 class="card-title">Cómo funciona Brisma</h2>
-        <p class="card-sub" style="margin-bottom: 1.25rem">
+        <p class="card-sub ayuda-tab-intro">
           Brisma es un gestor patrimonial personal que te permite anotar tus compras y ventas de
           fondos, ETFs, acciones, criptomonedas, cuentas remuneradas, efectivo, inmuebles y
           préstamos hipotecarios. Calcula automáticamente tu rentabilidad total, TIR y TWR y genera

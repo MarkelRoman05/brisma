@@ -125,6 +125,67 @@ class PerfilTest(unittest.TestCase):
         self.assertEqual(body["datos"]["fiscalidad"]["regimen"]["codigo"], "pais_vasco_bizkaia")
         self.assertEqual(body["datos"]["fiscalidad"]["porAnio"][0]["exencionDividendosAplicada"], 1200.0)
 
+    def test_eliminar_usuario_validaciones_y_cascada(self):
+        with self.assertRaises(db.ErrorUsuario) as ctx:
+            db.eliminar_usuario(self.uid, "clave_mala", confirmacion_email=self.email)
+        self.assertIn("contraseña actual", ctx.exception.errores[0])
+
+        with self.assertRaises(db.ErrorUsuario) as ctx:
+            db.eliminar_usuario(self.uid, self.clave, confirmacion_email="otro@example.com")
+        self.assertIn("correo electrónico", ctx.exception.errores[0])
+
+        # Sigue existiendo tras los intentos fallidos
+        self.assertIsNotNone(db.por_id(self.uid))
+
+        # Eliminar correctamente
+        uid_borrado = self.uid
+        db.eliminar_usuario(uid_borrado, self.clave, confirmacion_email=self.email.upper())
+        self.uid = None
+        self.assertIsNone(db.por_id(uid_borrado))
+        self.assertIsNone(db.autenticar(self.email, self.clave))
+
+    def test_endpoint_eliminar_cuenta(self):
+        from . import servidor as srv
+
+        client = srv.app.test_client()
+        headers = {"X-Capitalia-CSRF": "1"}
+
+        # Sin sesión -> 401
+        r_unauth = client.post(
+            "/api/auth/cuenta/eliminar",
+            json={"passwordActual": self.clave, "email": self.email},
+            headers=headers,
+        )
+        self.assertEqual(r_unauth.status_code, 401)
+
+        # Con sesión
+        r_login = client.post("/api/auth/login", json={"email": self.email, "clave": self.clave}, headers=headers)
+        self.assertEqual(r_login.status_code, 200)
+
+        # Contraseña errónea -> 400
+        r_bad = client.post(
+            "/api/auth/cuenta/eliminar",
+            json={"passwordActual": "incorrecta", "email": self.email},
+            headers=headers,
+        )
+        self.assertEqual(r_bad.status_code, 400)
+        self.assertIsNotNone(db.por_id(self.uid))
+
+        # Correcto -> 200, borra usuario y limpia sesión
+        uid_borrado = self.uid
+        r_ok = client.post(
+            "/api/auth/cuenta/eliminar",
+            json={"passwordActual": self.clave, "email": self.email},
+            headers=headers,
+        )
+        self.assertEqual(r_ok.status_code, 200)
+        self.assertTrue(r_ok.get_json()["ok"])
+        self.uid = None
+        self.assertIsNone(db.por_id(uid_borrado))
+
+        r_yo = client.get("/api/auth/yo")
+        self.assertFalse(r_yo.get_json()["autenticado"])
+
 
 if __name__ == "__main__":
     unittest.main()

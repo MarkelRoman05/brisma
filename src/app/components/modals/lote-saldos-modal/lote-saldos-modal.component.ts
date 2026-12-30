@@ -33,7 +33,7 @@ import { IconComponent } from '../../icon/icon.component';
           <div class="pm-body">
             <form id="form-lote-saldos" (ngSubmit)="guardar()" class="pm-sections">
               <section class="pm-section">
-                <div class="campo" style="max-width: 240px">
+                <div class="campo lote-fecha-campo">
                   <label for="lote-fecha">Fecha de cierre</label>
                   <input
                     id="lote-fecha"
@@ -45,8 +45,7 @@ import { IconComponent } from '../../icon/icon.component';
                 </div>
 
                 <div
-                  class="tabla-scroll"
-                  style="margin-top: 0.75rem"
+                  class="tabla-scroll lote-tabla-scroll"
                   tabindex="0"
                   role="region"
                   aria-label="Actualización en lote de saldos y valoraciones"

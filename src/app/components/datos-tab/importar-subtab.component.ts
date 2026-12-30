@@ -48,7 +48,7 @@ export interface GrupoImportarActivo {
           >
             <span>MyInvestor (CSV)</span>
             @if (!store.esPro()) {
-              <span class="plan-badge plan-badge--pro" style="margin-left: 0.35rem">Pro</span>
+              <span class="plan-badge plan-badge--pro import-badge-pro">Pro</span>
             }
           </button>
           <button
@@ -83,7 +83,7 @@ export interface GrupoImportarActivo {
               <div class="datos-import-banner">
                 <div>
                   <strong>Importando para «{{ grp.nombre }}»</strong>
-                  <div class="muted" style="margin-top: 0.2rem">
+                  <div class="muted import-banner-sub">
                     Sube los extractos «Plusvalías y minusvalías» de MyInvestor; estos
                     {{ grp.isins.length }} ISINs ya están agrupados en tu cartera y recibirán sus
                     operaciones automáticamente:
@@ -100,7 +100,7 @@ export interface GrupoImportarActivo {
               selecciónalos aquí. Si el nombre del archivo incluye el código ISIN, Brisma
               vinculará las operaciones automáticamente al producto correspondiente de tu cartera.
             </p>
-            <div class="form-grid-2" style="margin-top: 1rem">
+            <div class="form-grid-2 import-grid">
               <div class="campo">
                 <label for="imp-files-my">Archivos de MyInvestor (CSV o Excel)</label>
                 <input
@@ -131,7 +131,7 @@ export interface GrupoImportarActivo {
             Descarga la plantilla con ejemplos e instrucciones, rellena tus compras, ventas o saldos
             mensuales y súbela para previsualizar.
           </p>
-          <div class="header-btns" style="margin: 1rem 0">
+          <div class="header-btns import-header-btns">
             <a href="/api/plantilla.xlsx" download class="btn-secundario btn-sm">
               Descargar Plantilla Excel (.xlsx)
             </a>
@@ -168,7 +168,7 @@ export interface GrupoImportarActivo {
               <span class="pos mono">¡Instrucciones copiadas al portapapeles!</span>
             }
           </div>
-          <div class="campo" style="margin-top: 1rem">
+          <div class="campo import-campo-ia">
             <label for="imp-texto-ia">Pegar respuesta CSV de la IA</label>
             <textarea
               id="imp-texto-ia"
@@ -204,7 +204,7 @@ export interface GrupoImportarActivo {
           <div class="previa-header">
             <div>
               <h3>Resultado del análisis previo</h3>
-              <div class="prod-tags" style="margin-top: 0.4rem">
+              <div class="prod-tags import-previa-tags">
                 <span class="tag pos">{{ inf['añadidos'] }} operaciones nuevas</span>
                 <span class="tag">{{ inf.saldos }} saldos</span>
                 <span class="tag">{{ inf.repetidos }} ya existentes (se omitirán)</span>
@@ -250,8 +250,7 @@ export interface GrupoImportarActivo {
           }
 
           <div
-            class="tabla-scroll"
-            style="margin-top: 1rem; max-height: 320px"
+            class="tabla-scroll import-previa-scroll"
             tabindex="0"
             role="region"
             aria-label="Vista previa de filas a importar"

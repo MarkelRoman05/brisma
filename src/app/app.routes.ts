@@ -29,6 +29,16 @@ export const routes: Routes = [
       import('./components/restablecer/restablecer.component').then((m) => m.RestablecerComponent),
   },
   {
+    path: 'legal',
+    redirectTo: 'legal/terminos',
+    pathMatch: 'full',
+  },
+  {
+    path: 'legal/:seccion',
+    title: 'Información legal · Brisma',
+    loadComponent: () => import('./components/legal/legal.component').then((m) => m.LegalComponent),
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./components/shell/shell.component').then((m) => m.ShellComponent),

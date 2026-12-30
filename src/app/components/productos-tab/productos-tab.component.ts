@@ -800,15 +800,15 @@ type SelectorElementoProductos = SelectorGrupoProductos | SelectorItemProducto;
                     <div class="leyenda-tramos">
                       <span>Tamaño de tus compras:</span>
                       <span>
-                        <i class="dot" style="background: #38bdf8"></i>
+                        <i class="dot dot--tramo-peq"></i>
                         Pequeña (&le; {{ fmt.eur(p.tramos.p33, 0) }})
                       </span>
                       <span>
-                        <i class="dot" style="background: #10b981"></i>
+                        <i class="dot dot--tramo-hab"></i>
                         Habitual ({{ fmt.eur(p.tramos.p33, 0) }} – {{ fmt.eur(p.tramos.p67!, 0) }})
                       </span>
                       <span>
-                        <i class="dot" style="background: #f59e0b"></i>
+                        <i class="dot dot--tramo-ext"></i>
                         Extraordinaria (&gt; {{ fmt.eur(p.tramos.p67!, 0) }})
                       </span>
                     </div>

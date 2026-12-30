@@ -100,7 +100,7 @@ interface MenuCardActivo {
         </div>
 
         @if (!store.esPro() && c.productos.length >= 8) {
-          <div class="banner-trial" role="note" style="margin-bottom: 1rem">
+          <div class="banner-trial productos-banner-limite" role="note">
             <span class="banner-trial-txt">
               <cap-icon name="lock" [size]="15" />
               <span>
@@ -112,7 +112,6 @@ interface MenuCardActivo {
               [routerLink]="['/planes']"
               [queryParams]="{ feature: 'max_productos' }"
               class="btn-primario btn-sm"
-              style="text-decoration: none"
             >
               Ver planes
             </a>

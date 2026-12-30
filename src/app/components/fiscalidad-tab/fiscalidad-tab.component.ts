@@ -108,7 +108,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
               </div>
 
               @if (reg.sinConfigurar) {
-                <div class="xray-alerta" style="margin-top: 0.9rem" role="note">
+                <div class="xray-alerta fisc-alerta" role="note">
                   <cap-icon name="info" [size]="15" />
                   <span>
                     Aún no has indicado tu provincia de residencia fiscal. Se está aplicando
@@ -119,7 +119,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
               }
 
               @if (!reg.soportado) {
-                <div class="xray-alerta" style="margin-top: 0.9rem" role="note">
+                <div class="xray-alerta fisc-alerta" role="note">
                   <cap-icon name="info" [size]="15" />
                   <span>
                     Estás configurado como residente fuera de España: se muestran tus ganancias,
@@ -135,7 +135,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
               [teaser]="teaserFiscal()"
               descripcion="Accede al cálculo anual exacto adaptado a tu hacienda (Común AEAT o Foral País Vasco/Navarra), compensación de pérdidas, arrastre de 4 años y operaciones FIFO."
               [ocultarPreview]="true"
-              style="display: block; margin-top: 1.15rem"
+              class="fisc-gate-top"
             >
               @if (resumenAnioActivo(); as res) {
                 <div class="kpis-grid kpis-4">
@@ -221,7 +221,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
                   (res.exencionDividendosAplicada ?? 0) > 0 ||
                   (res.perdidaArrastrable4Anios ?? 0) > 0
                 ) {
-                  <div class="xray-alerta" style="margin-top: 1rem" role="note">
+                  <div class="xray-alerta fisc-alerta-top" role="note">
                     <cap-icon name="info" [size]="15" />
                     <span>
                       @if ((res.exencionDividendosAplicada ?? 0) > 0) {
@@ -239,8 +239,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
                 }
 
                 <div
-                  class="tabla-scroll"
-                  style="margin-top: 1.25rem"
+                  class="tabla-scroll fisc-tabla-ops"
                   tabindex="0"
                   role="region"
                   aria-label="Operaciones de venta con impacto fiscal FIFO"
@@ -262,7 +261,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
                           <td class="mono">{{ fmt.fechaCorta(op.fecha) }}</td>
                           <td>
                             <strong>{{ op.productoNombre }}</strong>
-                            <small class="muted" style="display: block; font-size: 0.72rem">
+                            <small class="muted fisc-op-titulos">
                               {{ fmt.num(op.unidades, 4) }} títulos
                               @if (op.fechaAdquisicionMin) {
                                 · desde {{ fmt.fechaCorta(op.fechaAdquisicionMin) }}
@@ -298,7 +297,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
                 <p class="vacio-celda">
                   Aún no hay operaciones fiscales (ventas o dividendos) registradas.
                 </p>
-                <div class="kpis-grid" style="margin-top: 1rem">
+                <div class="kpis-grid fisc-vacio-kpis">
                   <article class="kpi-card">
                     <span class="kpi-label">Patrimonio neto tras impuestos latentes</span>
                     <div class="kpi-val valor-privado">
@@ -348,7 +347,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
               [ocultarPreview]="true"
               [compacto]="true"
             >
-              <div class="xray-alerta" style="margin-bottom: 1rem" role="note">
+              <div class="xray-alerta fisc-alerta-bottom" role="note">
                 <cap-icon name="alert" [size]="15" />
                 <span>
                   <strong>Regla antiaplicación de los 2 meses (LIRPF):</strong> si vendes un activo
@@ -502,7 +501,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
               titulo="Histórico, calendario de cobros y desglose por producto"
               descripcion="Visualiza tus dividendos de los últimos 24 meses, previsión de próximos 12 meses (dividendos, cupones y alquileres) y Yield on Cost por activo."
               [ocultarPreview]="true"
-              style="display: block; margin-bottom: 1.5rem"
+              class="fisc-gate-bottom"
             >
             <div class="fis-graficos-grid bloque-seccion">
               <section class="panel-card">
@@ -555,7 +554,7 @@ import { ResumenFiscalAnual } from '../../models/portfolio.model';
                 </div>
 
                 @if (div.proximosCobrosPorMes?.length) {
-                  <div style="margin-bottom: 1.25rem">
+                  <div class="fisc-cobros-chart">
                     <cap-svg-chart
                       [renderFn]="renderProximosCobrosMesFn()"
                       [minHeight]="220"

@@ -240,7 +240,7 @@ type TipoMov = 'compra' | 'venta' | 'dividendo' | 'comision' | 'traspaso';
                       </div>
                     </div>
 
-                    <div class="form-grid-2" style="margin-top: 0.25rem">
+                    <div class="form-grid-2 mov-form-grid-sub">
                       <div class="campo">
                         <label for="mv-comision">Comisión bróker (€, opcional)</label>
                         <input

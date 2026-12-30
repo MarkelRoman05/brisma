@@ -224,8 +224,6 @@ export interface NavItem {
                   'Cuenta de ' + (u.nombre || u.email) + ' (' + etiquetaPlanBadge() + ')'
                 "
                 (click)="alternarMenu()"
-                capTooltip="Cuenta, tema y ajustes"
-                capTooltipPlacement="bottom"
               >
                 <svg
                   class="user-menu-ico"
@@ -243,8 +241,7 @@ export interface NavItem {
                 <span class="user-menu-name">{{ u.nombre || u.email }}</span>
                 <span
                   class="plan-badge user-menu-plan"
-                  [class.plan-badge--fundador]="store.esFundador()"
-                  [class.plan-badge--pro]="store.esPro() && !store.enTrial() && !store.esFundador()"
+                  [class.plan-badge--pro]="store.esPro() && !store.enTrial()"
                   [class.plan-badge--trial]="store.enTrial()"
                   [class.plan-badge--free]="!store.esPro()"
                 >
@@ -282,7 +279,7 @@ export interface NavItem {
                           "
                           [class.plan-badge--trial]="store.enTrial()"
                           [class.plan-badge--free]="!store.esPro()"
-                          >{{ etiquetaPlanBadge() }}</span
+                          >{{ etiquetaPlanDropdown() }}</span
                         >
                       </strong>
                       <small>{{ u.email }}</small>
@@ -350,7 +347,7 @@ export interface NavItem {
                         class="um-theme-btn"
                         [attr.aria-pressed]="store.temaPreferencia() === 'claro'"
                         aria-label="Tema claro"
-                        title="Claro"
+                        capTooltip="Claro"
                         (click)="store.fijarTema('claro')"
                       >
                         <cap-icon name="sun" [size]="14" />
@@ -360,7 +357,7 @@ export interface NavItem {
                         class="um-theme-btn"
                         [attr.aria-pressed]="store.temaPreferencia() === 'oscuro'"
                         aria-label="Tema oscuro"
-                        title="Oscuro"
+                        capTooltip="Oscuro"
                         (click)="store.fijarTema('oscuro')"
                       >
                         <cap-icon name="moon" [size]="14" />
@@ -370,7 +367,7 @@ export interface NavItem {
                         class="um-theme-btn"
                         [attr.aria-pressed]="store.temaPreferencia() === 'sistema'"
                         aria-label="Tema del sistema"
-                        title="Sistema"
+                        capTooltip="Sistema"
                         (click)="store.fijarTema('sistema')"
                       >
                         <cap-icon name="monitor" [size]="14" />
@@ -542,7 +539,15 @@ export class NavbarComponent {
     const sub = this.store.suscripcion();
     if (!sub) return 'Gratis';
     if (sub.enTrial) return `Trial ${sub.diasTrialRestantes}d`;
-    if (sub.esFundador) return 'Fundador';
+    if (sub.esPro) return 'PRO';
+    return 'Gratis';
+  }
+
+  etiquetaPlanDropdown(): string {
+    const sub = this.store.suscripcion();
+    if (!sub) return 'Gratis';
+    if (sub.enTrial) return `Trial ${sub.diasTrialRestantes}d`;
+    if (sub.esFundador) return 'PRO - Fundador';
     if (sub.esPro) return 'PRO';
     return 'Gratis';
   }

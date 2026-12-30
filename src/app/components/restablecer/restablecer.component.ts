@@ -25,10 +25,7 @@ import { IconComponent } from '../icon/icon.component';
           </div>
 
           @if (estado() === 'validando') {
-            <div
-              role="status"
-              style="display:flex;align-items:center;justify-content:center;gap:0.6rem;padding:1.25rem 0;color:var(--muted);font-size:0.9rem;"
-            >
+            <div role="status" class="restablecer-validando">
               <cap-icon name="spinner" [size]="16" [spin]="true" />
               <span>Comprobando enlace de recuperación…</span>
             </div>

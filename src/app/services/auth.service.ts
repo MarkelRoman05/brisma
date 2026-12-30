@@ -107,6 +107,15 @@ export class AuthService {
     return firstValueFrom(this.http.post<RespuestaAuthAccion>('/api/auth/perfil', datos));
   }
 
+  eliminarCuenta(passwordActual: string, email: string): Promise<RespuestaMensajeAuth> {
+    return firstValueFrom(
+      this.http.post<RespuestaMensajeAuth>('/api/auth/cuenta/eliminar', {
+        passwordActual,
+        email,
+      })
+    );
+  }
+
   solicitarRecuperacion(email: string): Promise<RespuestaMensajeAuth> {
     return firstValueFrom(
       this.http.post<RespuestaMensajeAuth>('/api/auth/recuperar', { email })

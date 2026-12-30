@@ -200,7 +200,7 @@ export type FiltroMovTipo = 'todos' | 'compra' | 'venta' | 'dividendo' | 'comisi
                     @if (m.tipo === 'traspaso') {
                       <span>-{{ fmt.num(m.unidades, 4) }}</span>
                       @if (m.unidadesDestino) {
-                        <small class="pos" style="display: block; font-size: 0.7rem">
+                        <small class="pos mov-subdato">
                           +{{ fmt.num(m.unidadesDestino, 4) }} dest.
                         </small>
                       }
@@ -218,12 +218,12 @@ export type FiltroMovTipo = 'todos' | 'compra' | 'venta' | 'dividendo' | 'comisi
                   <td class="num mono valor-privado">
                     <strong>{{ m.importe > 0 ? fmt.eur(m.importe, 2) : '—' }}</strong>
                     @if (m.comision) {
-                      <small class="muted" style="display: block; font-size: 0.7rem">
+                      <small class="muted mov-subdato">
                         com. {{ fmt.eur(m.comision, 2) }}
                       </small>
                     }
                     @if (m.tipo === 'dividendo' && (m.retencion ?? 0) > 0) {
-                      <small class="muted" style="display: block; font-size: 0.7rem">
+                      <small class="muted mov-subdato">
                         ret. {{ fmt.eur(m.retencion, 2) }}
                       </small>
                     }

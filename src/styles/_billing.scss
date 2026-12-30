@@ -177,53 +177,165 @@
 
 /* ---------- Página /planes ---------- */
 
-.planes-hero {
+.planes-crumb {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.81rem;
+  color: var(--muted);
+  margin: 0.25rem 0 0.9rem;
+}
+
+.planes-crumb a {
+  color: var(--muted);
+  text-decoration: none;
+  text-underline-offset: 3px;
+  border-radius: var(--r-xs);
+  transition: color 0.14s ease;
+}
+
+.planes-crumb a:hover {
+  color: var(--txt);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+}
+
+.planes-crumb a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.planes-crumb [aria-current='page'] {
+  color: var(--txt-2);
+}
+
+.planes-crumb-sep {
+  color: var(--border-strong);
+  user-select: none;
+}
+
+.planes-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.planes-head-main {
+  min-width: 0;
+  max-width: 60ch;
+}
+
+.planes-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  color: var(--txt);
+}
+
+.planes-sub {
+  margin: 0.45rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.48;
+  color: var(--txt-2);
+}
+
+.planes-head .pro-gate-teaser {
+  margin-top: 0.7rem;
+}
+
+.planes-status {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
+  align-items: stretch;
+  flex: none;
+  gap: 1rem 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.planes-status-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--border);
+}
+
+.planes-status-item:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.planes-status-item small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.planes-status-item strong {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--txt);
+  white-space: nowrap;
+}
+
+.planes-status-warn {
+  color: var(--neg) !important;
 }
 
 .planes-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.25rem;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  overflow: hidden;
 }
 
 .plan-card {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
-  padding: 1.45rem;
-  border-radius: var(--r-lg);
-  background: var(--p-surface, var(--surface));
-  border: 1px solid var(--p-border, var(--border));
-  box-shadow: none;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
-}
-
-.plan-card:hover {
-  border-color: var(--p-border-strong, var(--border-strong));
+  padding: 1.5rem;
+  background: var(--surface);
+  transition: background-color 0.16s ease;
 }
 
 .plan-card--destacado {
-  background: var(--p-surface-2, var(--surface-2));
-  border-color: var(--p-border-strong, var(--accent));
-  box-shadow: none;
+  background: var(--surface-2);
 }
 
 .plan-card-head {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.35rem;
+}
+
+.plan-card-eyebrow {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--muted);
+  min-height: 1.15rem;
+}
+
+.plan-card-eyebrow--accent {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .plan-card-name {
-  margin: 0;
+  margin: 0.1rem 0 0;
   font-family: var(--font-display);
-  font-size: 1.18rem;
+  font-size: 1.25rem;
   font-weight: 700;
+  letter-spacing: -0.025em;
   color: var(--txt);
 }
 
@@ -231,33 +343,54 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .plan-card-price {
   font-family: var(--font-display);
-  font-size: 2rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-size: 2.15rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
   color: var(--txt);
 }
 
 .plan-card-period {
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   color: var(--muted);
 }
 
 .plan-card-eq {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--gold);
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .plan-card-desc {
-  margin: 0;
+  margin: 0.5rem 0 0;
   font-size: 0.86rem;
   color: var(--txt-2);
   line-height: 1.48;
+  min-height: 2.55rem;
+}
+
+.plan-card-action {
+  margin-top: 1.15rem;
+}
+
+.plan-card-action button,
+.plan-card-action a {
+  width: 100%;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.plan-card-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 1.25rem 0 1.1rem;
 }
 
 .plan-features {
@@ -267,21 +400,24 @@
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
-  flex: 1;
 }
 
 .plan-features li {
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
-  font-size: 0.84rem;
+  gap: 0.55rem;
+  font-size: 0.83rem;
   color: var(--txt-2);
-  line-height: 1.4;
+  line-height: 1.42;
 }
 
 .plan-features cap-icon {
-  color: var(--pos);
-  margin-top: 0.12rem;
+  color: var(--muted);
+  margin-top: 0.14rem;
+}
+
+.plan-card--destacado .plan-features cap-icon {
+  color: var(--txt-2);
 }
 
 .poc-panel {
@@ -293,7 +429,7 @@
   padding: 1rem 1.25rem;
   border-radius: var(--r-md);
   border: 1px dashed var(--border-strong);
-  background: var(--surface-2);
+  background: var(--surface);
 }
 
 .poc-btns {
@@ -372,8 +508,33 @@
 }
 
 @media (max-width: 960px) {
+  .planes-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .planes-status {
+    gap: 1.25rem;
+  }
+
+  .planes-status-item {
+    padding-left: 0;
+    border-left: 0;
+    padding-right: 1.25rem;
+    border-right: 1px solid var(--border);
+  }
+
+  .planes-status-item:last-child {
+    border-right: 0;
+  }
+
   .planes-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-card-desc {
+    min-height: 0;
   }
 }
 
@@ -386,7 +547,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .planes-hero {
-    flex-direction: column;
+  .planes-title {
+    font-size: 1.55rem;
   }
+}
+
+a.plan-badge {
+  text-decoration: none;
+}
+
+.poc-panel .auth-microcopy {
+  margin-top: 0.35rem;
 }

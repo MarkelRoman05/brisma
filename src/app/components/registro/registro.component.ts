@@ -23,8 +23,8 @@ import { IconComponent } from '../icon/icon.component';
           <div class="auth-card-header">
             <h2 class="auth-title">Crear cuenta</h2>
             <p class="auth-sub">
-              Registrate en Brisma y empieza a auditar tu patrimonio con métricas profesionales
-              de inversión.
+              Registrate en Brisma y empieza a auditar tu patrimonio con métricas profesionales de
+              inversión.
             </p>
           </div>
 
@@ -36,13 +36,13 @@ import { IconComponent } from '../icon/icon.component';
 
           <form class="auth-form" (ngSubmit)="enviar()">
             <div class="campo">
-              <label for="reg-nombre">Nombre y apellidos</label>
+              <label for="reg-nombre">Nombre o alias</label>
               <input
                 id="reg-nombre"
                 type="text"
                 name="nombre"
                 [(ngModel)]="nombre"
-                placeholder="Introduce tu nombre y apellidos"
+                placeholder="Introduce tu nombre o alias"
                 autocomplete="name"
                 required
               />
@@ -96,6 +96,26 @@ import { IconComponent } from '../icon/icon.component';
               </p>
             </div>
 
+            <label class="auth-checkbox-row" for="reg-terminos">
+              <input
+                id="reg-terminos"
+                type="checkbox"
+                name="aceptaTerminos"
+                [(ngModel)]="aceptaTerminos"
+                required
+              />
+              <span>
+                He leído y acepto los
+                <a routerLink="/legal/terminos" target="_blank" rel="noopener">
+                  Términos y condiciones</a
+                >
+                y la
+                <a routerLink="/legal/privacidad" target="_blank" rel="noopener">
+                  Política de privacidad</a
+                >.
+              </span>
+            </label>
+
             <button type="submit" class="btn-primario auth-submit" [disabled]="enviando()">
               @if (enviando()) {
                 <cap-icon name="spinner" [size]="15" [spin]="true" />
@@ -111,6 +131,16 @@ import { IconComponent } from '../icon/icon.component';
             <a routerLink="/login" class="btn-link">Iniciar sesión</a>
           </div>
         </div>
+
+        <nav class="auth-legal-links" aria-label="Información legal">
+          <a routerLink="/legal/terminos">Términos</a>
+          <span aria-hidden="true">·</span>
+          <a routerLink="/legal/privacidad">Privacidad (RGPD)</a>
+          <span aria-hidden="true">·</span>
+          <a routerLink="/legal/aviso-legal">Aviso legal</a>
+          <span aria-hidden="true">·</span>
+          <a routerLink="/legal/cookies">Cookies</a>
+        </nav>
       </div>
     </div>
   `,
@@ -125,6 +155,7 @@ export class RegistroComponent implements OnInit {
   email = '';
   clave = '';
   provincia = '';
+  aceptaTerminos = false;
 
   constructor() {
     this.store.errorGlobal.set(null);
@@ -153,6 +184,12 @@ export class RegistroComponent implements OnInit {
     }
     if (!this.provincia) {
       this.store.notificarError('Selecciona tu provincia de residencia fiscal.');
+      return;
+    }
+    if (!this.aceptaTerminos) {
+      this.store.notificarError(
+        'Debes aceptar los Términos y Condiciones y la Política de Privacidad para crear tu cuenta.',
+      );
       return;
     }
     this.enviando.set(true);

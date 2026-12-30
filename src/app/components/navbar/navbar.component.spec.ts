@@ -235,14 +235,15 @@ describe('NavbarComponent', () => {
     expect(userMenuBtn.querySelector('.user-avatar')).toBeNull();
     expect(userMenuBtn.querySelector('.user-menu-ico')).toBeTruthy();
     expect(userMenuBtn.querySelector('.user-menu-name')?.textContent?.trim()).toBe('Ana');
-    expect(userMenuBtn.querySelector('.user-menu-plan')?.textContent?.trim()).toBe('Fundador');
+    expect(userMenuBtn.querySelector('.user-menu-plan')?.textContent?.trim()).toBe('PRO');
     expect(userMenuBtn.getAttribute('aria-controls')).toBe('user-menu-panel');
-    expect(userMenuBtn.getAttribute('aria-label')).toBe('Cuenta de Ana (Fundador)');
+    expect(userMenuBtn.getAttribute('aria-label')).toBe('Cuenta de Ana (PRO)');
 
     userMenuBtn.click();
     await fixture.whenStable();
     expect(el.querySelector('#user-menu-panel')).toBeTruthy();
     expect(userMenuBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(el.querySelector('#user-menu-panel .plan-badge')?.textContent?.trim()).toBe('PRO - Fundador');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await fixture.whenStable();

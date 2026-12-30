@@ -99,7 +99,7 @@ import { IconComponent } from '../../icon/icon.component';
               }
             </div>
 
-            <label class="check-row" style="margin-bottom: 0.75rem">
+            <label class="check-row obj-check-row">
               <input type="checkbox" [(ngModel)]="objActivo" name="activo" />
               <span>Mostrar barra de progreso en la cabecera de Patrimonio</span>
             </label>

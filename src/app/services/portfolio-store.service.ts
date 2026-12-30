@@ -738,6 +738,26 @@ export class PortfolioStoreService implements OnDestroy {
     void this.router.navigate(['/login']);
   }
 
+  async eliminarCuenta(passwordActual: string, email: string): Promise<string | null> {
+    try {
+      const resp = await this.auth.eliminarCuenta(passwordActual, email);
+      if (resp.ok) {
+        this.auth.limpiarEstado();
+        this.detenerPollingVivo();
+        this.preciosVivo.set({});
+        this.ultimaActualizacion.set(null);
+        this.datos.set(null);
+        this.cartera.set(null);
+        this.notificarExito('Tu cuenta ha sido eliminada permanentemente.');
+        void this.router.navigate(['/login']);
+        return null;
+      }
+      return resp.errores?.[0] || resp.error || 'No se pudo eliminar la cuenta.';
+    } catch (err: unknown) {
+      return this.extraerMensajeError(err, 'No se pudo eliminar la cuenta.');
+    }
+  }
+
   // Portfolio & Dashboard API calls (delegated to PortfolioApiService)
   async cargarPanel(): Promise<void> {
     const resp = await this.api.obtenerPanel();

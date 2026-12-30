@@ -887,6 +887,38 @@ def actualizar_usuario(
             raise ErrorUsuario(["No se ha podido actualizar el perfil en este momento."])
 
 
+def eliminar_usuario(uid, password_actual, confirmacion_email=None):
+    """Elimina permanentemente la cuenta y sus datos asociados (ON DELETE CASCADE)."""
+    if not uid:
+        raise ErrorUsuario(["Tu sesión ha caducado. Inicia sesión de nuevo."])
+
+    with _conectar() as con, con.cursor() as cur:
+        cur.execute(
+            "SELECT id, email, password_hash FROM usuarios WHERE id = %s",
+            (uid,),
+        )
+        fila = cur.fetchone()
+        if not fila:
+            raise ErrorUsuario(["No se ha encontrado la cuenta."])
+
+        errores = []
+        if confirmacion_email is not None:
+            if (confirmacion_email or "").strip().lower() != fila["email"]:
+                errores.append("El correo electrónico de confirmación no coincide con tu cuenta.")
+        if not check_password_hash(fila["password_hash"], password_actual or ""):
+            errores.append("La contraseña actual no es correcta.")
+
+        if errores:
+            raise ErrorUsuario(errores)
+
+        try:
+            cur.execute("DELETE FROM usuarios WHERE id = %s", (uid,))
+            con.commit()
+        except Exception:
+            logging.exception("Error eliminando usuario %s", uid)
+            raise ErrorUsuario(["No se ha podido eliminar la cuenta en este momento."])
+
+
 def crear_token_recuperacion(email):
     """Genera un token temporal de un solo uso y guarda solo su hash SHA-256 en PostgreSQL."""
     email = (email or "").strip().lower()

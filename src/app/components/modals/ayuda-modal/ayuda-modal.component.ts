@@ -36,14 +36,14 @@ interface PreguntaAyuda {
           </div>
 
           <div class="pm-body">
-            <p class="card-sub" style="margin: 0 0 1.1rem">
+            <p class="card-sub ayuda-intro">
               Brisma es un gestor patrimonial personal que te permite anotar tus compras, ventas,
               traspasos y dividendos de fondos, ETFs, acciones, criptomonedas, renta fija, cuentas
               remuneradas, inmuebles y préstamos hipotecarios. Calcula automáticamente tu
               rentabilidad total, TIR, TWR, X-Ray, fiscalidad IRPF y métricas de riesgo.
             </p>
 
-            <div class="faq-lista" style="margin-bottom: 1.25rem">
+            <div class="faq-lista ayuda-faq-lista">
               @for (item of preguntas; track item.id) {
                 <div class="faq-item" [class.abierto]="abierta() === item.id">
                   <button
@@ -66,9 +66,9 @@ interface PreguntaAyuda {
               }
             </div>
 
-            <section class="pm-section" style="margin-bottom: 0">
+            <section class="pm-section ayuda-datos-section">
               <h4 class="pm-section-title">Tus datos en nuestra base de datos</h4>
-              <p class="card-sub" style="margin: 0">
+              <p class="card-sub ayuda-datos-sub">
                 Toda tu cartera, historial diario de patrimonio, puntos de restauración automáticos
                 y registros de productos, movimientos y valoraciones se almacenan en nuestra base de
                 datos, protegidos con sesiones firmadas y contraseñas cifradas con

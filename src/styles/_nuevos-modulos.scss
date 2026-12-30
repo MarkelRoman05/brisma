@@ -611,3 +611,119 @@ html[data-theme='claro'] .cobro-badge-alq {
     border-top: 1px solid var(--border);
   }
 }
+
+/* ---------- Espaciados de Especializados, Rendimiento y Fiscalidad ---------- */
+.esp-alerta {
+  margin-bottom: 0.9rem;
+}
+
+.esp-chart-wrap {
+  margin-bottom: 1.15rem;
+}
+
+.esp-subdato {
+  font-size: 0.74rem;
+}
+
+.esp-venc-meta {
+  margin-top: 0.2rem;
+}
+
+.esp-venc-dias {
+  font-size: 0.75rem;
+}
+
+.esp-metrics-row {
+  margin-bottom: 0.85rem;
+}
+
+.esp-prog-wrap {
+  margin-bottom: 1rem;
+}
+
+.esp-prog-nota {
+  font-size: 0.76rem;
+  margin-top: 0.35rem;
+}
+
+.esp-inm-nota {
+  font-size: 0.76rem;
+  margin-top: 0.3rem;
+}
+
+.esp-hipotecas-sueltas {
+  margin-top: 1rem;
+}
+
+.esp-hipoteca-select {
+  max-width: 260px;
+}
+
+.rend-tabla-lg {
+  margin-top: 1.25rem;
+}
+
+.rend-tabla-md {
+  margin-top: 1rem;
+}
+
+.rend-bloque-dispersion {
+  margin-top: 1.15rem;
+}
+
+.rend-bloque-estres {
+  margin-top: 1.35rem;
+}
+
+.rend-fx-resumen {
+  margin-bottom: 1rem;
+}
+
+.rend-gate-xray {
+  display: block;
+  margin-top: 1rem;
+}
+
+.rend-gate-comisiones {
+  display: block;
+  margin-top: 1.25rem;
+}
+
+.fisc-alerta {
+  margin-top: 0.9rem;
+}
+
+.fisc-alerta-top {
+  margin-top: 1rem;
+}
+
+.fisc-alerta-bottom {
+  margin-bottom: 1rem;
+}
+
+.fisc-gate-top {
+  display: block;
+  margin-top: 1.15rem;
+}
+
+.fisc-gate-bottom {
+  display: block;
+  margin-bottom: 1.5rem;
+}
+
+.fisc-tabla-ops {
+  margin-top: 1.25rem;
+}
+
+.fisc-op-titulos {
+  display: block;
+  font-size: 0.72rem;
+}
+
+.fisc-vacio-kpis {
+  margin-top: 1rem;
+}
+
+.fisc-cobros-chart {
+  margin-bottom: 1.25rem;
+}

@@ -17,16 +17,16 @@ import { SectionSkeletonComponent } from '../skeleton/skeleton.component';
           Tus datos están respaldados en nuestra base de datos, pero puedes descargar o restaurar un archivo
           JSON completo en cualquier momento.
         </p>
-        <div class="header-btns" style="margin-top: 1.25rem">
+        <div class="header-btns copias-acciones">
           <a href="/api/copia/descargar" download class="btn-primario">
             Descargar cartera (.json)
           </a>
-          <label class="btn-secundario" style="cursor: pointer">
+          <label class="btn-secundario">
             Restaurar desde archivo (.json)
             <input
               type="file"
               accept=".json"
-              style="display: none"
+              class="copias-file-input"
               (change)="onSubirCopiaJson($event)"
             />
           </label>
@@ -44,7 +44,7 @@ import { SectionSkeletonComponent } from '../skeleton/skeleton.component';
           descripcion="Exporta un panel autónomo con o sin importes en euros para compartir o archivar."
           [ocultarPreview]="true"
           [compacto]="true"
-          style="display: block; margin-top: 1rem"
+          class="copias-gate"
         >
           <label class="check-row">
             <input
@@ -57,7 +57,7 @@ import { SectionSkeletonComponent } from '../skeleton/skeleton.component';
               evolución base 100)</span
             >
           </label>
-          <div style="margin-top: 1rem">
+          <div class="copias-export-cta">
             <a
               [href]="'/api/exportar-web?ocultar=' + (ocultarImportesWeb() ? '1' : '0')"
               download
@@ -117,7 +117,6 @@ import { SectionSkeletonComponent } from '../skeleton/skeleton.component';
                         [routerLink]="['/planes']"
                         [queryParams]="{ feature: 'copias_historial' }"
                         class="plan-badge plan-badge--pro"
-                        style="text-decoration: none"
                       >
                         Pro
                       </a>

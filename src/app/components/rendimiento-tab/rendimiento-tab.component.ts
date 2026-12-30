@@ -68,8 +68,7 @@ const MESES_HEATMAP = [
           <cap-svg-chart [renderFn]="renderBarrasAnualesFn()" [minHeight]="240" />
 
           <div
-            class="tabla-scroll"
-            style="margin-top: 1.25rem"
+            class="tabla-scroll rend-tabla-lg"
             tabindex="0"
             role="region"
             aria-label="Matriz de rentabilidad anual TWR"
@@ -349,8 +348,7 @@ const MESES_HEATMAP = [
                     <cap-svg-chart [renderFn]="renderComparadorBase100Fn()" [minHeight]="260" />
 
                     <div
-                      class="tabla-scroll"
-                      style="margin-top: 1rem"
+                      class="tabla-scroll rend-tabla-md"
                       tabindex="0"
                       role="region"
                       aria-label="Comparativa de métricas de riesgo y rendimiento"
@@ -591,7 +589,7 @@ const MESES_HEATMAP = [
             }
 
             @if (d.dispersionActivos?.length) {
-              <div style="margin-top: 1.15rem">
+              <div class="rend-bloque-dispersion">
                 <h3 class="sub-bloque-titulo">
                   Dispersión Riesgo (Volatilidad) vs. Rentabilidad (CAGR) por activo
                 </h3>
@@ -604,7 +602,7 @@ const MESES_HEATMAP = [
             }
 
             @if (d.estres?.length) {
-              <div style="margin-top: 1.35rem">
+              <div class="rend-bloque-estres">
                 <h3 class="sub-bloque-titulo">
                   Test de estrés histórico (estimación orientativa sobre tu cartera actual)
                 </h3>
@@ -677,7 +675,7 @@ const MESES_HEATMAP = [
           }
 
           @if (xr.desgloseFxTotal; as fxTot) {
-            <div class="fx-atrib-resumen" style="margin-bottom: 1rem">
+            <div class="fx-atrib-resumen rend-fx-resumen">
               <div class="fx-atrib-head">
                 <span class="ventanas-titulo">
                   Impacto acumulado de divisas en activos no-EUR ({{ fxTot.numProductos }}
@@ -795,7 +793,7 @@ const MESES_HEATMAP = [
               descripcion="Detecta solapamientos ocultos, concentración geográfica y exposición real a divisas no-EUR."
               [ocultarPreview]="true"
               [compacto]="true"
-              style="display: block; margin-top: 1rem"
+              class="rend-gate-xray"
             />
           }
 
@@ -895,7 +893,7 @@ const MESES_HEATMAP = [
             descripcion="Consulta qué productos concentran más comisiones ocultas y cuánto capital te restan a largo plazo."
             [ocultarPreview]="true"
             [compacto]="true"
-            style="display: block; margin-top: 1.25rem"
+            class="rend-gate-comisiones"
           >
             <div
               class="tabla-scroll"

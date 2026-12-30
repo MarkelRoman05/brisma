@@ -683,6 +683,34 @@ html[data-theme='oscuro'] .gastos-fab:hover {
   background: var(--border-strong);
 }
 
+.gastos-pro-preview-bars span:nth-child(1) {
+  height: 45%;
+}
+
+.gastos-pro-preview-bars span:nth-child(2) {
+  height: 62%;
+}
+
+.gastos-pro-preview-bars span:nth-child(3) {
+  height: 55%;
+}
+
+.gastos-pro-preview-bars span:nth-child(4) {
+  height: 78%;
+}
+
+.gastos-pro-preview-bars span:nth-child(5) {
+  height: 66%;
+}
+
+.gastos-pro-preview-bars span:nth-child(6) {
+  height: 52%;
+}
+
+.gastos-pro-preview-bars span:nth-child(7) {
+  height: 71%;
+}
+
 /* ---------- Filtros y tabla ---------- */
 .gastos-filtros-bar {
   display: flex;

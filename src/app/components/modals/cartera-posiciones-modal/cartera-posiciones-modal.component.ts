@@ -100,7 +100,7 @@ interface FilaPosicionCartera {
                   </div>
                 </div>
 
-                <label class="check-row" style="margin-top: 0.75rem">
+                <label class="check-row cp-check-row">
                   <input
                     type="checkbox"
                     [ngModel]="reemplazarPrevios()"

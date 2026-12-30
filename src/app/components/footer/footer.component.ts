@@ -34,6 +34,9 @@ import { LogoComponent } from '../logo/logo.component';
           <a routerLink="/rendimiento">Rendimiento</a>
           <a routerLink="/datos">Mis datos</a>
           <a routerLink="/ayuda">Ayuda</a>
+          <a routerLink="/legal/terminos">Términos</a>
+          <a routerLink="/legal/privacidad">Privacidad</a>
+          <a routerLink="/legal/aviso-legal">Aviso legal</a>
         </div>
       </div>
     </footer>

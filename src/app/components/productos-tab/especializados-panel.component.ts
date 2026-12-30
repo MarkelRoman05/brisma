@@ -72,14 +72,14 @@ import {
             </div>
 
             @if (hayProximoVencimiento()) {
-              <div class="xray-alerta" style="margin-bottom: 0.9rem">
+              <div class="xray-alerta esp-alerta">
                 Tienes vencimientos en los próximos 30 días. Revisa el reinvertido o la renovación
                 de esos tramos.
               </div>
             }
 
             @if (escaleraVencimientos().length > 1) {
-              <div style="margin-bottom: 1.15rem">
+              <div class="esp-chart-wrap">
                 <cap-svg-chart
                   [renderFn]="renderEscaleraFn()"
                   [minHeight]="200"
@@ -111,7 +111,7 @@ import {
                       <td>
                         <strong>{{ rf.nombre }}</strong>
                         @if (rf.fechaEmision) {
-                          <div class="muted" style="font-size: 0.74rem">
+                          <div class="muted esp-subdato">
                             Emisión: {{ fmt.fechaCorta(rf.fechaEmision) }}
                           </div>
                         }
@@ -130,7 +130,7 @@ import {
                       <td>
                         @if (rf.fechaVencimiento) {
                           <span class="mono">{{ fmt.fechaCorta(rf.fechaVencimiento) }}</span>
-                          <div style="margin-top: 0.2rem">
+                          <div class="esp-venc-meta">
                             @if (rf.proximoVencimiento) {
                               <span class="tag tag-alerta">
                                 {{
@@ -140,7 +140,7 @@ import {
                                 }}
                               </span>
                             } @else if (rf.diasRestantes !== null) {
-                              <span class="muted" style="font-size: 0.75rem">
+                              <span class="muted esp-venc-dias">
                                 {{
                                   rf.diasRestantes >= 0
                                     ? 'En ' + rf.diasRestantes + ' días'
@@ -191,7 +191,7 @@ import {
               </div>
             </div>
 
-            <div class="spec-metrics-row" style="margin-bottom: 0.85rem">
+            <div class="spec-metrics-row esp-metrics-row">
               <div class="spec-metric">
                 <span>Aportado este año</span>
                 <strong class="mono valor-privado">{{
@@ -223,11 +223,11 @@ import {
               </div>
             </div>
 
-            <div style="margin-bottom: 1rem">
+            <div class="esp-prog-wrap">
               <div class="barra-prog">
                 <div class="barra-prog-fill" [style.width.%]="porcentajePension()"></div>
               </div>
-              <div class="muted" style="font-size: 0.76rem; margin-top: 0.35rem">
+              <div class="muted esp-prog-nota">
                 {{ fmt.num(porcentajePension(), 1) }} % del límite anual consumido
               </div>
             </div>
@@ -325,7 +325,7 @@ import {
                           [style.width.%]="clampPct(inm.porcentajePagado * 100)"
                         ></div>
                       </div>
-                      <div class="muted" style="font-size: 0.76rem; margin-top: 0.3rem">
+                      <div class="muted esp-inm-nota">
                         {{ fmt.pct(inm.porcentajePagado, 1) }} pagado libre de deuda
                       </div>
                     </div>
@@ -418,7 +418,7 @@ import {
             }
 
             @if (esp.inmobiliario.hipotecasSueltas.length) {
-              <div class="spec-section-grid" style="margin-top: 1rem">
+              <div class="spec-section-grid esp-hipotecas-sueltas">
                 @for (hip of esp.inmobiliario.hipotecasSueltas; track hip.id) {
                   <article class="spec-card themed-product" [style.--p-accent]="colorDeuda()">
                     <div class="spec-card-head">
@@ -467,8 +467,7 @@ import {
                   </div>
                   @if (todasHipotecas().length > 1) {
                     <select
-                      class="input-select"
-                      style="max-width: 260px"
+                      class="input-select esp-hipoteca-select"
                       [ngModel]="hipActiva.id"
                       (ngModelChange)="hipotecaManualId.set($event)"
                       aria-label="Seleccionar préstamo o hipoteca"

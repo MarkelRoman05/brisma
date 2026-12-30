@@ -731,6 +731,25 @@ html[data-theme='oscuro'] .datos-fab:hover {
   font-size: 0.82rem;
 }
 
+.import-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 1.15rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.import-footer-bar .check-row {
+  min-width: 0;
+}
+
+.import-footer-bar .btn-primario {
+  flex-shrink: 0;
+}
+
 @media (max-width: 900px) {
   .datos-fab {
     right: 1rem;
@@ -910,6 +929,13 @@ html[data-theme='oscuro'] .datos-fab:hover {
   .datos-fab-label {
     display: none;
   }
+  .import-footer-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .import-footer-bar .btn-primario {
+    width: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -927,4 +953,60 @@ html[data-theme='oscuro'] .datos-fab:hover {
   .datos-fab:active {
     transform: none;
   }
+}
+
+/* ---------- Espaciados y utilidades de subpestañas de Datos ---------- */
+.copias-acciones {
+  margin-top: 1.25rem;
+}
+
+.copias-file-input {
+  display: none;
+}
+
+.copias-gate {
+  display: block;
+  margin-top: 1rem;
+}
+
+.copias-export-cta {
+  margin-top: 1rem;
+}
+
+.import-badge-pro {
+  margin-left: 0.35rem;
+}
+
+.import-banner-sub {
+  margin-top: 0.2rem;
+}
+
+.import-grid {
+  margin-top: 1rem;
+}
+
+.import-header-btns {
+  margin: 1rem 0;
+}
+
+.import-campo-ia {
+  margin-top: 1rem;
+}
+
+.import-previa-tags {
+  margin-top: 0.4rem;
+}
+
+.import-previa-scroll {
+  margin-top: 1rem;
+  max-height: 320px;
+}
+
+.mov-subdato {
+  display: block;
+  font-size: 0.7rem;
+}
+
+.productos-banner-limite {
+  margin-bottom: 1rem;
 }

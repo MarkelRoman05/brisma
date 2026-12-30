@@ -110,7 +110,7 @@ import { TabSkeletonComponent } from '../skeleton/skeleton.component';
                 </span>
               }
             </span>
-            <a routerLink="/planes" class="btn-primario btn-sm" style="text-decoration: none">
+            <a routerLink="/planes" class="btn-primario btn-sm">
               Ver planes
             </a>
           </div>
